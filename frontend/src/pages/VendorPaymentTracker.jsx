@@ -4,7 +4,7 @@ import {
     Building2, CheckCircle2, Clock, AlertTriangle, AlertCircle,
     FileSpreadsheet, CreditCard, ChevronRight, X, Edit2, Trash2,
     History, ArrowUpRight, Check, FileText, PieChart, BarChart3,
-    TrendingUp, ExternalLink, Calendar, Layers, ShieldCheck
+    TrendingUp, ExternalLink, Calendar, Layers, ShieldCheck, Upload, Sparkles
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import vendorPaymentService from '../services/vendorPaymentService';
@@ -13,6 +13,8 @@ import vendorService from '../services/vendorService';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import ExcelImportModal from '../components/common/ExcelImportModal';
+import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
 
 const formatINR = (val) => {
     if (val === undefined || val === null || val === '') return '₹0';
@@ -103,6 +105,24 @@ const VendorPaymentTracker = () => {
 
     const [submitting, setSubmitting] = useState(false);
     const [exporting, setExporting] = useState(false);
+
+    // Vendor Invoice Categories (Requirement 16)
+    const DEFAULT_CATEGORIES = [
+        'Purchase Materials',
+        'TPI Equipment',
+        'Consumables',
+        'Tools',
+        'Transport',
+        'Labour Supply',
+        'Rent',
+        'Other'
+    ];
+    const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+    const [showAddCategory, setShowAddCategory] = useState(false);
+    const [newCategoryName, setNewCategoryName] = useState('');
+    const [customTdsInput, setCustomTdsInput] = useState(false);
+    const [showImportVendorBillsModal, setShowImportVendorBillsModal] = useState(false);
+    const [showPdfExtractModal, setShowPdfExtractModal] = useState(false);
 
     // Initial Data Fetch
     const loadData = useCallback(async () => {
@@ -195,13 +215,19 @@ const VendorPaymentTracker = () => {
             return;
         }
 
+        const payload = {
+            ...invoiceForm,
+            due_date: invoiceForm.due_date && String(invoiceForm.due_date).trim() !== '' ? String(invoiceForm.due_date).trim() : null,
+            invoice_date: invoiceForm.invoice_date && String(invoiceForm.invoice_date).trim() !== '' ? String(invoiceForm.invoice_date).trim() : getIstToday()
+        };
+
         setSubmitting(true);
         try {
             if (editingInvoice) {
-                await vendorPaymentService.updateInvoice(editingInvoice.invoice_id, invoiceForm);
+                await vendorPaymentService.updateInvoice(editingInvoice.invoice_id, payload);
                 toast.success('Invoice updated successfully');
             } else {
-                await vendorPaymentService.createInvoice(invoiceForm);
+                await vendorPaymentService.createInvoice(payload);
                 toast.success('Invoice registered successfully');
             }
             setShowInvoiceModal(false);
@@ -263,7 +289,7 @@ const VendorPaymentTracker = () => {
         try {
             const res = await vendorPaymentService.getInvoiceById(inv.invoice_id);
             setHistoryInvoice(res.data?.data || res.data);
-        } catch (err) {
+        } catch {
             toast.error('Failed to load invoice history');
             setShowHistoryModal(false);
         } finally {
@@ -288,7 +314,7 @@ const VendorPaymentTracker = () => {
             document.body.removeChild(a);
             window.URL.revokeObjectURL(url);
             toast.success('Vendor payment spreadsheet downloaded successfully!');
-        } catch (err) {
+        } catch {
             toast.error('Failed to download Excel tracker');
         } finally {
             setExporting(false);
@@ -316,11 +342,18 @@ const VendorPaymentTracker = () => {
         return invoices.filter(i => i.status === 'OUTSTANDING' || i.status === 'PART_PAID');
     }, [invoices]);
 
-    // Unique Sites from Invoices
+    // Unique Sites from Sites Master and Invoices (Requirement 15)
     const availableSites = useMemo(() => {
-        const set = new Set(invoices.map(i => i.site_name).filter(Boolean));
-        return Array.from(set).sort();
-    }, [invoices]);
+        const set = new Set();
+        (sitesList || []).forEach(s => {
+            const name = s.site_name || s.name || s.site_code;
+            if (name) set.add(name.trim());
+        });
+        (invoices || []).forEach(i => {
+            if (i.site_name) set.add(i.site_name.trim());
+        });
+        return Array.from(set).filter(Boolean).sort();
+    }, [sitesList, invoices]);
 
     return (
         <div className="space-y-6">
@@ -367,6 +400,28 @@ const VendorPaymentTracker = () => {
                             <FileSpreadsheet size={18} />
                             <span>{exporting ? 'Generating...' : 'Export Excel'}</span>
                         </button>
+
+                        {canCreate && (
+                            <button
+                                onClick={() => setShowPdfExtractModal(true)}
+                                className="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-primary-600 hover:from-indigo-500 hover:to-primary-500 text-white rounded-xl font-semibold shadow-md transition flex items-center gap-2 cursor-pointer"
+                                title="Upload Vendor Invoice PDF & Auto-Extract Details with Split Preview"
+                            >
+                                <Sparkles size={18} />
+                                <span>Import PDF (Auto-Extract)</span>
+                            </button>
+                        )}
+
+                        {canCreate && (
+                            <button
+                                onClick={() => setShowImportVendorBillsModal(true)}
+                                className="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-semibold shadow-md transition flex items-center gap-2 cursor-pointer"
+                                title="Bulk Import Vendor Bills from Excel"
+                            >
+                                <Upload size={18} />
+                                <span>Import Bills (Excel)</span>
+                            </button>
+                        )}
 
                         {canCreate && (
                             <button
@@ -567,10 +622,9 @@ const VendorPaymentTracker = () => {
                                             const isPaid = s.status === 'PAID';
                                             const isPart = s.status === 'PART_PAID';
                                             const isOut = s.status === 'OUTSTANDING';
-                                            const isAwait = s.status === 'AWAITING_INVOICE';
 
                                             return (
-                                                <tr key={idx} className="hover:bg-slate-50/80 transition">
+                                                <tr key={idx} className="table-row-luxury">
                                                     <td className="py-3 px-4 font-semibold">
                                                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold ${
                                                             isPaid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
@@ -708,11 +762,10 @@ const VendorPaymentTracker = () => {
                                 <tbody className="divide-y divide-slate-100">
                                     {stats?.site_positions?.map((site, idx) => {
                                         const outVal = parseFloat(site.outstanding || 0);
-                                        const payableVal = parseFloat(site.payable || 0);
                                         const pctPaidNum = parseInt(site.percent_paid, 10) || 0;
 
                                         return (
-                                            <tr key={idx} className="hover:bg-slate-50/80 transition">
+                                            <tr key={idx} className="table-row-luxury">
                                                 <td className="py-3 px-4 font-bold text-slate-800 flex items-center gap-2">
                                                     <Building2 size={15} className="text-slate-400" />
                                                     <span>{site.site_name}</span>
@@ -1139,8 +1192,8 @@ const VendorPaymentTracker = () => {
                         </div>
                     </div>
 
-                    {/* Table View */}
-                    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    {/* Table View (Desktop & Tablet) */}
+                    <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
                                 <thead className="bg-slate-900 text-white font-bold uppercase text-[11px] tracking-wider">
@@ -1168,10 +1221,9 @@ const VendorPaymentTracker = () => {
                                             const isPaid = inv.status === 'PAID';
                                             const isPart = inv.status === 'PART_PAID';
                                             const isOut = inv.status === 'OUTSTANDING';
-                                            const isAwait = inv.status === 'AWAITING_INVOICE';
 
                                             return (
-                                                <tr key={inv.invoice_id} className="hover:bg-slate-50/80 transition">
+                                                <tr key={inv.invoice_id} className="table-row-luxury">
                                                     <td className="py-3.5 px-4">
                                                         <div className="font-bold text-slate-900">
                                                             {inv.invoice_number}
@@ -1213,6 +1265,12 @@ const VendorPaymentTracker = () => {
                                                             isOut ? 'bg-rose-50 text-rose-700 border border-rose-200' :
                                                             'bg-slate-100 text-slate-700 border border-slate-200'
                                                         }`}>
+                                                            <span className={`status-dot-pulse ${
+                                                                isPaid ? 'bg-emerald-500' :
+                                                                isPart ? 'bg-amber-500' :
+                                                                isOut ? 'bg-rose-500' :
+                                                                'bg-slate-400'
+                                                            }`} />
                                                             {isPaid ? 'Paid' :
                                                              isPart ? 'Part Paid' :
                                                              isOut ? 'Outstanding' : 'Awaiting Inv'}
@@ -1270,6 +1328,108 @@ const VendorPaymentTracker = () => {
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+
+                    {/* Mobile View: High Polish Responsive Cards */}
+                    <div className="block md:hidden space-y-3">
+                        {(activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).length === 0 ? (
+                            <div className="text-center py-10 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200 p-6">
+                                No invoice records found matching your filters.
+                            </div>
+                        ) : (
+                            (activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).map((inv) => {
+                                const isPaid = inv.status === 'PAID';
+                                const isPart = inv.status === 'PART_PAID';
+                                const isOut = inv.status === 'OUTSTANDING';
+
+                                return (
+                                    <div key={inv.invoice_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5 text-xs">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div>
+                                                <div className="font-bold text-slate-900 text-sm font-mono">{inv.invoice_number}</div>
+                                                <div className="font-semibold text-slate-800 mt-0.5">{inv.vendor_name}</div>
+                                                <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                                    <Calendar size={12} />
+                                                    <span>{formatIstDate(inv.invoice_date)}</span>
+                                                    <span>•</span>
+                                                    <span>{inv.site_name}</span>
+                                                </div>
+                                            </div>
+                                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                                isPaid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                                                isPart ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                                                isOut ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                                                'bg-slate-100 text-slate-700 border border-slate-200'
+                                            }`}>
+                                                {isPaid ? 'Paid' : isPart ? 'Part Paid' : isOut ? 'Outstanding' : 'Awaiting Inv'}
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-2 p-2.5 bg-slate-50 rounded-xl text-center">
+                                            <div>
+                                                <div className="text-[10px] text-slate-400 font-semibold uppercase">Total Payable</div>
+                                                <div className="font-bold text-slate-900 mt-0.5">{formatINR(inv.total_payable)}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-[10px] text-emerald-600 font-semibold uppercase">Paid Amount</div>
+                                                <div className="font-bold text-emerald-700 mt-0.5">{formatINR(inv.paid_amount)}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-[10px] text-rose-600 font-semibold uppercase">Outstanding</div>
+                                                <div className="font-bold text-rose-700 mt-0.5">{formatINR(inv.outstanding_amount)}</div>
+                                            </div>
+                                        </div>
+
+                                        {inv.po_number && (
+                                            <div className="text-[11px] font-mono text-slate-500 bg-slate-100/70 px-2 py-1 rounded-md">
+                                                PO: <strong>{inv.po_number}</strong>
+                                            </div>
+                                        )}
+
+                                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenHistory(inv)}
+                                                className="text-xs text-primary-600 hover:text-primary-700 font-semibold flex items-center gap-1 cursor-pointer"
+                                            >
+                                                <History size={13} /> History
+                                            </button>
+                                            <div className="flex items-center gap-1.5">
+                                                {inv.status !== 'PAID' && canUpdate && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenPayment(inv)}
+                                                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-2xs transition cursor-pointer"
+                                                    >
+                                                        Record Pay
+                                                    </button>
+                                                )}
+                                                {canUpdate && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenEditInvoice(inv)}
+                                                        className="p-1.5 text-slate-500 hover:text-primary-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                                                        title="Edit Invoice"
+                                                    >
+                                                        <Edit2 size={14} />
+                                                    </button>
+                                                )}
+                                                {canDelete && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteInvoice(inv.invoice_id, inv.invoice_number)}
+                                                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                                                        title="Delete Invoice"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        )}
                     </div>
                 </div>
             )}
@@ -1365,6 +1525,18 @@ const VendorPaymentTracker = () => {
 
                                     <div>
                                         <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Due Date (Optional)
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={invoiceForm.due_date || ''}
+                                            onChange={(e) => handleInvoiceFormChange('due_date', e.target.value)}
+                                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                                             PO Number
                                         </label>
                                         <input
@@ -1377,22 +1549,61 @@ const VendorPaymentTracker = () => {
                                     </div>
 
                                     <div>
-                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                                            Category
-                                        </label>
-                                        <select
-                                            value={invoiceForm.category}
-                                            onChange={(e) => handleInvoiceFormChange('category', e.target.value)}
-                                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
-                                        >
-                                            <option value="MATERIAL">Material / Equipment</option>
-                                            <option value="SERVICE">Service / Contractor</option>
-                                            <option value="ADVANCE">Advance Settlement</option>
-                                        </select>
+                                        <div className="flex items-center justify-between mb-1">
+                                            <label className="block text-xs font-bold text-slate-700 uppercase">
+                                                Category *
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowAddCategory(!showAddCategory)}
+                                                className="text-[11px] font-bold text-primary-600 hover:text-primary-800 underline cursor-pointer"
+                                            >
+                                                {showAddCategory ? 'Use Existing' : '+ Add New Category'}
+                                            </button>
+                                        </div>
+                                        {showAddCategory ? (
+                                            <div className="flex gap-2">
+                                                <input
+                                                    type="text"
+                                                    value={newCategoryName}
+                                                    onChange={(e) => setNewCategoryName(e.target.value)}
+                                                    placeholder="Enter category name..."
+                                                    className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (newCategoryName.trim()) {
+                                                            const trimmed = newCategoryName.trim();
+                                                            if (!categories.includes(trimmed)) {
+                                                                setCategories(prev => [...prev, trimmed]);
+                                                            }
+                                                            handleInvoiceFormChange('category', trimmed);
+                                                            setNewCategoryName('');
+                                                            setShowAddCategory(false);
+                                                            toast.success(`Category "${trimmed}" added!`);
+                                                        }
+                                                    }}
+                                                    className="px-3 py-1.5 text-xs font-bold bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition"
+                                                >
+                                                    Add
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <select
+                                                value={invoiceForm.category}
+                                                onChange={(e) => handleInvoiceFormChange('category', e.target.value)}
+                                                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
+                                            >
+                                                {categories.map(cat => (
+                                                    <option key={cat} value={cat}>{cat}</option>
+                                                ))}
+                                            </select>
+                                        )}
                                     </div>
                                 </div>
 
-                                {/* Financial Calculations Block */}
+                                {/* Financial Calculations Block (Requirements 14 & 17) */}
                                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                                     <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
                                         Tax & Net Calculation
@@ -1422,18 +1633,58 @@ const VendorPaymentTracker = () => {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs text-slate-600 mb-1">TDS @ 2% (₹)</label>
-                                            <input
-                                                type="number"
-                                                step="0.01"
-                                                value={invoiceForm.tds_amount}
-                                                onChange={(e) => handleInvoiceFormChange('tds_amount', e.target.value)}
-                                                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
-                                            />
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label className="text-xs text-slate-600">TDS</label>
+                                                <select
+                                                    value={customTdsInput ? 'custom' : String(invoiceForm.tds_rate)}
+                                                    onChange={(e) => {
+                                                        if (e.target.value === 'custom') {
+                                                            setCustomTdsInput(true);
+                                                        } else {
+                                                            setCustomTdsInput(false);
+                                                            handleInvoiceFormChange('tds_rate', parseFloat(e.target.value) || 0);
+                                                        }
+                                                    }}
+                                                    className="text-[10px] bg-white border border-slate-200 rounded px-1.5 py-0.5 font-bold"
+                                                >
+                                                    <option value="0">0%</option>
+                                                    <option value="1">1%</option>
+                                                    <option value="2">2%</option>
+                                                    <option value="10">10%</option>
+                                                    <option value="custom">Custom</option>
+                                                </select>
+                                            </div>
+                                            {customTdsInput ? (
+                                                <div className="flex gap-1">
+                                                    <input
+                                                        type="number"
+                                                        step="0.1"
+                                                        value={invoiceForm.tds_rate}
+                                                        onChange={(e) => handleInvoiceFormChange('tds_rate', parseFloat(e.target.value) || 0)}
+                                                        placeholder="Rate %"
+                                                        className="w-16 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-mono"
+                                                    />
+                                                    <input
+                                                        type="number"
+                                                        step="0.01"
+                                                        value={invoiceForm.tds_amount}
+                                                        onChange={(e) => handleInvoiceFormChange('tds_amount', e.target.value)}
+                                                        className="flex-1 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    value={invoiceForm.tds_amount}
+                                                    onChange={(e) => handleInvoiceFormChange('tds_amount', e.target.value)}
+                                                    className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
+                                                />
+                                            )}
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
                                         <div>
                                             <label className="block text-xs font-semibold text-slate-600 mb-1">Invoice Value (Basic + GST)</label>
                                             <input
@@ -1454,6 +1705,18 @@ const VendorPaymentTracker = () => {
                                                 onChange={(e) => handleInvoiceFormChange('total_payable', e.target.value)}
                                                 className="w-full px-3 py-1.5 text-sm font-bold border border-primary-300 rounded-lg bg-primary-50 text-primary-900"
                                             />
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-xs font-semibold text-rose-700 mb-1">Balance Due</label>
+                                            <div className="w-full px-3 py-1.5 text-sm font-black border border-rose-200 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-between">
+                                                <span>{formatINR(Math.max(0, (parseFloat(invoiceForm.total_payable) || 0) - (parseFloat(invoiceForm.paid_amount) || 0)))}</span>
+                                                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600">
+                                                    {(parseFloat(invoiceForm.paid_amount) || 0) > 0 ? (
+                                                        (parseFloat(invoiceForm.paid_amount) || 0) >= (parseFloat(invoiceForm.total_payable) || 0) ? 'Settled' : 'Part Paid'
+                                                    ) : 'Unpaid'}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1779,6 +2042,27 @@ const VendorPaymentTracker = () => {
                     </div>
                 </ModalPortal>
             )}
+
+            <ExcelImportModal
+                isOpen={showImportVendorBillsModal}
+                onClose={() => setShowImportVendorBillsModal(false)}
+                title="Bulk Import Vendor Invoices / Bills (Excel)"
+                subtitle="Upload vendor bills spreadsheet to register purchase invoices, basic, GST and TDS in bulk."
+                templateUrl="/vendor-payments/template/excel"
+                uploadUrl="/vendor-payments/import-excel"
+                templateFileName="Vendor_Bills_Import_Template.xlsx"
+                onSuccess={() => loadData()}
+            />
+
+            {/* Smart PDF Auto-Extraction Modal with Split-Screen Preview */}
+            <PdfInvoiceImportModal
+                isOpen={showPdfExtractModal}
+                onClose={() => setShowPdfExtractModal(false)}
+                mode="VENDOR"
+                vendorsList={vendorsList}
+                sitesList={availableSites.map(s => ({ site_id: s, site_name: s }))}
+                onSuccess={() => loadData()}
+            />
         </div>
     );
 };

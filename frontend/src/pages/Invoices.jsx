@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     Receipt, Building2, Plus, Search, Filter,
-    CheckCircle, AlertTriangle, Clock, Download,
-    Check, X, Phone, Mail, MapPin, Edit3, Trash2, CreditCard
+    CheckCircle, AlertTriangle, Clock, Download, Upload,
+    Check, X, Phone, Mail, MapPin, Edit3, Trash2, CreditCard, Sparkles
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import invoiceService from '../services/invoiceService';
@@ -10,6 +10,8 @@ import siteService from '../services/siteService';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import ExcelImportModal from '../components/common/ExcelImportModal';
+import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
 
 const getIstOffsetDate = (days) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
@@ -116,6 +118,9 @@ const Invoices = () => {
     const [editingClient, setEditingClient] = useState(null);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
+    const [showBillsImportModal, setShowBillsImportModal] = useState(false);
+    const [showClientsImportModal, setShowClientsImportModal] = useState(false);
+    const [showPdfExtractModal, setShowPdfExtractModal] = useState(false);
 
     // Payment Form state
     const [paymentAmount, setPaymentAmount] = useState('');
@@ -233,11 +238,20 @@ const Invoices = () => {
     const handleSaveInvoice = async (e) => {
         e.preventDefault();
         try {
+            const payload = {
+                ...invoiceForm,
+                issue_date: invoiceForm.issue_date && String(invoiceForm.issue_date).trim() !== '' ? String(invoiceForm.issue_date).trim() : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+                due_date: invoiceForm.due_date && String(invoiceForm.due_date).trim() !== '' ? String(invoiceForm.due_date).trim() : null,
+                po_date: invoiceForm.po_date && String(invoiceForm.po_date).trim() !== '' ? String(invoiceForm.po_date).trim() : null,
+                bank_received_date: invoiceForm.bank_received_date && String(invoiceForm.bank_received_date).trim() !== '' ? String(invoiceForm.bank_received_date).trim() : null,
+                transfer_date: invoiceForm.transfer_date && String(invoiceForm.transfer_date).trim() !== '' ? String(invoiceForm.transfer_date).trim() : null
+            };
+
             if (editingInvoice) {
-                await invoiceService.updateInvoice(editingInvoice.invoice_id, invoiceForm);
+                await invoiceService.updateInvoice(editingInvoice.invoice_id, payload);
                 toast.success(`Invoice ${editingInvoice.invoice_number} updated!`);
             } else {
-                await invoiceService.createInvoice(invoiceForm);
+                await invoiceService.createInvoice(payload);
                 toast.success('Invoice generated successfully!');
             }
             setShowInvoiceModal(false);
@@ -323,9 +337,9 @@ const Invoices = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                        <Receipt className="text-primary-600" /> Sales Billing & Invoices
+                        <Receipt className="text-primary-600" /> Sales Bill Register
                     </h1>
-                    <p className="text-sm text-slate-500 mt-0.5">Manage Client Billing, PO Reference, RA Bills, GST & Bank Realization</p>
+                    <p className="text-sm text-slate-500 mt-0.5">Manage Client RA Bills, Basic, GST, TDS & Bank Realization Register</p>
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -338,18 +352,38 @@ const Invoices = () => {
                     </button>
 
                     {canCreate && (
+                        <button
+                            onClick={() => setShowPdfExtractModal(true)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-primary-600 hover:from-indigo-700 hover:to-primary-700 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer"
+                            title="Upload PDF Invoice & Auto-Extract Details with Split Preview"
+                        >
+                            <Sparkles size={14} /> Import PDF (Auto-Extract)
+                        </button>
+                    )}
+
+                    {canCreate && (
+                        <button
+                            onClick={() => setShowBillsImportModal(true)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-colors"
+                            title="Bulk Import Sales Bills from Excel"
+                        >
+                            <Upload size={14} /> Import Bills (Excel)
+                        </button>
+                    )}
+
+                    {canCreate && (
                         <>
                             <button
                                 onClick={openAddClientModal}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-xs btn-press btn-shimmer transition-all"
                             >
                                 <Building2 size={14} /> Add Client
                             </button>
                             <button
                                 onClick={openCreateInvoiceModal}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-xs font-semibold text-white shadow-xs transition-colors"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl btn-enterprise-primary btn-shimmer text-xs font-semibold text-white shadow-xs btn-press transition-all"
                             >
-                                <Plus size={14} /> Generate Invoice
+                                <Plus size={14} /> + New Bill Entry
                             </button>
                         </>
                     )}
@@ -358,7 +392,7 @@ const Invoices = () => {
 
             {/* Financial Overview Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs group">
+                <div className="enterprise-card p-5 group cursor-default">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Billed (Gross)</p>
@@ -375,7 +409,7 @@ const Invoices = () => {
                     </p>
                 </div>
 
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs group">
+                <div className="enterprise-card p-5 group cursor-default">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Received in Bank</p>
@@ -390,7 +424,7 @@ const Invoices = () => {
                     <p className="mt-3 text-xs text-slate-500">{stats.paid_count || 0} Invoices 100% Realized</p>
                 </div>
 
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs group">
+                <div className="enterprise-card p-5 group cursor-default">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Client TDS (194C)</p>
@@ -405,7 +439,7 @@ const Invoices = () => {
                     <p className="mt-3 text-xs text-slate-500">Form 26AS Input Tax Credit Asset</p>
                 </div>
 
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs group">
+                <div className="enterprise-card p-5 group cursor-default">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Collections</p>
@@ -476,50 +510,68 @@ const Invoices = () => {
                                 <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
                                     <tr>
                                         <th className="px-3 py-3 w-10">SN</th>
-                                        <th className="px-3 py-3">Client & Site</th>
-                                        <th className="px-3 py-3">PO & RA Details</th>
-                                        <th className="px-3 py-3">Invoice Details</th>
-                                        <th className="px-3 py-3 text-right">Invoice Amount</th>
-                                        <th className="px-3 py-3 text-right">GST (18%)</th>
-                                        <th className="px-3 py-3 text-right">Total Gross</th>
-                                        <th className="px-3 py-3 text-right text-rose-600">TDS (2%)</th>
-                                        <th className="px-3 py-3 text-right font-bold text-slate-800">Final (After TDS)</th>
-                                        <th className="px-3 py-3 text-right text-emerald-600">Bank Received</th>
+                                        <th className="px-3 py-3">Client</th>
+                                        <th className="px-3 py-3">Site</th>
+                                        <th className="px-3 py-3">RA Bill No</th>
+                                        <th className="px-3 py-3">Bill Date</th>
+                                        <th className="px-3 py-3">Period</th>
+                                        <th className="px-3 py-3 text-right">Basic</th>
+                                        <th className="px-3 py-3 text-right">GST</th>
+                                        <th className="px-3 py-3 text-right">Bill Amount</th>
+                                        <th className="px-3 py-3 text-right text-rose-600">TDS</th>
+                                        <th className="px-3 py-3 text-center">Expected Pay Date</th>
+                                        <th className="px-3 py-3 text-right text-emerald-600">Received Amount</th>
+                                        <th className="px-3 py-3 text-right font-bold text-amber-700">Balance</th>
                                         <th className="px-3 py-3 text-center">Status</th>
                                         <th className="px-3 py-3 text-right">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {loading ? (
-                                        <tr><td colSpan="12" className="py-8 text-center text-slate-400">Loading invoices...</td></tr>
+                                        <tr><td colSpan="15" className="py-8 text-center text-slate-400">Loading sales bill register...</td></tr>
                                     ) : filteredInvoices.length === 0 ? (
                                         <tr>
-                                            <td colSpan="12" className="py-8 text-center text-slate-400">
-                                                No invoices found. {canCreate ? 'Click "Generate Invoice" to create one.' : ''}
+                                            <td colSpan="15" className="py-8 text-center text-slate-400">
+                                                No bills recorded. {canCreate ? 'Click "+ New Bill Entry" to record a bill.' : ''}
                                             </td>
                                         </tr>
                                     ) : (
                                         filteredInvoices.map((inv, idx) => {
                                             const netVal = inv.net_receivable ?? (Number(inv.total_amount) - (Number(inv.tds_amount) || 0));
+                                            const receivedVal = Number(inv.received_in_bank) || 0;
+                                            const balanceDue = Math.max(0, netVal - receivedVal);
+
+                                            let billStatus = 'Raised';
+                                            if (receivedVal >= netVal && netVal > 0) {
+                                                billStatus = 'Paid';
+                                            } else if (receivedVal > 0) {
+                                                billStatus = 'Part Paid';
+                                            } else if (inv.status === 'OVERDUE') {
+                                                billStatus = 'Overdue';
+                                            }
+
                                             return (
-                                                <tr key={inv.invoice_id} className="hover:bg-slate-50/60 transition-colors">
+                                                <tr key={inv.invoice_id} className="table-row-luxury">
                                                     <td className="px-3 py-3 font-semibold text-slate-400">{idx + 1}</td>
-                                                    <td className="px-3 py-3">
-                                                        <p className="font-bold text-slate-900">{inv.client_name || 'Client Unassigned'}</p>
-                                                        <p className="text-[11px] text-slate-500 font-medium">{inv.site_name || 'All Sites'}</p>
+                                                    <td className="px-3 py-3 font-bold text-slate-900">
+                                                        {inv.client_name || 'Unassigned'}
+                                                    </td>
+                                                    <td className="px-3 py-3 text-slate-700 font-medium">
+                                                        {inv.site_name || 'All Sites'}
                                                     </td>
                                                     <td className="px-3 py-3">
-                                                        <p className="font-mono font-medium text-slate-800">PO: {inv.po_number || '—'}</p>
-                                                        <p className="text-[11px] text-slate-500">
-                                                            {inv.ra_number && <span className="font-semibold text-primary-700 bg-primary-50 px-1 py-0.5 rounded mr-1">{inv.ra_number}</span>}
-                                                            {inv.po_date ? `Dt: ${formatIstDate(inv.po_date)}` : ''}
-                                                        </p>
+                                                        <span className="font-mono font-bold text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded">
+                                                            {inv.ra_number || inv.invoice_number}
+                                                        </span>
+                                                        {inv.po_number && (
+                                                            <p className="text-[10px] text-slate-400 mt-0.5">PO: {inv.po_number}</p>
+                                                        )}
                                                     </td>
-                                                    <td className="px-3 py-3">
-                                                        <p className="font-mono font-bold text-slate-900">{inv.invoice_number}</p>
-                                                        <p className="text-[11px] text-slate-500">
-                                                            {formatIstDate(inv.issue_date)} • Month: {inv.billing_month}/{inv.billing_year}
-                                                        </p>
+                                                    <td className="px-3 py-3 text-slate-700 whitespace-nowrap">
+                                                        {formatIstDate(inv.issue_date)}
+                                                    </td>
+                                                    <td className="px-3 py-3 text-slate-600 font-mono">
+                                                        {inv.billing_month}/{inv.billing_year}
                                                     </td>
                                                     <td className="px-3 py-3 text-right font-mono text-slate-700 font-medium">
                                                         {formatINR(inv.subtotal)}
@@ -533,23 +585,29 @@ const Invoices = () => {
                                                     <td className="px-3 py-3 text-right font-mono text-rose-600 font-medium">
                                                         {Number(inv.tds_amount) > 0 ? `-${formatINR(inv.tds_amount)}` : '₹0'}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 bg-slate-50/50">
-                                                        {formatINR(netVal)}
+                                                    <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap">
+                                                        {formatIstDate(inv.due_date)}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono">
-                                                        <p className="font-bold text-emerald-700">{formatINR(inv.received_in_bank)}</p>
-                                                        {inv.bank_received_date && (
-                                                            <p className="text-[10px] text-slate-400">Dt: {formatIstDate(inv.bank_received_date)}</p>
-                                                        )}
+                                                    <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700">
+                                                        {formatINR(inv.received_in_bank)}
+                                                    </td>
+                                                    <td className="px-3 py-3 text-right font-mono font-bold text-amber-700 bg-amber-50/40">
+                                                        {formatINR(balanceDue)}
                                                     </td>
                                                     <td className="px-3 py-3 text-center">
-                                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                                            inv.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' :
-                                                            inv.status === 'PARTIAL' ? 'bg-blue-100 text-blue-700' :
-                                                            inv.status === 'OVERDUE' ? 'bg-rose-100 text-rose-700' :
-                                                            'bg-amber-100 text-amber-700'
+                                                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                                            billStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                                                            billStatus === 'Part Paid' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                                                            billStatus === 'Overdue' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                                                            'bg-amber-50 text-amber-700 border border-amber-200'
                                                         }`}>
-                                                            {inv.status}
+                                                            <span className={`status-dot-pulse ${
+                                                                billStatus === 'Paid' ? 'bg-emerald-500' :
+                                                                billStatus === 'Part Paid' ? 'bg-blue-500' :
+                                                                billStatus === 'Overdue' ? 'bg-rose-500' :
+                                                                'bg-amber-500'
+                                                            }`} />
+                                                            {billStatus}
                                                         </span>
                                                     </td>
                                                     <td className="px-3 py-3 text-right">
@@ -566,7 +624,7 @@ const Invoices = () => {
                                                             {canUpdate && (
                                                                 <button
                                                                     onClick={() => openEditInvoiceModal(inv)}
-                                                                    title="Edit Invoice"
+                                                                    title="Edit Bill"
                                                                     className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-md transition-colors"
                                                                 >
                                                                     <Edit3 size={14} />
@@ -575,7 +633,7 @@ const Invoices = () => {
                                                             {canDelete && (
                                                                 <button
                                                                     onClick={() => handleDeleteInvoice(inv)}
-                                                                    title="Delete Invoice"
+                                                                    title="Delete Bill"
                                                                     className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded-md transition-colors"
                                                                 >
                                                                     <Trash2 size={14} />
@@ -636,6 +694,10 @@ const Invoices = () => {
                                                     {Number(inv.tds_amount) > 0 ? `-${formatINR(inv.tds_amount)}` : '₹0'}
                                                 </div>
                                             </div>
+                                            <div>
+                                                <div className="text-[10px] text-slate-400">Net Receivable</div>
+                                                <div className="font-semibold text-slate-700">{formatINR(netVal)}</div>
+                                            </div>
                                             <div className="text-right">
                                                 <div className="text-[10px] text-slate-400">Bank Received</div>
                                                 <div className="font-bold text-emerald-700">{formatINR(inv.received_in_bank)}</div>
@@ -681,6 +743,32 @@ const Invoices = () => {
             {/* TAB 2: CLIENT MASTER */}
             {activeTab === 'clients' && (
                 <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between bg-white p-4 rounded-xl border border-slate-200 gap-3">
+                        <div>
+                            <h3 className="font-bold text-slate-900 text-sm">Client Master Directory</h3>
+                            <p className="text-xs text-slate-500">Corporate clients, billing entities, GSTIN, PAN & key contacts</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {canCreate && (
+                                <button
+                                    onClick={() => setShowClientsImportModal(true)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-colors"
+                                    title="Bulk Import Clients from Excel"
+                                >
+                                    <Upload size={14} /> Import Clients (Excel)
+                                </button>
+                            )}
+                            {canCreate && (
+                                <button
+                                    onClick={openAddClientModal}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-xs font-semibold text-white shadow-xs transition-colors"
+                                >
+                                    <Building2 size={14} /> Add Client
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {loading ? (
                             <div className="col-span-full text-center py-12 text-slate-400 text-sm">Loading clients...</div>
@@ -1029,17 +1117,33 @@ const Invoices = () => {
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-700 mb-1">Client TDS Rate (%)</label>
-                                        <select
-                                            value={invoiceForm.tds_rate}
-                                            onChange={(e) => setInvoiceForm({ ...invoiceForm, tds_rate: parseFloat(e.target.value) || 0 })}
-                                            className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2"
-                                        >
-                                            <option value="0">0% (No TDS)</option>
-                                            <option value="1">1% - Sec 194C (Indiv/HUF)</option>
-                                            <option value="2">2% - Sec 194C (Corporate)</option>
-                                            <option value="10">10% - Sec 194J (Professional)</option>
-                                        </select>
+                                        <label className="block text-xs font-semibold text-slate-700 mb-1">TDS Rate (%)</label>
+                                        <div className="flex gap-1.5">
+                                            <select
+                                                value={[0, 1, 2, 10].includes(Number(invoiceForm.tds_rate)) ? invoiceForm.tds_rate : 'custom'}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setInvoiceForm({ ...invoiceForm, tds_rate: val === 'custom' ? 5 : parseFloat(val) || 0 });
+                                                }}
+                                                className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2"
+                                            >
+                                                <option value="0">0% (No TDS)</option>
+                                                <option value="1">1% - Sec 194C (Indiv/HUF)</option>
+                                                <option value="2">2% - Sec 194C (Corporate)</option>
+                                                <option value="10">10% - Sec 194J (Professional)</option>
+                                                <option value="custom">Custom Rate</option>
+                                            </select>
+                                            {![0, 1, 2, 10].includes(Number(invoiceForm.tds_rate)) && (
+                                                <input
+                                                    type="number"
+                                                    step="0.1"
+                                                    value={invoiceForm.tds_rate}
+                                                    onChange={(e) => setInvoiceForm({ ...invoiceForm, tds_rate: parseFloat(e.target.value) || 0 })}
+                                                    placeholder="%"
+                                                    className="w-16 text-xs border border-slate-300 rounded-lg px-2 py-2 font-mono text-center"
+                                                />
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1243,6 +1347,39 @@ const Invoices = () => {
                     </div>
                 </ModalPortal>
             )}
+
+            {/* Bulk Import Modals */}
+            <ExcelImportModal
+                isOpen={showBillsImportModal}
+                onClose={() => setShowBillsImportModal(false)}
+                title="Bulk Import Sales Bills (Excel / CSV)"
+                subtitle="Upload sales billing register spreadsheet to import RA bills, GST, and TDS in bulk."
+                templateUrl="/invoices/template/excel"
+                uploadUrl="/invoices/import-excel"
+                templateFileName="Sales_Bills_Import_Template.xlsx"
+                onSuccess={() => loadData()}
+            />
+
+            <ExcelImportModal
+                isOpen={showClientsImportModal}
+                onClose={() => setShowClientsImportModal(false)}
+                title="Bulk Import Clients (Excel / CSV)"
+                subtitle="Upload client master spreadsheet to register client companies, GSTIN, and contacts in bulk."
+                templateUrl="/clients/template/excel"
+                uploadUrl="/clients/import-excel"
+                templateFileName="Clients_Import_Template.xlsx"
+                onSuccess={() => loadData()}
+            />
+
+            {/* Smart PDF Auto-Extraction Modal with Split-Screen Preview */}
+            <PdfInvoiceImportModal
+                isOpen={showPdfExtractModal}
+                onClose={() => setShowPdfExtractModal(false)}
+                mode="SALES"
+                clientsList={clients}
+                sitesList={sites}
+                onSuccess={() => loadData()}
+            />
         </div>
     );
 };

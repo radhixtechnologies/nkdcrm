@@ -44,19 +44,26 @@ class PayrollService {
         let otherAllowanceEarned = 0;
         let overtimeAmount = 0;
 
+        // Requirement 8: Overtime only counted for Workers with an OT rate set (> 0)
+        const isWorker = String(employee.category || employee.employment_type || '').trim().toLowerCase() === 'worker';
+        const otRate = parseFloat(employee.ot_rate || employee.overtime_rate || 0);
+
         if (employee.wage_type === 'PER_DAY') {
             const effectiveDays = paidDays > 0 ? paidDays : presentDays;
             basicEarned = parseFloat(employee.basic_salary || 0) * effectiveDays;
             hraEarned = parseFloat(employee.hra || 0) * effectiveDays;
-            conveyanceEarned = parseFloat(employee.conveyance || 0) * effectiveDays;
-            incentiveEarned = parseFloat(employee.incentive_allowance || 0) * effectiveDays;
+            // Requirement 9: Replace Conveyance with Incentive across payroll
+            const incentiveVal = parseFloat(employee.incentive_allowance || employee.conveyance || 0) * effectiveDays;
+            incentiveEarned = incentiveVal;
+            conveyanceEarned = incentiveVal; // Keep mirrored for compatibility
             specialAllowanceEarned = parseFloat(employee.special_allowance || 0) * effectiveDays;
             otherAllowanceEarned = parseFloat(employee.other_allowance || 0) * effectiveDays;
 
-            if (overtimeHours > 0) {
-                const hourlyRate = parseFloat(employee.basic_salary || 0) / 8;
-                const overtimeMultiplier = config.OVERTIME_MULTIPLIER || 2;
-                overtimeAmount = hourlyRate * overtimeHours * overtimeMultiplier;
+            // Worker OT calculation with explicit otRate
+            if (isWorker && otRate > 0 && overtimeHours > 0) {
+                overtimeAmount = otRate * overtimeHours;
+            } else {
+                overtimeAmount = 0;
             }
         } else {
             const effectiveDays = Math.min(workingDaysPerMonth, paidDays > 0 ? paidDays : presentDays);
@@ -64,15 +71,18 @@ class PayrollService {
 
             basicEarned = parseFloat(employee.basic_salary || 0) * prorataFactor;
             hraEarned = parseFloat(employee.hra || 0) * prorataFactor;
-            conveyanceEarned = parseFloat(employee.conveyance || 0) * prorataFactor;
-            incentiveEarned = parseFloat(employee.incentive_allowance || 0) * prorataFactor;
+            // Requirement 9: Replace Conveyance with Incentive across payroll
+            const incentiveVal = parseFloat(employee.incentive_allowance || employee.conveyance || 0) * prorataFactor;
+            incentiveEarned = incentiveVal;
+            conveyanceEarned = incentiveVal; // Keep mirrored for compatibility
             specialAllowanceEarned = parseFloat(employee.special_allowance || 0) * prorataFactor;
             otherAllowanceEarned = parseFloat(employee.other_allowance || 0) * prorataFactor;
 
-            if (overtimeHours > 0) {
-                const hourlyRate = parseFloat(employee.basic_salary || 0) / (workingDaysPerMonth * 8);
-                const overtimeMultiplier = config.OVERTIME_MULTIPLIER || 2;
-                overtimeAmount = hourlyRate * overtimeHours * overtimeMultiplier;
+            // Worker OT calculation with explicit otRate
+            if (isWorker && otRate > 0 && overtimeHours > 0) {
+                overtimeAmount = otRate * overtimeHours;
+            } else {
+                overtimeAmount = 0;
             }
         }
 

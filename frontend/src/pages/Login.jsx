@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, Eye, EyeOff, LogIn, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const Login = () => {
@@ -20,7 +20,7 @@ const Login = () => {
         const result = await login(email, password);
 
         if (result && result.success) {
-            toast.success('Welcome back!');
+            toast.success('Welcome back to NKD Power Solutions!');
             navigate('/dashboard');
         } else {
             toast.error(result?.message || 'Login failed. Please check your credentials.');
@@ -29,37 +29,41 @@ const Login = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 relative overflow-hidden">
-            {/* Background Decorations */}
+        <div className="min-h-screen enterprise-mesh-bg flex items-center justify-center p-4 relative overflow-hidden">
+            {/* Ambient Background Glows */}
             <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-                <div className="absolute top-[-10%] right-[-5%] w-96 h-96 bg-primary-100 rounded-full blur-3xl opacity-50"></div>
-                <div className="absolute bottom-[-10%] left-[-5%] w-96 h-96 bg-blue-100 rounded-full blur-3xl opacity-50"></div>
+                <div className="absolute top-[-15%] right-[-10%] w-[500px] h-[500px] bg-primary-200/40 rounded-full blur-3xl"></div>
+                <div className="absolute bottom-[-15%] left-[-10%] w-[500px] h-[500px] bg-blue-200/30 rounded-full blur-3xl"></div>
             </div>
 
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-100 relative z-10 overflow-hidden">
-                <div className="p-8 pb-6">
-                    {/* Header */}
-                    <div className="text-center mb-8">
-                        <div className="w-16 h-16 bg-primary-50 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm text-primary-600">
-                            <ShieldCheck size={32} />
+            <div className="w-full max-w-md enterprise-card relative z-10 overflow-hidden shadow-2xl">
+                <div className="p-7 sm:p-8 pb-6">
+                    {/* Official Company Branding */}
+                    <div className="text-center mb-7">
+                        <div className="w-14 h-14 bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-500 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg shadow-primary-500/30 text-white font-black text-2xl tracking-tight">
+                            N
                         </div>
-                        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Welcome Back</h1>
-                        <p className="text-slate-500 text-sm mt-2">Sign in to access your dashboard</p>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[10px] font-bold uppercase tracking-wider mb-2 shadow-2xs">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
+                            Class-1 Electrical & Power EPC
+                        </span>
+                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">NKD POWER SOLUTIONS</h1>
+                        <p className="text-slate-500 text-xs sm:text-sm mt-1 font-medium">Power, Solar & Electrical Site Operations Portal</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-5">
+                    <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-slate-700 ml-1">Email Address</label>
+                            <label className="text-xs font-bold text-slate-700 uppercase tracking-wide ml-1">Work Email</label>
                             <div className="relative group">
-                                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-500 transition-colors">
-                                    <Mail size={18} />
+                                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-600 transition-colors">
+                                    <Mail size={17} />
                                 </div>
                                 <input
                                     type="email"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-4 focus:ring-primary-50/50 transition-all outline-none text-sm font-medium"
-                                    placeholder="name@company.com"
+                                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition-all outline-none text-sm font-medium bg-slate-50/50 hover:bg-white"
+                                    placeholder="name@nkdpower.com"
                                     required
                                     disabled={loading}
                                 />
@@ -68,24 +72,24 @@ const Login = () => {
 
                         <div className="space-y-1.5">
                             <div className="flex justify-between items-center ml-1">
-                                <label className="text-sm font-semibold text-slate-700">Password</label>
+                                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Password</label>
                                 <button
                                     type="button"
-                                    onClick={() => toast('Please contact your System Administrator or HR Admin to reset your password.', { icon: '🔐' })}
-                                    className="text-xs font-medium text-primary-600 hover:text-primary-700 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                                    onClick={() => toast('Please contact System Administrator or HR Admin to reset your password.', { icon: '🔐' })}
+                                    className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline bg-transparent border-0 p-0 cursor-pointer"
                                 >
                                     Forgot password?
                                 </button>
                             </div>
                             <div className="relative group">
-                                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-500 transition-colors">
-                                    <Lock size={18} />
+                                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-600 transition-colors">
+                                    <Lock size={17} />
                                 </div>
                                 <input
                                     type={showPassword ? 'text' : 'password'}
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-4 focus:ring-primary-50/50 transition-all outline-none text-sm font-medium"
+                                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition-all outline-none text-sm font-medium bg-slate-50/50 hover:bg-white"
                                     placeholder="••••••••"
                                     required
                                     disabled={loading}
@@ -93,7 +97,8 @@ const Login = () => {
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 bg-transparent p-1 rounded-md transition-colors"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 bg-transparent p-1 rounded-md transition-colors cursor-pointer"
+                                    aria-label="Toggle password visibility"
                                 >
                                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                 </button>
@@ -104,17 +109,17 @@ const Login = () => {
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2.5 rounded-xl shadow-lg shadow-primary-600/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:shadow-none disabled:active:scale-100"
+                                className="w-full btn-enterprise-primary btn-shimmer text-white font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-60"
                             >
                                 {loading ? (
                                     <>
                                         <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                        <span>Signing in...</span>
+                                        <span>Authenticating...</span>
                                     </>
                                 ) : (
                                     <>
-                                        <span>Sign In</span>
-                                        <ArrowRight size={18} />
+                                        <span>Sign In to Portal</span>
+                                        <ArrowRight size={17} />
                                     </>
                                 )}
                             </button>
@@ -122,12 +127,11 @@ const Login = () => {
                     </form>
                 </div>
 
-                <div className="bg-slate-50 border-t border-slate-100 p-4 text-center">
-                    <p className="text-xs text-slate-500">
-                        Protected by enterprise-grade security.
-                        <br />
-                        <span className="opacity-70">NKD CRM v2.0</span>
-                    </p>
+                <div className="bg-slate-50 border-t border-slate-100 p-3.5 text-center">
+                    <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
+                        <ShieldCheck size={14} className="text-emerald-600 shrink-0" />
+                        <span>ISO 9001:2015 • 256-Bit SSL Encrypted • 10 Live Sites</span>
+                    </div>
                 </div>
             </div>
         </div>

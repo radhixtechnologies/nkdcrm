@@ -4,13 +4,14 @@ import {
     Briefcase, Plus, Search,
     CheckCircle, AlertTriangle, Clock,
     Star, Trash2, Edit3, ShieldAlert,
-    ShieldCheck, Calendar, Phone, Mail, MapPin, X, IndianRupee
+    ShieldCheck, Calendar, Phone, Mail, MapPin, X, IndianRupee, Upload
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import vendorService from '../services/vendorService';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import ExcelImportModal from '../components/common/ExcelImportModal';
 
 const getIstToday = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -110,6 +111,7 @@ const Vendors = () => {
     const [editingVendor, setEditingVendor] = useState(null);
     const [showAgreementModal, setShowAgreementModal] = useState(false);
     const [editingAgreement, setEditingAgreement] = useState(null);
+    const [showImportVendorsModal, setShowImportVendorsModal] = useState(false);
 
     const [vendorForm, setVendorForm] = useState(emptyVendorForm);
     const [agreementForm, setAgreementForm] = useState(() => defaultAgreementForm());
@@ -173,11 +175,16 @@ const Vendors = () => {
     const handleSaveAgreement = async (e) => {
         e.preventDefault();
         try {
+            const payload = {
+                ...agreementForm,
+                start_date: agreementForm.start_date && String(agreementForm.start_date).trim() !== '' ? String(agreementForm.start_date).trim() : getIstToday(),
+                expiry_date: agreementForm.expiry_date && String(agreementForm.expiry_date).trim() !== '' ? String(agreementForm.expiry_date).trim() : null
+            };
             if (editingAgreement) {
-                await vendorService.updateAgreement(editingAgreement.agreement_id, agreementForm);
+                await vendorService.updateAgreement(editingAgreement.agreement_id, payload);
                 toast.success('Vendor agreement updated');
             } else {
-                await vendorService.createAgreement(agreementForm);
+                await vendorService.createAgreement(payload);
                 toast.success('Vendor agreement created');
             }
             setShowAgreementModal(false);
@@ -277,6 +284,14 @@ const Vendors = () => {
                             <IndianRupee size={16} />
                             Vendor Payments (FY 26-27)
                         </Link>
+                        <button
+                            onClick={() => setShowImportVendorsModal(true)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold transition-colors shadow-2xs"
+                            title="Bulk Import Vendors from Excel"
+                        >
+                            <Upload size={16} />
+                            Import Vendors (Excel)
+                        </button>
                         <button
                             onClick={() => openAddAgreementModal()}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 rounded-lg text-sm font-medium transition-colors shadow-2xs"
@@ -837,7 +852,7 @@ const Vendors = () => {
                                     <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
                                         Statutory & Compliance Details
                                     </h3>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
                                             <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">GSTIN</label>
                                             <input
@@ -858,29 +873,9 @@ const Vendors = () => {
                                                 className="w-full text-xs font-mono px-2.5 py-1.5 border border-slate-200 rounded bg-white"
                                             />
                                         </div>
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">PF Code</label>
-                                            <input
-                                                type="text"
-                                                value={vendorForm.pf_code}
-                                                onChange={(e) => setVendorForm({ ...vendorForm, pf_code: e.target.value })}
-                                                placeholder="MH/BAN/0000000"
-                                                className="w-full text-xs px-2.5 py-1.5 border border-slate-200 rounded bg-white"
-                                            />
-                                        </div>
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">ESIC Code</label>
-                                            <input
-                                                type="text"
-                                                value={vendorForm.esic_code}
-                                                onChange={(e) => setVendorForm({ ...vendorForm, esic_code: e.target.value })}
-                                                placeholder="31000000000000000"
-                                                className="w-full text-xs px-2.5 py-1.5 border border-slate-200 rounded bg-white"
-                                            />
-                                        </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
                                             <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Compliance Status</label>
                                             <select
@@ -1088,6 +1083,17 @@ const Vendors = () => {
                     </div>
                 </ModalPortal>
             )}
+
+            <ExcelImportModal
+                isOpen={showImportVendorsModal}
+                onClose={() => setShowImportVendorsModal(false)}
+                title="Bulk Import Vendors (Excel / CSV)"
+                subtitle="Upload vendor directory spreadsheet to register vendors, bank details, GSTIN and categories."
+                templateUrl="/vendors/template/excel"
+                uploadUrl="/vendors/import-excel"
+                templateFileName="Vendors_Import_Template.xlsx"
+                onSuccess={() => fetchData()}
+            />
         </div>
     );
 };

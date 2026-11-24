@@ -472,7 +472,7 @@ const UserManagement = () => {
                             <form onSubmit={handleCreateUser} className="p-6 space-y-4 overflow-y-auto">
                                 {selectedEmployee ? (
                                     <div>
-                                        <label className="input-label">Employee</label>
+                                        <label className="input-label">Linked Employee</label>
                                         <input
                                             type="text"
                                             value={`${selectedEmployee.first_name} ${selectedEmployee.last_name} (${selectedEmployee.employee_code})`}
@@ -481,8 +481,31 @@ const UserManagement = () => {
                                         />
                                     </div>
                                 ) : (
-                                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800">
-                                        Create a standalone account (e.g., <strong>Client Login</strong> or external administrator) not tied to an employee master profile.
+                                    <div className="space-y-2">
+                                        <label className="input-label">Link to Employee Profile (Requirement 5)</label>
+                                        <select
+                                            value={formData.employeeId || ''}
+                                            onChange={(e) => {
+                                                const empId = e.target.value ? parseInt(e.target.value) : null;
+                                                const emp = employees.find(x => x.employee_id === empId);
+                                                setFormData({
+                                                    ...formData,
+                                                    employeeId: empId,
+                                                    email: emp?.email || formData.email
+                                                });
+                                            }}
+                                            className="input-field"
+                                        >
+                                            <option value="">-- No Employee Profile (Standalone / Client Account) --</option>
+                                            {employees.map(emp => (
+                                                <option key={emp.employee_id} value={emp.employee_id}>
+                                                    {emp.first_name} {emp.last_name} ({emp.employee_code}) - {emp.designation || 'Staff'}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <p className="text-[11px] text-slate-500">
+                                            Linking to an employee profile enables time tracker GPS punching, payslip access, and attendance logs.
+                                        </p>
                                     </div>
                                 )}
 

@@ -7,7 +7,10 @@ import {
     Menu,
     Smartphone,
     ShieldCheck,
-    Search
+    Search,
+    Clock,
+    Maximize2,
+    Minimize2
 } from 'lucide-react';
 import { getBackendOrigin, getFileUrl } from '../../services/api';
 
@@ -16,6 +19,8 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
     const navigate = useNavigate();
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
+    const [currentTime, setCurrentTime] = useState('');
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     const roleCode = (user?.roleCode || user?.role?.roleCode || (typeof user?.role === 'string' ? user.role : '') || getRoleCode() || '').toUpperCase();
     const isAdminOrSuperAdmin = roleCode === 'SUPER_ADMIN' || roleCode === 'ADMIN' || roleCode === 'ADMINISTRATOR';
@@ -28,6 +33,43 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
         await logout();
         navigate('/login');
     };
+
+    useEffect(() => {
+        const updateTime = () => {
+            const now = new Date();
+            const istString = now.toLocaleTimeString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            });
+            setCurrentTime(istString);
+        };
+        updateTime();
+        const timer = setInterval(updateTime, 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    const toggleFullscreen = () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+            setIsFullscreen(true);
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+                setIsFullscreen(false);
+            }
+        }
+    };
+
+    useEffect(() => {
+        const handleFsChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+        };
+        document.addEventListener('fullscreenchange', handleFsChange);
+        return () => document.removeEventListener('fullscreenchange', handleFsChange);
+    }, []);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -60,8 +102,11 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
 
                 {/* Desktop Welcome Breadcrumb */}
                 <div className="hidden md:flex items-center gap-2 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 font-semibold text-[11px]">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping inline-block" />
+                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-700 font-semibold text-[11px] shadow-2xs">
+                        <span className="status-radar w-2 h-2">
+                            <span className="radar-ring bg-emerald-400" />
+                            <span className="relative w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                        </span>
                         Live Operations
                     </span>
                     <span className="text-slate-300">•</span>
@@ -73,6 +118,24 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
 
             {/* Right Side Actions */}
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                {/* Desktop Live IST Control Room Clock */}
+                <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-2xs">
+                    <Clock size={13} className="text-primary-600 shrink-0 animate-pulse" />
+                    <span className="font-mono font-bold text-slate-800 tabular-nums">{currentTime || '12:00:00 PM'}</span>
+                    <span className="text-slate-400 font-semibold text-[10px]">IST</span>
+                </div>
+
+                {/* Fullscreen Client Presentation Button */}
+                <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200/80 text-xs font-semibold transition-all btn-press shadow-2xs cursor-pointer"
+                    title={isFullscreen ? "Exit Fullscreen Presentation Mode" : "Client Fullscreen Presentation Mode (F11)"}
+                >
+                    {isFullscreen ? <Minimize2 size={13} className="text-amber-600" /> : <Maximize2 size={13} className="text-primary-600" />}
+                    <span className="text-[11px] font-bold">{isFullscreen ? 'Exit Full' : 'Presentation'}</span>
+                </button>
+
                 {/* Desktop Global Search Omnibar */}
                 <button
                     type="button"

@@ -29,7 +29,7 @@ const assetService = {
             link.remove();
             window.URL.revokeObjectURL(url);
             toast.success(`IT Asset Handover Form downloaded`);
-        } catch (err) {
+        } catch {
             toast.error('Failed to download asset handover form');
         }
     }

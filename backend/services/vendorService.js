@@ -6,6 +6,17 @@ const cleanNum = (val, fallback = null) => {
     return Number.isNaN(n) ? fallback : n;
 };
 
+const cleanDate = (val) => {
+    if (val === undefined || val === null) return null;
+    if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return null;
+        return val.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    if (s === '' || s === 'null' || s === 'undefined' || s === '—' || s === 'NaN') return null;
+    return s.slice(0, 10);
+};
+
 const vendorService = {
     // --- 1. Vendor Master ---
     async getVendors(filters = {}) {
@@ -172,8 +183,8 @@ const vendorService = {
             code,
             data.vendor_id,
             data.title,
-            data.start_date,
-            data.expiry_date,
+            cleanDate(data.start_date),
+            cleanDate(data.expiry_date),
             cleanNum(data.contract_value, 0),
             data.sla_terms || 'Standard vendor SLA terms apply.',
             data.status || 'ACTIVE',
@@ -205,8 +216,8 @@ const vendorService = {
             RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, TO_CHAR(expiry_date, 'YYYY-MM-DD') AS expiry_date
         `, [
             data.title !== undefined ? data.title : ex.title,
-            data.start_date !== undefined ? data.start_date : ex.start_date,
-            data.expiry_date !== undefined ? data.expiry_date : ex.expiry_date,
+            data.start_date !== undefined ? cleanDate(data.start_date) : cleanDate(ex.start_date),
+            data.expiry_date !== undefined ? cleanDate(data.expiry_date) : cleanDate(ex.expiry_date),
             data.contract_value !== undefined ? cleanNum(data.contract_value, ex.contract_value) : ex.contract_value,
             data.sla_terms !== undefined ? (data.sla_terms || null) : ex.sla_terms,
             data.status !== undefined ? data.status : ex.status,

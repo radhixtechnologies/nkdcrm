@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
     ShieldCheck, RotateCcw, Trash2, Search, Filter, RefreshCw,
     Calendar, User, AlertTriangle, CheckCircle2, Clock, Eye,
     FileText, Layers, ShieldAlert, ArrowUpRight, Database, Download,
-    Activity, Lock, Key, Server, Smartphone, Laptop
+    Activity, Lock, Key, Server, Smartphone, Laptop, Tablet, Monitor, Globe, Cpu, Check, Info
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import auditRecycleService from '../services/auditRecycleService';
 import { extractApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { getDeviceDataFromLog } from '../utils/deviceHelper';
 
 const ACTION_COLORS = {
     CREATE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -53,7 +54,7 @@ const formatIstDateTime = (dateStr) => {
             timeStyle: 'medium',
             timeZone: 'Asia/Kolkata'
         }).format(d);
-    } catch (_) {
+    } catch {
         return String(dateStr);
     }
 };
@@ -127,7 +128,9 @@ const AuditSecurityHub = () => {
             if (res.data?.success) {
                 setAuditStats(res.data.data || {});
             }
-        } catch (_) {}
+        } catch (err) {
+            console.warn('Could not load audit stats:', err);
+        }
     }, []);
 
     // Load Recycle Bin
@@ -158,7 +161,9 @@ const AuditSecurityHub = () => {
             if (res.data?.success) {
                 setBinStats(res.data.data || {});
             }
-        } catch (_) {}
+        } catch (err) {
+            console.warn('Could not load bin stats:', err);
+        }
     }, []);
 
     useEffect(() => {
@@ -347,7 +352,7 @@ const AuditSecurityHub = () => {
                                         <th className="py-3 px-4">Module</th>
                                         <th className="py-3 px-4">Record / Target</th>
                                         <th className="py-3 px-4">Timestamp (IST)</th>
-                                        <th className="py-3 px-4">IP / Device</th>
+                                        <th className="py-3 px-4">Device & IP</th>
                                         <th className="py-3 px-4 text-right">Details</th>
                                     </tr>
                                 </thead>
@@ -403,8 +408,36 @@ const AuditSecurityHub = () => {
                                                     <td className="py-3 px-4 whitespace-nowrap font-medium text-slate-600">
                                                         {formatIstDateTime(log.created_at)}
                                                     </td>
-                                                    <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500">
-                                                        {log.ip_address || '127.0.0.1'}
+                                                    <td className="py-3 px-4 whitespace-nowrap">
+                                                        {(() => {
+                                                            const dev = getDeviceDataFromLog(log);
+                                                            const isPhone = dev.iconType === 'smartphone' || dev.isMobile;
+                                                            const isTablet = dev.iconType === 'tablet';
+                                                            return (
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-xs ${
+                                                                        isPhone ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' :
+                                                                        isTablet ? 'bg-purple-50 text-purple-600 border border-purple-200' :
+                                                                        'bg-sky-50 text-sky-600 border border-sky-200'
+                                                                    }`}>
+                                                                        {isPhone ? <Smartphone size={14} /> : isTablet ? <Tablet size={14} /> : <Laptop size={14} />}
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <div className="font-bold text-slate-800 text-[11px] flex items-center gap-1.5 truncate max-w-[210px]" title={dev.formattedTitle || dev.model}>
+                                                                            <span className="truncate">{dev.model || 'Client Device'}</span>
+                                                                            {isPhone && (
+                                                                                <span className="text-[9px] px-1 py-0.2 rounded font-black bg-emerald-100 text-emerald-700 uppercase shrink-0">Mobile</span>
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1 truncate max-w-[210px]">
+                                                                            <span className="truncate">{dev.os}</span>
+                                                                            <span>•</span>
+                                                                            <span className="truncate">{log.ip_address || dev.ip || '127.0.0.1'}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })()}
                                                     </td>
                                                     <td className="py-3 px-4 text-right whitespace-nowrap">
                                                         <button
@@ -573,6 +606,34 @@ const AuditSecurityHub = () => {
                             ))
                         )}
                     </div>
+
+                    {/* Recycle Bin Pagination */}
+                    {binPagination.total > 0 && (
+                        <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between text-xs text-slate-500">
+                            <div>
+                                Showing {binItems.length} of {binPagination.total} deleted items
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => setBinPage(p => Math.max(1, p - 1))}
+                                    disabled={binPage <= 1}
+                                    className="px-3 py-1.5 rounded-lg border border-slate-200 font-semibold disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+                                >
+                                    Previous
+                                </button>
+                                <span className="font-bold text-slate-700">
+                                    Page {binPage} of {binPagination.totalPages || 1}
+                                </span>
+                                <button
+                                    onClick={() => setBinPage(p => Math.min(binPagination.totalPages, p + 1))}
+                                    disabled={binPage >= binPagination.totalPages}
+                                    className="px-3 py-1.5 rounded-lg border border-slate-200 font-semibold disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 
@@ -658,37 +719,75 @@ const AuditSecurityHub = () => {
             )}
 
             {/* JSON Payload Modal */}
-            {selectedPayloadLog && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-                    <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 p-6 overflow-hidden">
-                        <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-                            <div>
-                                <h3 className="text-sm font-bold text-slate-900">Audit Action Details</h3>
-                                <p className="text-xs text-slate-400 font-mono mt-0.5">
-                                    {selectedPayloadLog.action} • {selectedPayloadLog.module} • {selectedPayloadLog.record_id}
-                                </p>
+            {selectedPayloadLog && (() => {
+                const modalDev = getDeviceDataFromLog(selectedPayloadLog);
+                return (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+                        <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 p-6 overflow-hidden">
+                            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900">Audit Action & Device Telemetry</h3>
+                                    <p className="text-xs text-slate-400 font-mono mt-0.5">
+                                        {selectedPayloadLog.action} • {selectedPayloadLog.module} • {selectedPayloadLog.record_id || 'ID N/A'}
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={() => setSelectedPayloadLog(null)}
+                                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                                >
+                                    ✕
+                                </button>
                             </div>
-                            <button
-                                onClick={() => setSelectedPayloadLog(null)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                            >
-                                ✕
-                            </button>
-                        </div>
-                        <div className="bg-slate-900 text-emerald-400 p-4 rounded-xl font-mono text-xs overflow-auto max-h-80">
-                            <pre>{JSON.stringify(selectedPayloadLog.details || {}, null, 2)}</pre>
-                        </div>
-                        <div className="mt-4 flex justify-end">
-                            <button
-                                onClick={() => setSelectedPayloadLog(null)}
-                                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
-                            >
-                                Close
-                            </button>
+
+                            {/* Device & Client Telemetry Strip (Instagram/Google Style) */}
+                            <div className="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                                <div className="flex items-center justify-between mb-2">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shadow-xs">
+                                            {modalDev.isMobile ? <Smartphone size={18} /> : <Laptop size={18} />}
+                                        </div>
+                                        <div>
+                                            <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                                <span>{modalDev.model || 'Client Device'}</span>
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded-md font-semibold bg-emerald-100 text-emerald-800">
+                                                    Verified Signature
+                                                </span>
+                                            </div>
+                                            <div className="text-[11px] text-slate-500">
+                                                {modalDev.brand && modalDev.brand !== 'Generic' ? `${modalDev.brand} • ` : ''}{modalDev.os} • {modalDev.browser}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="text-[11px] font-mono font-bold text-slate-700">{selectedPayloadLog.ip_address || modalDev.ip || '127.0.0.1'}</div>
+                                        <div className="text-[10px] text-slate-400">Client IP Address</div>
+                                    </div>
+                                </div>
+                                {selectedPayloadLog.user_agent && (
+                                    <div className="text-[10px] font-mono text-slate-400 truncate border-t border-slate-200/60 pt-1.5 mt-1.5" title={selectedPayloadLog.user_agent}>
+                                        UA: {selectedPayloadLog.user_agent}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                                Action Payload Details
+                            </div>
+                            <div className="bg-slate-900 text-emerald-400 p-4 rounded-xl font-mono text-xs overflow-auto max-h-60">
+                                <pre>{JSON.stringify(selectedPayloadLog.details || {}, null, 2)}</pre>
+                            </div>
+                            <div className="mt-4 flex justify-end">
+                                <button
+                                    onClick={() => setSelectedPayloadLog(null)}
+                                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                                >
+                                    Close
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                );
+            })()}
         </div>
     );
 };

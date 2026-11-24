@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, User, Edit, Trash, Eye, UploadCloud, FileText, ShieldCheck, FileCheck, IndianRupee, Receipt } from 'lucide-react';
+import { Plus, User, Edit, Trash, Eye, UploadCloud, FileText, ShieldCheck, FileCheck, IndianRupee, Receipt, Download } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
@@ -120,6 +120,26 @@ const Employees = () => {
         }
     };
 
+    // Download Import Template (Requirement 12)
+    const handleDownloadTemplate = async () => {
+        try {
+            toast.loading("Downloading Import Template...", { id: 'dl-tpl', duration: 2000 });
+            const res = await api.get('/statutory/template/excel', { responseType: 'blob' });
+            const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Employee_Bulk_Import_Template.xlsx';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            toast.success("Template downloaded!", { id: 'dl-tpl' });
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to download template'), { id: 'dl-tpl' });
+        }
+    };
+
     useEffect(() => {
         fetchEmployees();
     }, [fetchEmployees]);
@@ -185,6 +205,15 @@ const Employees = () => {
                             onChange={handleImportRegister}
                         />
                         <button
+                            type="button"
+                            onClick={handleDownloadTemplate}
+                            className="flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-all shadow-xs cursor-pointer"
+                            title="Download Excel format with all employee & salary fields"
+                        >
+                            <Download size={14} className="text-emerald-600" />
+                            <span>Download Import Template</span>
+                        </button>
+                        <button
                             onClick={() => importInputRef.current?.click()}
                             disabled={importing}
                             className="flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-xs btn-press"
@@ -196,7 +225,7 @@ const Employees = () => {
                                 setEditingEmployee(null);
                                 setShowForm(true);
                             }}
-                            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 px-4 py-2 text-xs font-bold text-white shadow-xs hover:shadow-md hover:shadow-primary-500/20 transition-all btn-press"
+                            className="flex items-center gap-2 rounded-xl btn-enterprise-primary btn-shimmer px-4 py-2 text-xs font-bold text-white shadow-xs hover:shadow-md transition-all btn-press cursor-pointer"
                         >
                             <Plus size={15} />
                             Add Employee
@@ -391,7 +420,7 @@ const Employees = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {filteredEmployees.map((emp) => (
-                                        <tr key={emp.employee_id} className="hover:bg-slate-50/80 transition-colors group">
+                                        <tr key={emp.employee_id} className="table-row-luxury group">
                                             <td className="px-6 py-4 font-mono font-bold text-primary-700 text-xs">{emp.employee_code}</td>
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center gap-3">

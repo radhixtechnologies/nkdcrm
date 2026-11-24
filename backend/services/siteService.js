@@ -6,6 +6,17 @@ const parseOptionalInt = (val) => {
     return Number.isNaN(n) ? null : n;
 };
 
+const cleanDate = (val) => {
+    if (val === undefined || val === null) return null;
+    if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return null;
+        return val.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    if (s === '' || s === 'null' || s === 'undefined' || s === '—' || s === 'NaN') return null;
+    return s.slice(0, 10);
+};
+
 class SiteService {
     /**
      * Get all sites
@@ -54,7 +65,7 @@ class SiteService {
             main_contractor_address || null,
             nature_of_work || null,
             labour_license_no || null,
-            labour_license_expiry || null,
+            cleanDate(labour_license_expiry),
             parsedCap !== null ? parsedCap : 50,
             license_authority || null,
             parseOptionalInt(client_id)
@@ -139,7 +150,7 @@ class SiteService {
             main_contractor_address !== undefined ? (main_contractor_address || null) : existing.main_contractor_address,
             nature_of_work !== undefined ? (nature_of_work || null) : existing.nature_of_work,
             labour_license_no !== undefined ? (labour_license_no || null) : existing.labour_license_no,
-            labour_license_expiry !== undefined ? (labour_license_expiry || null) : existing.labour_license_expiry,
+            labour_license_expiry !== undefined ? cleanDate(labour_license_expiry) : cleanDate(existing.labour_license_expiry),
             nextCap !== null ? nextCap : 50,
             license_authority !== undefined ? (license_authority || null) : existing.license_authority,
             nextClientId,

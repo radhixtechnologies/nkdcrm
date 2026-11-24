@@ -7,6 +7,17 @@ const cleanNum = (val, fallback = 0) => {
     return Number.isNaN(n) ? fallback : n;
 };
 
+const cleanDate = (val) => {
+    if (val === undefined || val === null) return null;
+    if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return null;
+        return val.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    if (s === '' || s === 'null' || s === 'undefined' || s === '—' || s === 'NaN') return null;
+    return s.slice(0, 10);
+};
+
 const vendorPaymentService = {
     // 1. Dashboard Metrics and Summaries
     async getDashboardStats() {
@@ -240,13 +251,13 @@ const vendorPaymentService = {
                 TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date
         `;
         const params = [
-            data.vendor_id || null,
-            data.site_id || null,
+            (data.vendor_id && data.vendor_id !== '') ? (cleanNum(data.vendor_id, null) || null) : null,
+            (data.site_id && data.site_id !== '') ? (cleanNum(data.site_id, null) || null) : null,
             data.vendor_name,
             data.site_name,
             data.invoice_number,
-            data.invoice_date || new Date().toISOString().split('T')[0],
-            data.due_date || null,
+            cleanDate(data.invoice_date) || new Date().toISOString().split('T')[0],
+            cleanDate(data.due_date),
             data.po_number || null,
             data.category || 'MATERIAL',
             basic,
@@ -329,14 +340,17 @@ const vendorPaymentService = {
                 TO_CHAR(invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date
         `;
+        const invoiceDate = cleanDate(data.invoice_date) || cleanDate(ex.invoice_date) || new Date().toISOString().split('T')[0];
+        const dueDate = data.due_date !== undefined ? cleanDate(data.due_date) : cleanDate(ex.due_date);
+
         const params = [
-            data.vendor_id !== undefined ? data.vendor_id : ex.vendor_id,
-            data.site_id !== undefined ? data.site_id : ex.site_id,
+            (data.vendor_id !== undefined && data.vendor_id !== '') ? (cleanNum(data.vendor_id, null) || null) : ex.vendor_id,
+            (data.site_id !== undefined && data.site_id !== '') ? (cleanNum(data.site_id, null) || null) : ex.site_id,
             data.vendor_name || ex.vendor_name,
             data.site_name || ex.site_name,
             data.invoice_number || ex.invoice_number,
-            data.invoice_date || ex.invoice_date,
-            data.due_date !== undefined ? data.due_date : ex.due_date,
+            invoiceDate,
+            dueDate,
             data.po_number !== undefined ? data.po_number : ex.po_number,
             data.category || ex.category,
             basic,
@@ -395,7 +409,7 @@ const vendorPaymentService = {
         `, [
             invoiceId,
             invoice.vendor_id,
-            paymentData.payment_date || new Date().toISOString().split('T')[0],
+            cleanDate(paymentData.payment_date) || new Date().toISOString().split('T')[0],
             amount,
             paymentData.payment_mode || 'NEFT/RTGS',
             paymentData.transaction_reference || null,

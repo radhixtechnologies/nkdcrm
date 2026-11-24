@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     Truck, Plus, Download, Search, Building2,
     CheckCircle2, Clock, FileSpreadsheet, Edit2, Trash2, X, RefreshCw,
-    Layers, ShieldCheck, Check, MapPin
+    Layers, ShieldCheck, Check, MapPin, Upload
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import procurementService from '../services/procurementService';
@@ -10,6 +10,7 @@ import siteService from '../services/siteService';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import ExcelImportModal from '../components/common/ExcelImportModal';
 
 const getIstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -56,6 +57,7 @@ const ProcurementTracker = () => {
     const [showModal, setShowModal] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [showImportProcModal, setShowImportProcModal] = useState(false);
     const [formData, setFormData] = useState(createEmptyForm());
 
     useEffect(() => {
@@ -267,6 +269,15 @@ const ProcurementTracker = () => {
                                     <FileSpreadsheet size={15} />
                                     <span>Export CSV</span>
                                 </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowImportProcModal(true)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white border border-teal-400/30 text-xs font-bold transition-all btn-press shadow-xs"
+                                    title="Bulk Import Procurement Items from Excel"
+                                >
+                                    <Upload size={15} />
+                                    <span>Import Excel</span>
+                                </button>
                             </>
                         )}
                         {canCreate && (
@@ -285,43 +296,43 @@ const ProcurementTracker = () => {
 
             {/* KPI Cards Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                        <Layers size={13} className="text-slate-400" /> Package Items
+                        <Layers size={13} className="text-slate-400 group-hover:text-primary-600 transition-colors" /> Package Items
                     </p>
-                    <p className="text-2xl font-black text-slate-900 mt-1">{totalCount}</p>
+                    <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums group-hover:text-primary-700 transition-colors">{totalCount}</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">Tracked materials</p>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
                         <CheckCircle2 size={13} className="text-emerald-500" /> PO Completed
                     </p>
-                    <p className="text-2xl font-black text-emerald-700 mt-1">{stats.po_completed || 0}</p>
+                    <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">{stats.po_completed || 0}</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">Orders confirmed</p>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-sky-600 uppercase tracking-wider flex items-center gap-1">
                         <Truck size={13} className="text-sky-500" /> Delivered at Site
                     </p>
-                    <p className="text-2xl font-black text-sky-700 mt-1">{stats.delivered_at_site || 0}</p>
+                    <p className="text-2xl font-black text-sky-700 mt-1 tabular-nums">{stats.delivered_at_site || 0}</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">{deliveredPct}% site handover</p>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-amber-600 uppercase tracking-wider flex items-center gap-1">
                         <Clock size={13} className="text-amber-500" /> In Manufacturing
                     </p>
-                    <p className="text-2xl font-black text-amber-700 mt-1">{stats.in_manufacturing || 0}</p>
+                    <p className="text-2xl font-black text-amber-700 mt-1 tabular-nums">{stats.in_manufacturing || 0}</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">Active factory orders</p>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs card-hover-effect col-span-2 sm:col-span-1">
+                <div className="enterprise-card p-4 group cursor-default col-span-2 sm:col-span-1">
                     <p className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider flex items-center gap-1">
                         <ShieldCheck size={13} className="text-indigo-500" /> Client Free-Issue
                     </p>
-                    <p className="text-2xl font-black text-indigo-700 mt-1">{stats.client_free_issue || 0}</p>
+                    <p className="text-2xl font-black text-indigo-700 mt-1 tabular-nums">{stats.client_free_issue || 0}</p>
                     <p className="text-[10px] text-slate-500 mt-0.5 font-medium">Client-supplied scope</p>
                 </div>
             </div>
@@ -559,7 +570,7 @@ const ProcurementTracker = () => {
                                 </tr>
                             ) : (
                                 items.map((it, idx) => (
-                                    <tr key={it.item_id || idx} className="hover:bg-slate-50/80 transition-colors">
+                                    <tr key={it.item_id || idx} className="table-row-luxury">
                                         <td className="px-4 py-3 text-center text-slate-400 font-mono text-xs">
                                             {it.sl_no}
                                         </td>
@@ -877,6 +888,18 @@ const ProcurementTracker = () => {
                     </div>
                 </ModalPortal>
             )}
+
+            {/* Bulk Excel Import Modal */}
+            <ExcelImportModal
+                isOpen={showImportProcModal}
+                onClose={() => setShowImportProcModal(false)}
+                title="Bulk Import Material Procurement (Excel / CSV)"
+                subtitle="Upload procurement milestone spreadsheet to import material line items, vendors, and delivery tracking."
+                templateUrl="/procurement/template/excel"
+                uploadUrl="/procurement/import-excel"
+                templateFileName="Procurement_Items_Import_Template.xlsx"
+                onSuccess={() => loadData()}
+            />
         </div>
     );
 };

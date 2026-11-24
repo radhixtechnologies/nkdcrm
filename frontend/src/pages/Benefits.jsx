@@ -3,7 +3,7 @@ import {
     Plus, CreditCard, Receipt, Users, Clock, Gift,
     Calendar, History, GitBranch, Shield, ShieldCheck,
     HeartPulse, UserPlus, Download,
-    Printer, CheckCircle2, XCircle, BarChart3, Check, X, Banknote
+    Printer, CheckCircle2, XCircle, BarChart3, Check, X, Banknote, FileText
 } from 'lucide-react';
 import benefitService from '../services/benefitService';
 import perkService from '../services/perkService';
@@ -13,7 +13,7 @@ import ReimbursementClaimForm from '../components/forms/ReimbursementClaimForm';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import { extractApiError } from '../services/api';
+import { extractApiError, getFileUrl } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
 
 const formatIstDate = (d) => {
@@ -748,7 +748,35 @@ const Benefits = () => {
                                                         <td className="px-5 py-3.5 font-bold text-slate-800">{c.benefit_name}</td>
                                                         <td className="px-5 py-3.5 font-black text-slate-900 font-mono">{formatCurrency(c.amount)}</td>
                                                         <td className="px-5 py-3.5 text-slate-500">{formatIstDate(c.claim_date)}</td>
-                                                        <td className="px-5 py-3.5 text-slate-600 max-w-xs truncate">{c.description}</td>
+                                                        <td className="px-5 py-3.5 text-slate-600 max-w-xs">
+                                                            <div className="truncate">{c.description}</div>
+                                                            {c.without_supporting_documents ? (
+                                                                <div className="mt-1">
+                                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+                                                                        ⚠️ No Receipts: {c.no_doc_reason || 'Missing Bill Exception'}
+                                                                    </span>
+                                                                </div>
+                                                            ) : (
+                                                                (() => {
+                                                                    const docs = typeof c.documents === 'string' ? JSON.parse(c.documents || '[]') : (c.documents || []);
+                                                                    return docs.length > 0 ? (
+                                                                        <div className="flex flex-wrap gap-1 mt-1">
+                                                                            {docs.map((doc, dIdx) => (
+                                                                                <a
+                                                                                    key={dIdx}
+                                                                                    href={getFileUrl(doc.url)}
+                                                                                    target="_blank"
+                                                                                    rel="noreferrer"
+                                                                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 px-1.5 py-0.5 rounded transition"
+                                                                                >
+                                                                                    <FileText size={10} /> {doc.name || `Receipt ${dIdx + 1}`}
+                                                                                </a>
+                                                                            ))}
+                                                                        </div>
+                                                                    ) : null;
+                                                                })()
+                                                            )}
+                                                        </td>
                                                         <td className="px-5 py-3.5 text-right space-x-2">
                                                             <button
                                                                 onClick={() => { setRejectClaimId(c.claim_id); setRejectReason(''); }}

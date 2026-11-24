@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     Shield, HardHat, Laptop, Shirt, Smartphone,
-    Plus, Search, RotateCcw, UserCheck, Trash2, Edit3, X, FileText
+    Plus, Search, RotateCcw, UserCheck, Trash2, Edit3, X, FileText, Upload
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import assetService from '../services/assetService';
@@ -10,6 +10,7 @@ import siteService from '../services/siteService';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import ExcelImportModal from '../components/common/ExcelImportModal';
 
 const getIstToday = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -77,6 +78,7 @@ const Assets = () => {
     const [showAllocateModal, setShowAllocateModal] = useState(false);
     const [showReturnModal, setShowReturnModal] = useState(false);
     const [selectedAllocation, setSelectedAllocation] = useState(null);
+    const [showImportAssetsModal, setShowImportAssetsModal] = useState(false);
 
     const [assetForm, setAssetForm] = useState({
         asset_name: '',
@@ -177,7 +179,12 @@ const Assets = () => {
     const handleAllocate = async (e) => {
         e.preventDefault();
         try {
-            await assetService.allocateAsset(allocateForm);
+            const payload = {
+                ...allocateForm,
+                return_due_date: allocateForm.return_due_date && String(allocateForm.return_due_date).trim() !== '' ? String(allocateForm.return_due_date).trim() : null,
+                issued_date: allocateForm.issued_date && String(allocateForm.issued_date).trim() !== '' ? String(allocateForm.issued_date).trim() : getIstToday()
+            };
+            await assetService.allocateAsset(payload);
             toast.success('Asset allocated to employee');
             setShowAllocateModal(false);
             fetchData();
@@ -190,7 +197,11 @@ const Assets = () => {
         e.preventDefault();
         if (!selectedAllocation) return;
         try {
-            await assetService.returnAsset(selectedAllocation.allocation_id, returnForm);
+            const payload = {
+                ...returnForm,
+                returned_date: returnForm.returned_date && String(returnForm.returned_date).trim() !== '' ? String(returnForm.returned_date).trim() : getIstToday()
+            };
+            await assetService.returnAsset(selectedAllocation.allocation_id, payload);
             toast.success('Asset marked as returned to inventory');
             setShowReturnModal(false);
             setSelectedAllocation(null);
@@ -266,6 +277,14 @@ const Assets = () => {
                 </div>
                 {canCreate && (
                     <div className="flex items-center gap-2.5 flex-wrap">
+                        <button
+                            onClick={() => setShowImportAssetsModal(true)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-emerald-600 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg text-sm font-medium transition-colors shadow-2xs"
+                            title="Bulk Import Assets & PPE from Excel"
+                        >
+                            <Upload size={16} />
+                            Import Assets (Excel)
+                        </button>
                         <button
                             onClick={() => openAllocateModal()}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 rounded-lg text-sm font-medium transition-colors shadow-2xs"
@@ -422,7 +441,7 @@ const Assets = () => {
                                         <tr><td colSpan="9" className="text-center py-10 text-slate-400">No assets found.</td></tr>
                                     ) : (
                                         filteredAssets.map((a) => (
-                                            <tr key={a.asset_id} className="hover:bg-slate-50/70 transition-colors">
+                                            <tr key={a.asset_id} className="table-row-luxury">
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900 flex items-center gap-2">
                                                         {getCategoryIcon(a.category)}
@@ -596,7 +615,7 @@ const Assets = () => {
                                         <tr><td colSpan="8" className="text-center py-8 text-slate-400">No asset allocations yet.</td></tr>
                                     ) : (
                                         allocations.map((al) => (
-                                            <tr key={al.allocation_id} className="hover:bg-slate-50/70 transition-colors">
+                                            <tr key={al.allocation_id} className="table-row-luxury">
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900 flex items-center gap-1.5">
                                                         {getCategoryIcon(al.category)}
@@ -1052,6 +1071,17 @@ const Assets = () => {
                     </div>
                 </ModalPortal>
             )}
+
+            <ExcelImportModal
+                isOpen={showImportAssetsModal}
+                onClose={() => setShowImportAssetsModal(false)}
+                title="Bulk Import Assets & Safety PPE (Excel)"
+                subtitle="Upload inventory spreadsheet to register tools, safety gear, laptops and serial numbers in bulk."
+                templateUrl="/assets/template/excel"
+                uploadUrl="/assets/import-excel"
+                templateFileName="Assets_PPE_Import_Template.xlsx"
+                onSuccess={() => fetchData()}
+            />
         </div>
     );
 };

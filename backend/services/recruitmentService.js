@@ -12,6 +12,17 @@ const cleanNum = (val, fallback = null) => {
     return Number.isNaN(n) ? fallback : n;
 };
 
+const cleanDate = (val) => {
+    if (val === undefined || val === null) return null;
+    if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return null;
+        return val.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    if (s === '' || s === 'null' || s === 'undefined' || s === '—' || s === 'NaN') return null;
+    return s.slice(0, 10);
+};
+
 const recruitmentService = {
     // --- 1. Job Requisitions ---
     async getRequisitions() {
@@ -265,7 +276,7 @@ const recruitmentService = {
             basic,
             hra,
             special,
-            data.joining_date,
+            cleanDate(data.joining_date),
             data.status || 'OFFERED',
             data.terms_and_conditions || 'Standard company employment agreement and statutory benefits apply.'
         ];

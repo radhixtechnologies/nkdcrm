@@ -164,6 +164,7 @@ app.get('/NKD-CRM.apk', serveApkHandler);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api', auditRecycleRoutes);
+app.use('/api/crm', crmRoutes);
 app.use('/api', crmRoutes);
 
 app.use('/api', (req, res) => {

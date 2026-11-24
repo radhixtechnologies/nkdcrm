@@ -91,7 +91,7 @@ const employeeService = {
             link.remove();
             window.URL.revokeObjectURL(url);
             toast.success(`Salary Structure for ${empCode} downloaded`);
-        } catch (err) {
+        } catch {
             toast.error('Failed to download salary structure PDF');
         }
     },
@@ -108,7 +108,7 @@ const employeeService = {
             link.remove();
             window.URL.revokeObjectURL(url);
             toast.success(`F&F Settlement for ${empCode} downloaded`);
-        } catch (err) {
+        } catch {
             toast.error('No F&F settlement statement generated for this employee yet.');
         }
     }

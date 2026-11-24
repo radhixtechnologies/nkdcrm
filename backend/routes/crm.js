@@ -35,6 +35,8 @@ const dprService = require('../services/dprService');
 const trenchDewateringService = require('../services/trenchDewateringService');
 const procurementService = require('../services/procurementService');
 const siteOperationsService = require('../services/siteOperationsService');
+const bulkImportService = require('../services/bulkImportService');
+const pdfInvoiceParserService = require('../services/pdfInvoiceParserService');
 
 const router = express.Router();
 router.use(authenticate);
@@ -898,8 +900,50 @@ router.put('/shifts/:employeeCode/assign', requireAnyPermission('SITES.can_updat
 });
 
 // ==========================================
-// 3. STATUTORY REGISTER IMPORT
+// 3. STATUTORY REGISTER & BULK EMPLOYEE IMPORT
 // ==========================================
+router.get(
+    '/statutory/template/excel',
+    requireAnyPermission('EMPLOYEES.can_view', 'EMPLOYEES.can_create'),
+    (req, res) => {
+        try {
+            const headers = [
+                'First Name', 'Last Name', 'Mobile', 'Email', 'Gender', 'Father Name', 'Date of Birth (YYYY-MM-DD)',
+                'Date of Joining (YYYY-MM-DD)', 'Designation', 'Department', 'Category (Staff/Worker)', 'Site Code or Name',
+                'Wage Type (MONTHLY/PER_DAY)', 'Basic Salary', 'HRA', 'Incentive', 'Special Allowance', 'OT Rate (Per Hour)',
+                'UAN Number', 'ESI Number', 'PAN Number', 'Aadhaar Number', 'Bank Name', 'Account Number', 'IFSC Code',
+                'Permanent Address', 'Present Address'
+            ];
+            const sampleRows = [
+                [
+                    'Rahul', 'Sharma', '9876543210', 'rahul.s@nkdpower.com', 'Male', 'Mahesh Sharma', '1995-05-15',
+                    '2026-04-01', 'Electrical Engineer', 'Operations', 'Staff', 'GTPL LUMINA',
+                    'MONTHLY', 28000, 11200, 2500, 3000, 0,
+                    '101122334455', '31001234560000001', 'ABCPS1234F', '123456789012', 'HDFC Bank', '50100234567890', 'HDFC0001234',
+                    'Flat 204, Sector 62, Noida, UP', 'Flat 204, Sector 62, Noida, UP'
+                ],
+                [
+                    'Sanjay', 'Kumar', '9123456780', 'sanjay.k@nkdpower.com', 'Male', 'Ram Kumar', '1998-08-20',
+                    '2026-04-10', 'Electrician', 'Operations', 'Worker', 'HMCL DHARUHERA',
+                    'PER_DAY', 750, 0, 100, 50, 95,
+                    '102233445566', '31009876540000002', 'XYZPK5678A', '987654321098', 'State Bank of India', '30291827364', 'SBIN0004567',
+                    'Vill & PO Dharuhera, Rewari, Haryana', 'Site Camp, Dharuhera'
+                ]
+            ];
+            const wb = xlsx.utils.book_new();
+            const ws = xlsx.utils.aoa_to_sheet([headers, ...sampleRows]);
+            xlsx.utils.book_append_sheet(wb, ws, 'Employee Import Template');
+            const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+            res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            res.setHeader('Content-Disposition', 'attachment; filename="Employee_Bulk_Import_Template.xlsx"');
+            return res.send(buf);
+        } catch (err) {
+            return res.status(500).json({ success: false, message: 'Failed to generate Excel template: ' + err.message });
+        }
+    }
+);
+
 router.post(
     '/statutory/import-register',
     requireAnyPermission('EMPLOYEES.can_create', 'REPORTS.can_export'),
@@ -940,6 +984,55 @@ router.post(
 
             const results = await attendanceDailyService.bulkImport(rows);
             return res.json({ success: true, summary: results, errors: results.errors, data: results });
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+// Manual Attendance Entry for Past Dates with Audit Logging (Requirement 18)
+router.post(
+    '/daily-attendance/manual',
+    requireAnyPermission('ATTENDANCE.can_create', 'ATTENDANCE.can_update'),
+    async (req, res, next) => {
+        try {
+            const { employee_id, date, status, check_in, check_out, remarks } = req.body;
+            if (!employee_id || !date) {
+                return res.status(400).json({ success: false, message: 'Employee and Date are required' });
+            }
+            if (!remarks || !remarks.trim()) {
+                return res.status(400).json({ success: false, message: 'Reason/Remarks are mandatory for manual past attendance entry' });
+            }
+
+            const record = await attendanceDailyService.upsertAttendance({
+                employee_id: parseInt(employee_id),
+                date,
+                status: status || 'P',
+                source: 'MANUAL_ENTRY',
+                check_in: check_in || '09:00:00',
+                check_out: check_out || (status === 'P' ? '18:00:00' : null),
+                remarks: `Manual Entry: ${remarks.trim()}`
+            });
+
+            if (check_in) {
+                await db.query(`
+                    INSERT INTO attendance_punch_logs (
+                        employee_id, punch_date, check_in, check_out, source, remarks
+                    ) VALUES ($1, $2, $3, $4, 'MANUAL_ENTRY', $5)
+                `, [employee_id, date, check_in, check_out || null, `Manual: ${remarks.trim()}`]).catch(() => {});
+            }
+
+            try {
+                const auditService = require('../services/auditService');
+                await auditService.logAction({
+                    entityType: 'ATTENDANCE',
+                    entityId: employee_id,
+                    action: 'MANUAL_ATTENDANCE_ENTRY',
+                    userId: req.user?.userId || req.user?.id,
+                    details: { date, status, check_in, check_out, reason: remarks.trim() },
+                    ipAddress: req.ip
+                });
+            } catch {}
+
+            return res.json({ success: true, message: 'Manual attendance recorded successfully', data: record });
         } catch (error) { return sendError(next, error); }
     }
 );
@@ -1022,8 +1115,9 @@ router.post('/attendance/tracker/check-out', requirePermission('ATTENDANCE', 'ca
             });
         }
 
-        const { date, time: check_out } = getIstDateTime();
-        const { latitude, longitude, location_accuracy, punch_address } = req.body;
+        const { date, time: defaultTime } = getIstDateTime();
+        const { latitude, longitude, location_accuracy, punch_address, punch_id, time: customTime, remarks } = req.body;
+        const check_out = customTime || defaultTime;
         const hasCoords = latitude !== undefined && latitude !== null && latitude !== '' && !Number.isNaN(Number(latitude));
 
         const log = await attendanceDailyService.recordPunch({
@@ -1035,7 +1129,9 @@ router.post('/attendance/tracker/check-out', requirePermission('ATTENDANCE', 'ca
             latitude: hasCoords ? latitude : null,
             longitude: hasCoords ? longitude : null,
             location_accuracy: location_accuracy || null,
-            punch_address: punch_address || null
+            punch_address: punch_address || null,
+            punch_id: punch_id || null,
+            remarks: remarks || null
         });
         return res.json({ success: true, check_out, date: log?.date || date, data: log });
     } catch (error) { return sendError(next, error); }
@@ -1745,6 +1841,180 @@ router.post('/clients', requirePermission('INVOICES', 'can_create'), async (req,
 router.put('/clients/:id', requirePermission('INVOICES', 'can_update'), async (req, res, next) => {
     try {
         return sendData(res, await invoiceService.updateClient(req.params.id, req.body));
+    } catch (error) { return sendError(next, error); }
+});
+
+// ============================================================================
+// PDF INVOICE OCR & SMART AUTO-EXTRACTION (Split-Screen Preview & Data Fill)
+// ============================================================================
+router.post('/invoices/parse-pdf', requirePermission('INVOICES', 'can_create'), upload.uploadMemory.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload a PDF or image invoice file' });
+        }
+        const data = await pdfInvoiceParserService.processInvoiceUpload(
+            req.file.buffer,
+            req.file.mimetype,
+            req.file.originalname
+        );
+        return res.json({ success: true, data });
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/vendor-payments/parse-pdf', requirePermission('VENDORS', 'can_create'), upload.uploadMemory.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload a PDF or image invoice file' });
+        }
+        const data = await pdfInvoiceParserService.processInvoiceUpload(
+            req.file.buffer,
+            req.file.mimetype,
+            req.file.originalname
+        );
+        return res.json({ success: true, data });
+    } catch (error) { return sendError(next, error); }
+});
+
+// ============================================================================
+// BULK EXCEL IMPORT & TEMPLATES (Sales Bills, Clients, Vendors, Sites, Assets, Procurement)
+// ============================================================================
+// 1. Sales Bills (Invoices)
+router.get('/invoices/template/excel', requirePermission('INVOICES', 'can_view'), async (req, res, next) => {
+    try {
+        const buf = bulkImportService.getInvoicesTemplate();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="Sales_Bills_Import_Template.xlsx"');
+        return res.send(buf);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/invoices/import-excel', requirePermission('INVOICES', 'can_create'), upload.uploadExcel.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file' });
+        }
+        const result = await bulkImportService.importInvoices(req.file.buffer);
+        return res.json({ success: true, message: `Successfully imported ${result.imported} bills (${result.skipped} skipped)`, data: result });
+    } catch (error) { return sendError(next, error); }
+});
+
+// 2. Clients
+router.get('/clients/template/excel', requirePermission('INVOICES', 'can_view'), async (req, res, next) => {
+    try {
+        const buf = bulkImportService.getClientsTemplate();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="Clients_Import_Template.xlsx"');
+        return res.send(buf);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/clients/import-excel', requirePermission('INVOICES', 'can_create'), upload.uploadExcel.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file' });
+        }
+        const result = await bulkImportService.importClients(req.file.buffer);
+        return res.json({ success: true, message: `Successfully imported ${result.imported} clients (${result.skipped} skipped)`, data: result });
+    } catch (error) { return sendError(next, error); }
+});
+
+// 3. Vendors
+router.get('/vendors/template/excel', requirePermission('VENDORS', 'can_view'), async (req, res, next) => {
+    try {
+        const buf = bulkImportService.getVendorsTemplate();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="Vendors_Import_Template.xlsx"');
+        return res.send(buf);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/vendors/import-excel', requirePermission('VENDORS', 'can_create'), upload.uploadExcel.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file' });
+        }
+        const result = await bulkImportService.importVendors(req.file.buffer);
+        return res.json({ success: true, message: `Successfully imported ${result.imported} vendors (${result.skipped} skipped)`, data: result });
+    } catch (error) { return sendError(next, error); }
+});
+
+// 4. Vendor Invoices / Bills
+router.get('/vendor-payments/template/excel', requirePermission('VENDORS', 'can_view'), async (req, res, next) => {
+    try {
+        const buf = bulkImportService.getVendorInvoicesTemplate();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="Vendor_Bills_Import_Template.xlsx"');
+        return res.send(buf);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/vendor-payments/import-excel', requirePermission('VENDORS', 'can_create'), upload.uploadExcel.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file' });
+        }
+        const result = await bulkImportService.importVendorInvoices(req.file.buffer);
+        return res.json({ success: true, message: `Successfully imported ${result.imported} vendor bills (${result.skipped} skipped)`, data: result });
+    } catch (error) { return sendError(next, error); }
+});
+
+// 5. Sites
+router.get('/sites/template/excel', requirePermission('SITES', 'can_view'), async (req, res, next) => {
+    try {
+        const buf = bulkImportService.getSitesTemplate();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="Sites_Import_Template.xlsx"');
+        return res.send(buf);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/sites/import-excel', requirePermission('SITES', 'can_create'), upload.uploadExcel.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file' });
+        }
+        const result = await bulkImportService.importSites(req.file.buffer);
+        return res.json({ success: true, message: `Successfully imported ${result.imported} sites (${result.skipped} skipped)`, data: result });
+    } catch (error) { return sendError(next, error); }
+});
+
+// 6. Assets
+router.get('/assets/template/excel', requirePermission('ASSETS', 'can_view'), async (req, res, next) => {
+    try {
+        const buf = bulkImportService.getAssetsTemplate();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="Assets_PPE_Import_Template.xlsx"');
+        return res.send(buf);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/assets/import-excel', requirePermission('ASSETS', 'can_create'), upload.uploadExcel.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file' });
+        }
+        const result = await bulkImportService.importAssets(req.file.buffer);
+        return res.json({ success: true, message: `Successfully imported ${result.imported} assets (${result.skipped} skipped)`, data: result });
+    } catch (error) { return sendError(next, error); }
+});
+
+// 7. Procurement
+router.get('/procurement/template/excel', requirePermission('PROCUREMENT', 'can_view'), async (req, res, next) => {
+    try {
+        const buf = bulkImportService.getProcurementTemplate();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="Procurement_Items_Import_Template.xlsx"');
+        return res.send(buf);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/procurement/import-excel', requirePermission('PROCUREMENT', 'can_create'), upload.uploadExcel.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file' });
+        }
+        const result = await bulkImportService.importProcurement(req.file.buffer);
+        return res.json({ success: true, message: `Successfully imported ${result.imported} procurement items (${result.skipped} skipped)`, data: result });
     } catch (error) { return sendError(next, error); }
 });
 

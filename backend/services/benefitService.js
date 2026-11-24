@@ -63,9 +63,12 @@ class BenefitService {
         return res.rows;
     }
 
-    // 4. Apply for Reimbursement
+    // 4. Apply for Reimbursement (Requirements 3 & 4)
     async applyReimbursement(data) {
-        const { employee_id, benefit_type_id, amount, description, claim_date } = data;
+        const {
+            employee_id, benefit_type_id, amount, description, claim_date,
+            documents = [], without_supporting_documents = false, no_doc_reason = null
+        } = data;
         const parsedAmount = parseFloat(amount);
         if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
             const err = new Error('Claim amount must be greater than zero');
@@ -73,10 +76,16 @@ class BenefitService {
             throw err;
         }
 
+        if (without_supporting_documents && !String(no_doc_reason || '').trim()) {
+            const err = new Error('Reason is mandatory when submitting claim without supporting documents');
+            err.status = 400;
+            throw err;
+        }
+
         const query = `
             INSERT INTO reimbursements
-            (employee_id, benefit_type_id, amount, description, claim_date, status)
-            VALUES ($1, $2, $3, $4, $5, 'PENDING')
+            (employee_id, benefit_type_id, amount, description, claim_date, documents, without_supporting_documents, no_doc_reason, status)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING')
             RETURNING *, TO_CHAR(claim_date, 'YYYY-MM-DD') AS claim_date
         `;
         const res = await db.query(query, [
@@ -84,7 +93,10 @@ class BenefitService {
             benefit_type_id,
             parsedAmount,
             description,
-            claim_date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+            claim_date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+            JSON.stringify(documents || []),
+            Boolean(without_supporting_documents),
+            no_doc_reason || null
         ]);
         return res.rows[0];
     }

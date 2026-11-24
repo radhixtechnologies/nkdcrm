@@ -4,7 +4,8 @@ import {
     Building2, Plus, ArrowRight,
     CheckCircle, AlertCircle, RefreshCw,
     ShieldAlert, Receipt, AlertTriangle,
-    ClipboardList, Boxes, ShieldCheck, RotateCcw, Activity
+    ClipboardList, Boxes, ShieldCheck, RotateCcw, Activity,
+    Zap, Printer
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -16,6 +17,9 @@ import AreaTrendChart from '../components/charts/AreaTrendChart';
 import BarChart from '../components/charts/BarChart';
 import DonutChart from '../components/charts/DonutChart';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
+import EpcMilestonePipeline from '../components/dashboard/EpcMilestonePipeline';
+import SiteWeatherSafetyWidget from '../components/dashboard/SiteWeatherSafetyWidget';
+import SiteSafetyCommandBoard from '../components/dashboard/SiteSafetyCommandBoard';
 import toast from 'react-hot-toast';
 
 const formatCurrency = (num) => {
@@ -29,23 +33,26 @@ const formatCurrency = (num) => {
 const StatCard = ({ title, value, badge, icon, color, bg, link, linkText }) => {
     const IconComponent = icon;
     return (
-    <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs flex flex-col justify-between group">
+    <div className="enterprise-card p-5 flex flex-col justify-between group cursor-default">
         <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">{title}</p>
-                <p className="mt-2 text-2xl font-bold text-slate-900 tracking-tight group-hover:text-primary-700 transition-colors truncate">{value}</p>
+                <div className="flex items-center gap-1.5 mb-1.5">
+                    <span className="status-dot-pulse bg-primary-500"></span>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{title}</p>
+                </div>
+                <p className="text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">{value}</p>
             </div>
-            <div className={`rounded-xl p-2.5 ${bg} ${color} shrink-0 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300 shadow-2xs`}>
-                {IconComponent && <IconComponent size={22} strokeWidth={2.2} />}
+            <div className={`rounded-xl p-2.5 ${bg} ${color} shrink-0 group-hover:scale-110 group-hover:shadow-md transition-all duration-300 ring-1 ring-black/5 shadow-2xs`}>
+                {IconComponent && <IconComponent size={20} strokeWidth={2.2} />}
             </div>
         </div>
 
         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
-            <span className="font-medium text-slate-600 flex items-center gap-1 truncate">
+            <span className="font-semibold text-slate-600 flex items-center gap-1.5 truncate text-[11px]">
                 {badge}
             </span>
             {link && (
-                <Link to={link} className="text-primary-600 hover:text-primary-700 font-semibold flex items-center gap-0.5 group/link shrink-0">
+                <Link to={link} className="text-primary-600 hover:text-primary-700 font-bold flex items-center gap-0.5 group/link shrink-0 text-[11px]">
                     {linkText || 'View'} <ArrowRight size={12} className="transition-transform group-hover/link:translate-x-1" />
                 </Link>
             )}
@@ -83,16 +90,77 @@ const ClientDashboard = () => {
         <div className="space-y-6 max-w-7xl mx-auto pb-12">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Client Project Portal</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Live Daily Progress Reports, GTPL Material Tracking & Billing Summary</p>
+                    <div className="flex items-center gap-2.5">
+                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Client Operations Command Portal</h1>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200/80 shadow-2xs flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
+                            Live Verified
+                        </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">NKD Power Solutions Pvt. Ltd. • Daily Progress Reports, GTPL Material Delivery & Billing Realization</p>
                 </div>
-                <button
-                    onClick={loadData}
-                    title="Refresh Data"
-                    className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs"
-                >
-                    <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
-                </button>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <button
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs btn-press"
+                        title="Print / Save Executive PDF Overview"
+                    >
+                        <Printer size={15} /> Print Summary
+                    </button>
+                    <button
+                        onClick={loadData}
+                        title="Refresh Data"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs btn-press"
+                    >
+                        <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
+                    </button>
+                </div>
+            </div>
+
+            {/* Executive Operational Command Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/30">
+                        <Zap size={20} className="animate-pulse" />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-ping" />
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">10 Active Power Sites</span>
+                        </div>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">Adani, Tata, HMCL, GTPL, Sify</p>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/30">
+                        <ShieldCheck size={20} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">Zero-Harm OSH Standard</span>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">100% TBT & PPE Safety Audited</p>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/30">
+                        <ClipboardList size={20} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">Daily DPR & Procurement</span>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">24/7 Cloud Synced Site Logs</p>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/30">
+                        <Building2 size={20} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">Class-1 Electrical EPC</span>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">NKD Power Solutions Pvt. Ltd.</p>
+                    </div>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
@@ -136,8 +204,17 @@ const ClientDashboard = () => {
                 />
             </div>
 
+            {/* Electrical Safety & Zero-Harm Command Board */}
+            <SiteSafetyCommandBoard />
+
+            {/* Live Site Weather & Wind Safety Radar */}
+            <SiteWeatherSafetyWidget />
+
+            {/* EPC Project Execution & Commissioning Pipeline */}
+            <EpcMilestonePipeline />
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs">
                     <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-2.5">
                             <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
@@ -185,7 +262,7 @@ const ClientDashboard = () => {
                     </div>
                 </div>
 
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs flex flex-col justify-between">
                     <div>
                         <h3 className="text-base font-bold text-slate-800 mb-1">Client Portal Modules</h3>
                         <p className="text-xs text-slate-500 mb-4">Quick access to project reports and material deliveries</p>
@@ -274,15 +351,29 @@ const AdminDashboard = () => {
     }, []);
 
     return (
-        <div className="space-y-8 max-w-7xl mx-auto pb-12">
+        <div className="space-y-6 max-w-7xl mx-auto pb-12">
             {/* Header with Quick Actions */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">NKD CRM Executive Overview</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Real-time workforce attendance, operations & financial insights</p>
+                    <div className="flex items-center gap-2.5">
+                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">NKD Power Executive Command Overview</h1>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200/80 shadow-2xs flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
+                            Live Sync
+                        </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Real-time electrical project sites, workforce deployment & financial ledger</p>
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
+                    <button
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs btn-press"
+                        title="Print / Save Executive Summary (PDF)"
+                    >
+                        <Printer size={15} /> Print Summary
+                    </button>
+
                     <button
                         onClick={loadData}
                         title="Refresh Data"
@@ -294,7 +385,7 @@ const AdminDashboard = () => {
                     {hasPermission('EMPLOYEES', 'can_create') && (
                         <Link
                             to="/employees"
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-xs hover:shadow-md btn-press transition-all"
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-xs hover:shadow-md btn-press btn-shimmer transition-all"
                         >
                             <Plus size={15} /> Add Employee
                         </Link>
@@ -303,11 +394,57 @@ const AdminDashboard = () => {
                     {hasPermission('PAYROLL', 'can_create') && (
                         <Link
                             to="/payroll"
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-xs font-bold text-white shadow-xs hover:shadow-md hover:shadow-primary-500/20 btn-press transition-all"
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl btn-enterprise-primary btn-shimmer text-xs font-bold text-white shadow-xs hover:shadow-md btn-press transition-all"
                         >
                             <DollarSign size={15} /> Run Payroll
                         </Link>
                     )}
+                </div>
+            </div>
+
+            {/* Executive Operational Command Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/30">
+                        <Zap size={20} className="animate-pulse" />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-ping" />
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">{stats?.totalSites ?? 10} Active Power Sites</span>
+                        </div>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">Adani, Tata, HMCL, GTPL, Sify</p>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/30">
+                        <ShieldCheck size={20} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">Zero-Harm OSH Standard</span>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">100% TBT & PPE Safety Audited</p>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/30">
+                        <ClipboardList size={20} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">Live Field DPRs: {stats?.totalDprs ?? 0}</span>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">24/7 Cloud Synced Site Logs</p>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/30">
+                        <Building2 size={20} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">Class-1 Electrical EPC</span>
+                        <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">NKD Power Solutions Pvt. Ltd.</p>
+                    </div>
                 </div>
             </div>
 
@@ -358,10 +495,19 @@ const AdminDashboard = () => {
                 />
             </div>
 
+            {/* Electrical Safety & Zero-Harm Command Board */}
+            <SiteSafetyCommandBoard />
+
+            {/* Live Site Weather & Wind Safety Radar */}
+            <SiteWeatherSafetyWidget />
+
+            {/* EPC Project Execution & Commissioning Pipeline */}
+            <EpcMilestonePipeline />
+
             {/* Compliance Alerts & Invoice Status Section */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Statutory Compliance Alerts */}
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs flex flex-col justify-between">
                     <div>
                         <div className="flex items-center justify-between gap-2 mb-4">
                             <div className="flex items-center gap-2 min-w-0">
@@ -421,7 +567,7 @@ const AdminDashboard = () => {
                 </div>
 
                 {/* Invoice Status & Billing Overview */}
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs flex flex-col justify-between">
                     <div>
                         <div className="flex items-center justify-between gap-2 mb-4">
                             <div className="flex items-center gap-2 min-w-0">
@@ -495,7 +641,7 @@ const AdminDashboard = () => {
             {/* Interactive Graph Charts Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* 1. Attendance Trend Chart */}
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2 mb-4">
                         <div>
                             <h3 className="text-base font-bold text-slate-800">Weekly Attendance Turnout</h3>
@@ -515,7 +661,7 @@ const AdminDashboard = () => {
                 </div>
 
                 {/* 2. Workforce by Department Donut */}
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2 mb-2">
                         <div>
                             <h3 className="text-base font-bold text-slate-800">Workforce Distribution</h3>
@@ -534,7 +680,7 @@ const AdminDashboard = () => {
                 </div>
 
                 {/* 3. Site / Branch Deployment Bar Chart */}
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs">
                     <div className="flex items-center justify-between gap-2 mb-4">
                         <div>
                             <h3 className="text-base font-bold text-slate-800">Site & Branch Staffing</h3>
@@ -556,7 +702,7 @@ const AdminDashboard = () => {
                 </div>
 
                 {/* 4. Live Attendance Stream / Activity */}
-                <div className="card-hover-effect rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                <div className="enterprise-card p-5 sm:p-6 shadow-xs flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2 mb-4">
                         <div>
                             <h3 className="text-base font-bold text-slate-800">Live Punch Feed</h3>

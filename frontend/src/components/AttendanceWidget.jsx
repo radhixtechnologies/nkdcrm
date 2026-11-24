@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import api, { extractApiError } from '../services/api';
-import { Clock, Play, Square, History, MapPin, RefreshCw, AlertCircle } from 'lucide-react';
+import { Clock, Play, Square, History, MapPin, RefreshCw, AlertCircle, AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const API_ENDPOINT = '/attendance/tracker';
@@ -65,6 +65,11 @@ const AttendanceWidget = () => {
     const [loadingAction, setLoadingAction] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+    const [isUnlinkedUser, setIsUnlinkedUser] = useState(false);
+    const [pendingYesterdayPunch, setPendingYesterdayPunch] = useState(null);
+    const [showClosePastModal, setShowClosePastModal] = useState(false);
+    const [pastOutTime, setPastOutTime] = useState('18:30');
+    const [pastOutReason, setPastOutReason] = useState('Forgot to punch out');
 
     const getCoordinates = () => {
         return new Promise((resolve) => {
@@ -108,16 +113,28 @@ const AttendanceWidget = () => {
 
             if (openPunch) {
                 const lDate = String(openPunch.date).split('T')[0];
-                const startMs = toIstEpochMs(lDate, openPunch.check_in);
-                setStatus('CHECKED_IN');
-                setSessionStartMs(startMs);
+                if (lDate !== today) {
+                    // Requirement 6: Missed Punch Out from previous day!
+                    setPendingYesterdayPunch(openPunch);
+                    setStatus('CHECKED_OUT');
+                    setSessionStartMs(null);
+                } else {
+                    setPendingYesterdayPunch(null);
+                    const startMs = toIstEpochMs(lDate, openPunch.check_in);
+                    setStatus('CHECKED_IN');
+                    setSessionStartMs(startMs);
+                }
             } else {
+                setPendingYesterdayPunch(null);
                 setStatus('CHECKED_OUT');
                 setSessionStartMs(null);
             }
         } catch (err) {
             console.error('Error fetching tracker history:', err);
             const msg = extractApiError(err, 'Unable to load attendance history');
+            if (msg.toLowerCase().includes('no employee profile linked')) {
+                setIsUnlinkedUser(true);
+            }
             setErrorMsg(msg);
             setStatus('CHECKED_OUT');
         } finally {
@@ -163,7 +180,34 @@ const AttendanceWidget = () => {
         return timeStr;
     };
 
+    // Close Previous Day's Missed Punch Out (Requirement 6)
+    const handleCloseYesterdayPunch = async (e) => {
+        if (e) e.preventDefault();
+        if (!pendingYesterdayPunch) return;
+        setLoadingAction(true);
+        try {
+            await api.post(`${API_ENDPOINT}/check-out`, {
+                punch_id: pendingYesterdayPunch.punch_id,
+                time: pastOutTime || '18:30:00',
+                remarks: `Missed Punch Out - Closed next day (${pastOutReason || 'Forgot to punch out'})`
+            });
+            toast.success(`Previous day session closed at ${pastOutTime}! You may now Punch IN.`);
+            setShowClosePastModal(false);
+            setPendingYesterdayPunch(null);
+            await fetchHistory();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to close previous day session'));
+        } finally {
+            setLoadingAction(false);
+        }
+    };
+
     const handleCheckIn = async () => {
+        if (pendingYesterdayPunch) {
+            setShowClosePastModal(true);
+            return;
+        }
+
         setLoadingAction(true);
         try {
             const coords = await getCoordinates();
@@ -174,6 +218,7 @@ const AttendanceWidget = () => {
 
             setStatus('CHECKED_IN');
             setSessionStartMs(startMs);
+            setIsUnlinkedUser(false);
 
             if (coords) {
                 toast.success('Checked In (IST) with GPS location!');
@@ -183,7 +228,11 @@ const AttendanceWidget = () => {
             await fetchHistory({ silent: true });
         } catch (err) {
             console.error('Check-in error:', err);
-            toast.error(extractApiError(err, err.response?.data?.msg || 'Check-in failed'));
+            const msg = extractApiError(err, err.response?.data?.msg || 'Check-in failed');
+            if (msg.toLowerCase().includes('no employee profile linked')) {
+                setIsUnlinkedUser(true);
+            }
+            toast.error(msg);
         } finally {
             setLoadingAction(false);
         }
@@ -252,7 +301,44 @@ const AttendanceWidget = () => {
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">{getIstTodayHeading()}</p>
             </div>
 
-            {errorMsg && (
+            {isUnlinkedUser && (
+                <div className="mb-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1.5 animate-in fade-in">
+                    <div className="font-bold flex items-center gap-1.5 text-sm text-amber-800">
+                        <AlertTriangle size={16} />
+                        Employee Profile Linking Required
+                    </div>
+                    <p className="text-amber-700">
+                        Your login account is not linked to an active Employee Profile.
+                        Please request your HR Administrator to link your account under <strong>User Management</strong> so your biometric and GPS attendance can be tracked.
+                    </p>
+                </div>
+            )}
+
+            {pendingYesterdayPunch && (
+                <div className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-2 animate-in fade-in">
+                    <div className="font-bold flex items-center justify-between">
+                        <span className="flex items-center gap-1.5 text-rose-800 font-bold">
+                            <AlertCircle size={16} />
+                            Overnight Punch-Out Pending ({pendingYesterdayPunch.date})
+                        </span>
+                        <span className="font-mono bg-rose-100 text-rose-800 px-2 py-0.5 rounded text-[10px]">
+                            In: {pendingYesterdayPunch.check_in}
+                        </span>
+                    </div>
+                    <p className="text-rose-700">
+                        You did not punch out on {pendingYesterdayPunch.date}. Please enter your departure time and reason to close yesterday's session so today's Punch In can proceed.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => setShowClosePastModal(true)}
+                        className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg transition shadow-xs cursor-pointer text-center"
+                    >
+                        Close Yesterday's Punch Out & Enable Check In
+                    </button>
+                </div>
+            )}
+
+            {errorMsg && !isUnlinkedUser && (
                 <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
                     <AlertCircle size={15} className="shrink-0" />
                     <span className="flex-1">{errorMsg}</span>
@@ -381,6 +467,84 @@ const AttendanceWidget = () => {
                     </table>
                 </div>
             </div>
+
+            {/* Modal: Close Previous Day's Missed Punch Out (Requirement 6) */}
+            {showClosePastModal && pendingYesterdayPunch && (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 animate-scale-in">
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                            <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                                <Clock size={18} className="text-rose-600" />
+                                Close Yesterday's Attendance
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowClosePastModal(false)}
+                                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1">
+                            <div className="flex justify-between text-slate-500">
+                                <span>Session Date:</span>
+                                <span className="font-bold text-slate-800">{pendingYesterdayPunch.date}</span>
+                            </div>
+                            <div className="flex justify-between text-slate-500">
+                                <span>Recorded Check-In:</span>
+                                <span className="font-bold text-slate-800">{pendingYesterdayPunch.check_in}</span>
+                            </div>
+                        </div>
+
+                        <form onSubmit={handleCloseYesterdayPunch} className="space-y-3">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                    Departure Time (IST) *
+                                </label>
+                                <input
+                                    type="time"
+                                    required
+                                    value={pastOutTime}
+                                    onChange={(e) => setPastOutTime(e.target.value)}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                    Reason for Missed Punch Out *
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={pastOutReason}
+                                    onChange={(e) => setPastOutReason(e.target.value)}
+                                    placeholder="e.g. Forgot to punch out / Site work extended"
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                                />
+                            </div>
+
+                            <div className="pt-2 flex items-center justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowClosePastModal(false)}
+                                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={loadingAction}
+                                    className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-sm transition cursor-pointer"
+                                >
+                                    {loadingAction ? 'Closing...' : 'Close & Enable Check In'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

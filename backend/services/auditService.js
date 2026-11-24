@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { parseDeviceInfo } = require('../utils/deviceDetector');
 
 class AuditService {
     /**
@@ -88,6 +89,15 @@ class AuditService {
                 }
             } else if (!cleanDetails || typeof cleanDetails !== 'object') {
                 cleanDetails = {};
+            }
+
+            // Automatically detect and attach device telemetry if not already set
+            if (!cleanDetails.device && (finalUserAgent || req)) {
+                try {
+                    cleanDetails.device = parseDeviceInfo(finalUserAgent, req?.body?.deviceInfo, req);
+                } catch (err) {
+                    console.warn('Device telemetry extraction warning:', err.message);
+                }
             }
 
             const insertQuery = `
@@ -198,8 +208,25 @@ class AuditService {
         `;
         const dataRes = await db.query(dataQuery, [...params, limitNum, offset]);
 
+        // Enrich rows with device intelligence (supports both legacy and new logs)
+        const enrichedLogs = dataRes.rows.map(row => {
+            let detailsObj = row.details;
+            if (typeof detailsObj === 'string') {
+                try { detailsObj = JSON.parse(detailsObj); } catch (_) { detailsObj = {}; }
+            }
+            const device = detailsObj?.device || parseDeviceInfo(row.user_agent, null, {
+                headers: { 'user-agent': row.user_agent },
+                socket: { remoteAddress: row.ip_address }
+            });
+            return {
+                ...row,
+                details: detailsObj,
+                device
+            };
+        });
+
         return {
-            logs: dataRes.rows,
+            logs: enrichedLogs,
             pagination: {
                 total,
                 page: pageNum,
@@ -269,7 +296,22 @@ class AuditService {
             LIMIT $1
         `;
         const res = await db.query(query, [safeLimit]);
-        return res.rows;
+        const enriched = res.rows.map(row => {
+            let detailsObj = row.details;
+            if (typeof detailsObj === 'string') {
+                try { detailsObj = JSON.parse(detailsObj); } catch (_) { detailsObj = {}; }
+            }
+            const device = detailsObj?.device || parseDeviceInfo(row.user_agent, null, {
+                headers: { 'user-agent': row.user_agent },
+                socket: { remoteAddress: row.ip_address }
+            });
+            return {
+                ...row,
+                details: detailsObj,
+                device
+            };
+        });
+        return enriched;
     }
 }
 

@@ -219,3 +219,282 @@
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
+
+/* Industrial Enterprise Grade Enhancements */
+.enterprise-mesh-bg {
+  background-color: #f8fafc;
+  background-image: 
+    radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.08) 0px, transparent 45%),
+    radial-gradient(at 0% 100%, rgba(99, 102, 241, 0.06) 0px, transparent 45%),
+    radial-gradient(at 50% 50%, rgba(16, 185, 129, 0.03) 0px, transparent 50%),
+    radial-gradient(at 80% 80%, rgba(244, 63, 94, 0.02) 0px, transparent 40%);
+  background-attachment: fixed;
+}
+
+.enterprise-card {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.enterprise-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(148, 163, 184, 0.7);
+  box-shadow: 0 16px 30px -6px rgba(15, 23, 42, 0.08), 0 8px 12px -6px rgba(15, 23, 42, 0.04);
+}
+
+.enterprise-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, #0ea5e9 0%, #6366f1 50%, #10b981 100%);
+  opacity: 0;
+  transform: scaleX(0.7);
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.enterprise-card:hover::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+/* Button Shimmer Light-Sweep Effect */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  top: -60%;
+  left: -80%;
+  width: 50%;
+  height: 220%;
+  background: linear-gradient(
+    60deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: rotate(25deg);
+  transition: none;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.btn-shimmer:hover::after {
+  left: 160%;
+  opacity: 1;
+  transition: left 0.75s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.75s ease;
+}
+
+/* Enterprise Primary Button */
+.btn-enterprise-primary {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 8px -1px rgba(2, 132, 199, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-enterprise-primary:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  box-shadow: 0 4px 16px 0 rgba(2, 132, 199, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transform: translateY(-1.5px);
+}
+
+.btn-enterprise-primary:active {
+  transform: translateY(0.5px) scale(0.98);
+  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.25);
+}
+
+/* Luxury Interactive Table Rows */
+.table-row-luxury {
+  transition: background-color 0.15s ease, transform 0.15s ease;
+  position: relative;
+}
+
+.table-row-luxury:hover {
+  background-color: rgba(240, 249, 255, 0.6) !important;
+}
+
+.table-row-luxury td:first-child {
+  position: relative;
+}
+
+.table-row-luxury:hover td:first-child::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 15%;
+  height: 70%;
+  width: 3.5px;
+  background: #0284c7;
+  border-radius: 0 4px 4px 0;
+  animation: fadeIn 0.18s ease-in-out;
+}
+
+/* Radar Pulse Indicator */
+.status-radar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-radar .radar-ring {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  animation: radarPing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  opacity: 0.75;
+}
+
+@keyframes radarPing {
+  75%, 100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* Spring Entry Animation */
+@keyframes springUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-spring-up {
+  animation: springUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.status-dot-pulse {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  animation: pulseDot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+/* ============================================================ */
+/* Executive Corporate Print Dossier Stylesheet                  */
+/* ============================================================ */
+@media print {
+  aside,
+  header,
+  nav,
+  .no-print,
+  button:not(.allow-print),
+  .status-radar,
+  #ai-chatbot-widget,
+  [role="dialog"],
+  .fixed.bottom-5.right-5 {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  main {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 12px !important;
+    max-width: 100% !important;
+  }
+
+  .enterprise-mesh-bg {
+    background-image: none !important;
+    background-color: #ffffff !important;
+  }
+
+  .enterprise-card,
+  .card-hover-effect {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin-bottom: 1rem !important;
+    transform: none !important;
+  }
+
+  .enterprise-card::before {
+    display: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  /* Official NKD EPC Print Header */
+  body::before {
+    content: "NKD POWER SOLUTIONS PVT. LTD. • Turnkey Power, Solar & Electrical EPC Contractor • Class-1 Electrical License • ISO 9001:2015 Certified";
+    display: block;
+    text-align: center;
+    font-size: 9pt;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 2px solid #0284c7;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  body::after {
+    content: "Official Corporate Document • NKD Power Solutions Internal & Client Operations Portal • Confidential";
+    display: block;
+    text-align: center;
+    font-size: 8pt;
+    color: #64748b;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 6px;
+    margin-top: 16px;
+  }
+
+  th,
+  td {
+    border: 1px solid #e2e8f0 !important;
+    padding: 6px 8px !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    page-break-inside: avoid;
+  }
+}

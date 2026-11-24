@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-    Search, Filter, Clock, MapPin, RefreshCw
+    Search, Filter, Clock, MapPin, RefreshCw, Plus, X, Calendar, User, ShieldCheck
 } from 'lucide-react';
 import attendanceService from '../../services/attendanceService';
+import employeeService from '../../services/employeeService';
 import { extractApiError } from '../../services/api';
 import toast from 'react-hot-toast';
 
@@ -29,6 +30,64 @@ const DailyAttendance = () => {
     const [endDate, setEndDate] = useState(getTodayStr());
     const [activeFilter, setActiveFilter] = useState('30d'); // 'today', '7d', 'month', '30d', 'custom'
     const [searchTerm, setSearchTerm] = useState('');
+
+    // Manual Entry for Past Dates (Requirement 18)
+    const [showManualModal, setShowManualModal] = useState(false);
+    const [employeesList, setEmployeesList] = useState([]);
+    const [manualForm, setManualForm] = useState({
+        employee_id: '',
+        date: getTodayStr(),
+        status: 'P',
+        check_in: '09:00',
+        check_out: '18:00',
+        remarks: ''
+    });
+    const [submittingManual, setSubmittingManual] = useState(false);
+
+    useEffect(() => {
+        employeeService.getEmployees()
+            .then(res => setEmployeesList(res.data?.data || res.data || []))
+            .catch(() => {});
+    }, []);
+
+    const handleManualSubmit = async (e) => {
+        e.preventDefault();
+        if (!manualForm.employee_id || !manualForm.date) {
+            toast.error('Please select employee and date');
+            return;
+        }
+        if (!manualForm.remarks || !manualForm.remarks.trim()) {
+            toast.error('Reason / remarks are mandatory for manual past attendance');
+            return;
+        }
+
+        setSubmittingManual(true);
+        try {
+            await attendanceService.recordManualAttendance({
+                employee_id: manualForm.employee_id,
+                date: manualForm.date,
+                status: manualForm.status,
+                check_in: manualForm.status === 'A' || manualForm.status === 'WO' ? null : (manualForm.check_in + ':00'),
+                check_out: manualForm.status === 'A' || manualForm.status === 'WO' ? null : (manualForm.check_out + ':00'),
+                remarks: manualForm.remarks.trim()
+            });
+            toast.success('Manual attendance recorded and logged in audit trail!');
+            setShowManualModal(false);
+            setManualForm({
+                employee_id: '',
+                date: getTodayStr(),
+                status: 'P',
+                check_in: '09:00',
+                check_out: '18:00',
+                remarks: ''
+            });
+            fetchLogs();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to save manual attendance'));
+        } finally {
+            setSubmittingManual(false);
+        }
+    };
 
     const fetchLogs = useCallback(async () => {
         setLoading(true);
@@ -140,22 +199,22 @@ const DailyAttendance = () => {
         <div className="space-y-5">
             {/* Quick Stats Pill Header */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-3.5 group cursor-default">
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Records</p>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">{filteredLogs.length}</p>
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 tabular-nums group-hover:text-primary-600 transition-colors">{filteredLogs.length}</p>
                 </div>
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-3.5 group cursor-default">
                     <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Present / Punched</p>
-                    <p className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-0.5">{presentCount}</p>
+                    <p className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-0.5 tabular-nums">{presentCount}</p>
                 </div>
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-3.5 group cursor-default">
                     <p className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">On Leave</p>
-                    <p className="text-xl sm:text-2xl font-extrabold text-amber-700 mt-0.5">{leaveCount}</p>
+                    <p className="text-xl sm:text-2xl font-extrabold text-amber-700 mt-0.5 tabular-nums">{leaveCount}</p>
                 </div>
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-2xs card-hover-effect">
+                <div className="enterprise-card p-3.5 group cursor-default">
                     <p className="text-[11px] font-bold text-primary-600 uppercase tracking-wider">Timezone</p>
-                    <p className="text-sm sm:text-base font-bold text-slate-800 mt-1 flex items-center gap-1">
-                        <Clock size={15} className="text-primary-500" /> IST (UTC+5:30)
+                    <p className="text-sm sm:text-base font-bold text-slate-800 mt-1 flex items-center gap-1.5">
+                        <Clock size={15} className="text-primary-500 animate-pulse" /> IST (UTC+5:30)
                     </p>
                 </div>
             </div>
@@ -186,15 +245,25 @@ const DailyAttendance = () => {
                         ))}
                     </div>
 
-                    <button
-                        onClick={fetchLogs}
-                        disabled={loading}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary-700 hover:bg-primary-50 transition-colors btn-press ml-auto"
-                        title="Refresh Logs"
-                    >
-                        <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-                        <span>Refresh</span>
-                    </button>
+                    <div className="flex items-center gap-2 ml-auto">
+                        <button
+                            onClick={() => setShowManualModal(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-600 hover:bg-primary-700 text-white shadow-xs transition-colors btn-press"
+                            title="Record Manual Attendance for Past Date"
+                        >
+                            <Plus size={13} />
+                            <span>+ Manual Past Entry</span>
+                        </button>
+                        <button
+                            onClick={fetchLogs}
+                            disabled={loading}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary-700 hover:bg-primary-50 transition-colors btn-press"
+                            title="Refresh Logs"
+                        >
+                            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+                            <span>Refresh</span>
+                        </button>
+                    </div>
                 </div>
 
                 {/* Date Inputs & Search */}
@@ -362,7 +431,7 @@ const DailyAttendance = () => {
                                     const badge = getStatusBadge(log.status);
                                     const dur = formatDuration(log);
                                     return (
-                                        <tr key={log.attendance_id || idx} className="hover:bg-slate-50/80 transition-colors">
+                                        <tr key={log.attendance_id || idx} className="table-row-luxury">
                                             <td className="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">
                                                 <div>{formatLogDateDisplay(log)}</div>
                                                 {Number(log.punch_count) > 1 && (
@@ -420,6 +489,143 @@ const DailyAttendance = () => {
                     </table>
                 </div>
             </div>
+
+            {/* Modal for Manual Past Attendance Entry (Requirement 18) */}
+            {showManualModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 bg-primary-50 text-primary-600 rounded-xl">
+                                    <Clock size={18} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-slate-800 text-base">Record Manual Past Attendance</h3>
+                                    <p className="text-xs text-slate-500">Add or adjust attendance for past dates with mandatory audit reason</p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => setShowManualModal(false)}
+                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleManualSubmit} className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Select Employee <span className="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    value={manualForm.employee_id}
+                                    onChange={(e) => setManualForm({ ...manualForm, employee_id: e.target.value })}
+                                    required
+                                    className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white"
+                                >
+                                    <option value="">-- Choose Employee --</option>
+                                    {employeesList.map(emp => (
+                                        <option key={emp.employee_id} value={emp.employee_id}>
+                                            {emp.employee_code} - {emp.first_name} {emp.last_name} ({emp.designation || 'Staff'})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Date <span className="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={manualForm.date}
+                                        max={getTodayStr()}
+                                        onChange={(e) => setManualForm({ ...manualForm, date: e.target.value })}
+                                        required
+                                        className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        Attendance Status <span className="text-rose-500">*</span>
+                                    </label>
+                                    <select
+                                        value={manualForm.status}
+                                        onChange={(e) => setManualForm({ ...manualForm, status: e.target.value })}
+                                        className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white font-semibold"
+                                    >
+                                        <option value="P">Present (Full Day)</option>
+                                        <option value="HD">Half Day</option>
+                                        <option value="A">Absent</option>
+                                        <option value="WO">Weekly Off</option>
+                                        <option value="L">On Approved Leave</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {manualForm.status !== 'A' && manualForm.status !== 'WO' && (
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">Punch In Time</label>
+                                        <input
+                                            type="time"
+                                            value={manualForm.check_in}
+                                            onChange={(e) => setManualForm({ ...manualForm, check_in: e.target.value })}
+                                            className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">Punch Out Time</label>
+                                        <input
+                                            type="time"
+                                            value={manualForm.check_out}
+                                            onChange={(e) => setManualForm({ ...manualForm, check_out: e.target.value })}
+                                            className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Reason / Justification <span className="text-rose-500">*</span>
+                                </label>
+                                <textarea
+                                    value={manualForm.remarks}
+                                    onChange={(e) => setManualForm({ ...manualForm, remarks: e.target.value })}
+                                    required
+                                    placeholder="e.g. Site biometric power failure, verified by Site In-charge..."
+                                    rows={2}
+                                    className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white resize-none"
+                                />
+                                <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
+                                    <ShieldCheck size={12} className="text-emerald-500" />
+                                    This manual entry and your username will be permanently logged to the Security Audit Trail.
+                                </p>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowManualModal(false)}
+                                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={submittingManual}
+                                    className="px-4 py-2 text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-colors shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                                >
+                                    {submittingManual ? <RefreshCw size={13} className="animate-spin" /> : <Plus size={13} />}
+                                    <span>Submit Past Record</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

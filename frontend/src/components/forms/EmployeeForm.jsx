@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
-import { X, Save, User, Briefcase, CreditCard, FileText, CheckCircle, Upload, Eye, Trash2, Camera, Plus, Files } from 'lucide-react';
+import { X, Save, User, Briefcase, CreditCard, FileText, CheckCircle, Upload, Eye, Trash2, Camera, Plus, Files, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getFileUrl, extractApiError } from '../../services/api';
 import shiftService from '../../services/shiftService';
@@ -177,6 +177,7 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                     ...values,
                     employee_code: values.employee_code && values.employee_code.trim() !== '' ? values.employee_code.trim() : null,
                     date_of_joining: values.date_of_joining || getIstTodayStr(),
+                    dob: values.dob && String(values.dob).trim() !== '' ? String(values.dob).trim() : null,
                     basic_salary: Number(values.basic_salary || 0),
                     hra: Number(values.hra || 0),
                     conveyance: Number(values.conveyance || 0),
@@ -302,10 +303,12 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
     };
 
     const removeDocumentFile = (docType, fileIndex) => {
-        if (docType === 'employee_photo') {
+        if (docType === 'employee_photo' || docType === 'photo') {
             const newDocs = { ...formik.values.documents };
-            delete newDocs[docType];
+            delete newDocs.employee_photo;
+            delete newDocs.photo;
             formik.setFieldValue('documents', newDocs);
+            toast.success('Photo removed');
             return;
         }
 
@@ -319,6 +322,49 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
         }
         formik.setFieldValue('documents', newDocs);
         toast.success('Document removed');
+    };
+
+    const removeDocument = (docType) => removeDocumentFile(docType, 0);
+
+    // Download All Documents (Requirement 2)
+    const handleDownloadAllDocs = async () => {
+        const allFiles = [];
+        const docKeys = ['employee_photo', 'aadhaar_card', 'pan_card', 'bank_proof', 'offer_letter', 'joining_report', 'other_documents'];
+        docKeys.forEach(key => {
+            if (key === 'employee_photo') {
+                const photo = formik.values.documents?.employee_photo;
+                if (photo) {
+                    const url = typeof photo === 'string' ? photo : photo?.url;
+                    if (url) allFiles.push({ url, name: 'Employee_Photo' });
+                }
+            } else {
+                const files = getDocFiles(key);
+                files.forEach((f, idx) => {
+                    allFiles.push({ url: f.url, name: f.name || `${key}_${idx + 1}` });
+                });
+            }
+        });
+
+        if (allFiles.length === 0) {
+            toast.error('No uploaded documents found to download');
+            return;
+        }
+
+        toast.loading(`Triggering download for ${allFiles.length} file(s)...`, { id: 'dl-all', duration: 2500 });
+        for (let i = 0; i < allFiles.length; i++) {
+            const file = allFiles[i];
+            const a = document.createElement('a');
+            a.href = getFileUrl(file.url);
+            a.download = file.name || `Document_${i + 1}`;
+            a.target = '_blank';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            if (i < allFiles.length - 1) {
+                await new Promise(r => setTimeout(r, 400));
+            }
+        }
+        toast.success(`Started download for ${allFiles.length} document(s)!`, { id: 'dl-all' });
     };
 
     // Tabs Configuration
@@ -448,7 +494,7 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                     <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 md:p-8 bg-slate-50/50">
 
                         {/* Tab Content (fieldset min-inline-size overridden for mobile layout stability) */}
-                        <fieldset disabled={viewOnly} className="block w-full min-w-0 border-0 p-0 m-0 space-y-6" style={{ minInlineSize: 0 }}>
+                        <fieldset disabled={viewOnly && activeTab !== 'docs'} className="block w-full min-w-0 border-0 p-0 m-0 space-y-6" style={{ minInlineSize: 0 }}>
                             {activeTab === 'basic' && (
                                 <div className="space-y-5 sm:space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
                                     {/* Employee Photo Upload Card */}
@@ -699,8 +745,8 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                                 <input type="number" {...formik.getFieldProps('hra')} className="input-field" />
                                             </div>
                                             <div className="space-y-1">
-                                                <label className="input-label">Conveyance</label>
-                                                <input type="number" {...formik.getFieldProps('conveyance')} className="input-field" />
+                                                <label className="input-label">Incentive</label>
+                                                <input type="number" {...formik.getFieldProps('conveyance')} className="input-field" placeholder="0" />
                                             </div>
                                             <div className="space-y-1">
                                                 <label className="input-label">Special / Other Allowances</label>
@@ -834,18 +880,30 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                 </div>
                             )}
 
-                            {/* Tab Content: Documents */}
+                            {/* Tab Content: Documents (Requirements 2 & 11) */}
                             {activeTab === 'docs' && (
                                 <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
                                     <section className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm">
-                                        <div className="flex flex-wrap items-center justify-between gap-2 mb-6 pb-3 border-b border-slate-100">
+                                        <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-3 border-b border-slate-100">
                                             <div>
                                                 <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Employee Documents</h3>
-                                                <p className="text-xs text-slate-500 mt-1">Upload documents (Multiple files supported for Aadhaar Front/Back, PAN, Bank Proof, etc.). Supported formats: PDF, JPG, PNG.</p>
+                                                <p className="text-xs text-slate-500 mt-1">Upload and access official employee documents (Aadhaar Front/Back, PAN, Bank Proof, Offer & Joining Letter, etc.).</p>
                                             </div>
-                                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                <CheckCircle size={13} /> Multi-File Upload Active
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={handleDownloadAllDocs}
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                                                    title="Download all employee documents"
+                                                >
+                                                    <Download size={14} /> Download All Documents
+                                                </button>
+                                                {!viewOnly && (
+                                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                        <CheckCircle size={13} /> Multi-File Active
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -869,13 +927,13 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                                                         </span>
                                                                     )}
                                                                 </div>
-                                                                {!isPhoto && (
+                                                                {!isPhoto && !viewOnly && (
                                                                     <span className="text-[10px] text-slate-400 font-medium">Multiple files allowed</span>
                                                                 )}
                                                             </div>
 
                                                             {/* Uploaded files list */}
-                                                            {files.length > 0 && (
+                                                            {files.length > 0 ? (
                                                                 <div className="space-y-2 mb-3">
                                                                     {files.map((file, idx) => (
                                                                         <div key={idx} className="flex items-center justify-between gap-2 p-2 bg-white rounded-lg border border-slate-200 text-xs shadow-2xs">
@@ -895,23 +953,41 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                                                                 >
                                                                                     <Eye size={13} /> View
                                                                                 </a>
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => removeDocumentFile(docKey, idx)}
-                                                                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-red-600 hover:bg-red-50 font-semibold transition-colors cursor-pointer"
-                                                                                    title="Delete file"
+                                                                                <a
+                                                                                    href={getFileUrl(file.url)}
+                                                                                    download={file.name || `${docKey}_${idx + 1}`}
+                                                                                    target="_blank"
+                                                                                    rel="noreferrer"
+                                                                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-emerald-600 hover:bg-emerald-50 font-semibold transition-colors"
+                                                                                    title="Download file"
                                                                                 >
-                                                                                    <Trash2 size={13} /> Remove
-                                                                                </button>
+                                                                                    <Download size={13} /> Download
+                                                                                </a>
+                                                                                {!viewOnly && (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => removeDocumentFile(docKey, idx)}
+                                                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-red-600 hover:bg-red-50 font-semibold transition-colors cursor-pointer"
+                                                                                        title="Delete file"
+                                                                                    >
+                                                                                        <Trash2 size={13} /> Remove
+                                                                                    </button>
+                                                                                )}
                                                                             </div>
                                                                         </div>
                                                                     ))}
                                                                 </div>
+                                                            ) : (
+                                                                viewOnly && (
+                                                                    <div className="p-3 text-center text-xs text-slate-400 italic bg-white rounded-lg border border-dashed border-slate-200 mb-2">
+                                                                        No document uploaded yet
+                                                                    </div>
+                                                                )
                                                             )}
                                                         </div>
 
-                                                        {/* Upload trigger button */}
-                                                        {(!isPhoto || files.length === 0) && (
+                                                        {/* Upload trigger button (hidden in viewOnly mode) */}
+                                                        {!viewOnly && (!isPhoto || files.length === 0) && (
                                                             <div className="relative mt-1">
                                                                 <input
                                                                     type="file"

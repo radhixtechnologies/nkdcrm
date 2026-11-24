@@ -339,7 +339,8 @@ const ensureCoreSchema = async () => {
             ('Mobile & Broadband Bill', 'REIMBURSEMENT', 'Monthly official mobile voice/data plan and work broadband reimbursement'),
             ('Fuel & Vehicle Conveyance', 'REIMBURSEMENT', 'Site inspection fuel bills and per-KM conveyance allowance'),
             ('Medical OPD Expense', 'REIMBURSEMENT', 'Outpatient doctor consultation, prescription pharmacy medicines & diagnostic tests'),
-            ('Training & Certification', 'REIMBURSEMENT', 'Security supervisor certification, skill training & safety compliance courses')
+            ('Training & Certification', 'REIMBURSEMENT', 'Security supervisor certification, skill training & safety compliance courses'),
+            ('Site Expense Reimbursement', 'REIMBURSEMENT', 'Site daily operational and emergency site expenses')
         ON CONFLICT (name) DO NOTHING;
 
         CREATE TABLE IF NOT EXISTS employee_benefits (
@@ -371,6 +372,10 @@ const ensureCoreSchema = async () => {
         );
         CREATE INDEX IF NOT EXISTS idx_reimbursements_status ON reimbursements(status);
         CREATE INDEX IF NOT EXISTS idx_reimbursements_employee ON reimbursements(employee_id);
+
+        ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb;
+        ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS without_supporting_documents BOOLEAN DEFAULT FALSE;
+        ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS no_doc_reason TEXT;
 
         CREATE TABLE IF NOT EXISTS perk_types (
             perk_type_id SERIAL PRIMARY KEY,

@@ -71,6 +71,7 @@ class StatutoryService {
                 let dob, doj, exitDate, gender, fatherName, nationality, education, skillCategory;
                 let empType, accountNo, bankName, ifsc, address, permAddress, serviceBook, exitReason;
                 let identMark, remarks, photoUrl;
+                let email = null, basicSalary = 0, hra = 0, incentive = 0, specialAllowance = 0, otRate = 0, wageType = 'MONTHLY', category = 'Worker';
 
                 if (colMap) {
                     // Smart Column Mapped Parsing
@@ -113,6 +114,20 @@ class StatutoryService {
                     identMark = colMap.identification_mark !== undefined ? this.cleanExcelText(row[colMap.identification_mark]) : null;
                     remarks = colMap.remarks !== undefined ? this.cleanExcelText(row[colMap.remarks]) : null;
                     photoUrl = colMap.photo !== undefined ? this.cleanExcelText(row[colMap.photo]) : null;
+                    email = colMap.email !== undefined ? this.cleanExcelText(row[colMap.email]) : null;
+                    basicSalary = colMap.basic_salary !== undefined ? (parseFloat(row[colMap.basic_salary]) || 0) : 0;
+                    hra = colMap.hra !== undefined ? (parseFloat(row[colMap.hra]) || 0) : 0;
+                    incentive = colMap.incentive !== undefined ? (parseFloat(row[colMap.incentive]) || 0) : 0;
+                    specialAllowance = colMap.special_allowance !== undefined ? (parseFloat(row[colMap.special_allowance]) || 0) : 0;
+                    otRate = colMap.ot_rate !== undefined ? (parseFloat(row[colMap.ot_rate]) || 0) : 0;
+                    wageType = colMap.wage_type !== undefined ? (String(row[colMap.wage_type]).toUpperCase().includes('DAY') ? 'PER_DAY' : 'MONTHLY') : 'MONTHLY';
+                    category = colMap.category !== undefined ? (String(row[colMap.category]).toUpperCase().includes('WORKER') ? 'Worker' : 'Staff') : (designation && designation.toLowerCase().includes('worker') ? 'Worker' : 'Staff');
+                    if (colMap.site !== undefined && row[colMap.site]) {
+                        try {
+                            const rowSiteId = await this.resolveSiteId(row[colMap.site]);
+                            if (rowSiteId) resolvedSiteId = rowSiteId;
+                        } catch {}
+                    }
                 } else {
                     // Legacy Form XIII Fallback
                     rawName = this.cleanExcelText(row[1]);
@@ -206,9 +221,16 @@ class StatutoryService {
                     remarks: remarks,
                     documents: docsPayload,
 
-                    // Defaults
-                    wage_type: 'MONTHLY',
-                    basic_salary: 0,
+                    email: email,
+                    category: category,
+                    wage_type: wageType,
+                    basic_salary: basicSalary,
+                    hra: hra,
+                    conveyance: incentive,
+                    incentive_allowance: incentive,
+                    special_allowance: specialAllowance,
+                    ot_rate: otRate,
+                    overtime_rate: otRate,
                     site_id: resolvedSiteId,
                     is_active: !exitDate
                 };
@@ -459,6 +481,15 @@ class StatutoryService {
             else if (h.includes('reasonforexit') || h.includes('exitreason')) colMap.reason_for_exit = idx;
             else if (h.includes('identification') || h.includes('mark')) colMap.identification_mark = idx;
             else if (h.includes('bankname') || h.includes('nameofbank')) colMap.bank_name = idx;
+            else if (h.includes('basicsalary') || h.includes('basicpay') || h === 'basic' || h.includes('basic')) colMap.basic_salary = idx;
+            else if (h === 'hra' || h.includes('houserent')) colMap.hra = idx;
+            else if (h.includes('incentive') || h.includes('conveyance')) colMap.incentive = idx;
+            else if (h.includes('specialallowance') || (h.includes('allowance') && !h.includes('hra'))) colMap.special_allowance = idx;
+            else if (h.includes('otrate') || h.includes('overtimerate')) colMap.ot_rate = idx;
+            else if (h.includes('wagetype') || h.includes('wage')) colMap.wage_type = idx;
+            else if (h === 'category' || h.includes('stafforworker') || h.includes('employeecategory')) colMap.category = idx;
+            else if (h.includes('email') && !h.includes('personal')) colMap.email = idx;
+            else if (h.includes('site') || h.includes('branch') || h.includes('project')) colMap.site = idx;
         });
 
         return colMap;

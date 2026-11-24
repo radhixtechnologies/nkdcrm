@@ -63,7 +63,7 @@ const createInitialStoppers = (count = 10) => {
     return list;
 };
 
-const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', onSiteChange }) => {
+const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange }) => {
     const activeSiteId = selectedSiteId !== 'ALL' ? selectedSiteId : (sites[0]?.site_id || 5);
     const activeSite = sites.find((s) => String(s.site_id) === String(activeSiteId)) || sites[0] || null;
 
@@ -186,6 +186,32 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', onSiteChange 
                 }
             } else {
                 setActiveDprId(null);
+                setMeta({
+                    report_no: `${activeSite?.site_code || 'GTPL'}/124`,
+                    client_name: activeSite?.client_name || 'LUMINA',
+                    po_number: '600190',
+                    po_value: '48,374,200.00',
+                    current_billing_value: '  -   ',
+                    billing_progress_pct: '0',
+                    start_date: '2026-04-16',
+                    completion_date: '2026-07-24',
+                    report_date: new Date().toISOString().slice(0, 10),
+                    weeks_manpower_rate: '',
+                    contractor_name: 'NKD POWER SOLUTIONS PVT LTD'
+                });
+                setTodayActivities(createInitialActivities(13));
+                setNextDayActivities(createInitialNextDay(13));
+                setShowStoppers(createInitialStoppers(10));
+                setManpower(DEFAULT_TRADES);
+                setPhotos([
+                    { slot: 1, label: 'Photo 1', tag: 'PHOTO : 1', url: '', caption: '' },
+                    { slot: 2, label: 'Photo 2', tag: 'PHOTO:2', url: '', caption: '' },
+                    { slot: 3, label: 'Photo 3', tag: 'PHOTO:3', url: '', caption: '' },
+                    { slot: 4, label: 'Photo 4', tag: 'PHOTO:4', url: '', caption: '' },
+                    { slot: 5, label: 'Photo 5', tag: 'PHOTO:5', url: '', caption: '' },
+                    { slot: 6, label: 'Photo 6', tag: 'PHOTO:6', url: '', caption: '' },
+                    { slot: 7, label: 'Photo 7', tag: 'PHOTO:7', url: '', caption: '' }
+                ]);
             }
             setIsDirty(false);
         } catch (err) {
@@ -193,7 +219,7 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', onSiteChange 
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [activeSite?.client_name, activeSite?.site_code]);
 
     useEffect(() => {
         if (activeSiteId) {
@@ -222,7 +248,7 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', onSiteChange 
                 next_day_activities: nextDayActivities.filter((a) => a.description.trim() !== ''),
                 show_stoppers: showStoppers.filter((s) => s.concern_area.trim() !== ''),
                 manpower_data: manpower,
-                photos: photos.filter((p) => p.url).map((p, i) => ({ photo_ref: p.label, caption: p.caption || p.label, url: p.url }))
+                photos: photos.filter((p) => p.url).map((p) => ({ photo_ref: p.label, caption: p.caption || p.label, url: p.url }))
             };
 
             let savedId = activeDprId;
@@ -307,20 +333,24 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', onSiteChange 
     return (
         <div className="space-y-4">
             {/* Top Toolbar */}
-            <div className="bg-slate-900 text-white rounded-2xl p-4 shadow-xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                        <FileSpreadsheet size={22} />
+            <div className="bg-slate-900 text-white rounded-xl p-3 sm:p-4 shadow-lg border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                        <FileSpreadsheet size={20} />
                     </div>
                     <div>
                         <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-extrabold text-sm sm:text-base tracking-tight text-white">
-                                GTPL LUMINA Official DPR Spreadsheet
+                                {activeSite?.site_name ? `${activeSite.site_name} Official DPR Spreadsheet` : 'GTPL LUMINA Official DPR Spreadsheet'}
                             </h3>
                             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
                                 Exact Client Template
                             </span>
-                            {isDirty ? (
+                            {loading ? (
+                                <span className="text-[10px] bg-sky-500/20 text-sky-300 font-bold px-2 py-0.5 rounded-full border border-sky-500/30 flex items-center gap-1">
+                                    <RefreshCw size={10} className="animate-spin" /> Loading DPR...
+                                </span>
+                            ) : isDirty ? (
                                 <span className="text-[10px] bg-amber-500/20 text-amber-300 font-bold px-2 py-0.5 rounded-full border border-amber-500/30 flex items-center gap-1">
                                     <Clock size={10} /> Unsaved
                                 </span>

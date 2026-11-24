@@ -31,10 +31,13 @@ class AttendanceDailyService {
                         longitude NUMERIC(10, 7),
                         location_accuracy NUMERIC(8, 2),
                         punch_address TEXT,
+                        remarks TEXT,
                         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                     );
                     CREATE INDEX IF NOT EXISTS idx_att_punch_emp_date ON attendance_punch_logs(employee_id, punch_date DESC, check_in DESC);
+                    ALTER TABLE attendance_punch_logs ADD COLUMN IF NOT EXISTS remarks TEXT;
+                    ALTER TABLE attendance_daily ADD COLUMN IF NOT EXISTS remarks TEXT;
                 `);
             } catch (err) {
                 this.punchTableReadyPromise = null;
@@ -79,7 +82,9 @@ class AttendanceDailyService {
         latitude,
         longitude,
         location_accuracy,
-        punch_address
+        punch_address,
+        remarks,
+        punch_id
     }) {
         await this.ensurePunchTable();
         const hasLat = latitude !== undefined && latitude !== null && latitude !== '' && !Number.isNaN(Number(latitude));
@@ -91,7 +96,15 @@ class AttendanceDailyService {
         const accVal = hasAcc ? Number(location_accuracy) : null;
 
         if (punch_type === 'OUT') {
-            const openSession = await this.findOpenPunchSession(employee_id, date);
+            const targetPunchId = punch_id || null;
+            let openSession = null;
+            if (targetPunchId) {
+                const pRes = await db.query('SELECT punch_id, employee_id, TO_CHAR(punch_date, \'YYYY-MM-DD\') AS date FROM attendance_punch_logs WHERE punch_id = $1', [targetPunchId]);
+                openSession = pRes.rows[0];
+            }
+            if (!openSession) {
+                openSession = await this.findOpenPunchSession(employee_id, date);
+            }
 
             if (openSession) {
                 const updatedRes = await db.query(`
@@ -102,8 +115,9 @@ class AttendanceDailyService {
                         longitude = COALESCE(longitude, $4),
                         location_accuracy = COALESCE(location_accuracy, $5),
                         punch_address = COALESCE(punch_address, $6),
+                        remarks = COALESCE($7, remarks),
                         updated_at = CURRENT_TIMESTAMP
-                    WHERE punch_id = $7
+                    WHERE punch_id = $8
                     RETURNING *,
                         TO_CHAR(punch_date, 'YYYY-MM-DD') AS date,
                         TO_CHAR(punch_date, 'DD/MM/YYYY') AS date_formatted,
@@ -117,7 +131,7 @@ class AttendanceDailyService {
                             WHEN check_out >= check_in THEN EXTRACT(EPOCH FROM (check_out - check_in))::INTEGER
                             ELSE (EXTRACT(EPOCH FROM (check_out - check_in))::INTEGER + 86400)
                         END AS total_seconds
-                `, [time, finalSource, latVal, lngVal, accVal, punch_address || null, openSession.punch_id]);
+                `, [time, finalSource, latVal, lngVal, accVal, punch_address || null, remarks || null, openSession.punch_id]);
 
                 await this.upsertAttendance({
                     employee_id,
@@ -128,7 +142,8 @@ class AttendanceDailyService {
                     latitude: latVal,
                     longitude: lngVal,
                     location_accuracy: accVal,
-                    punch_address: punch_address || null
+                    punch_address: punch_address || null,
+                    remarks: remarks || null
                 });
 
                 return updatedRes.rows[0];

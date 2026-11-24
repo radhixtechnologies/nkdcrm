@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import { collectClientDeviceInfo } from '../utils/deviceHelper';
 
 const AuthContext = createContext(null);
 
@@ -15,6 +16,7 @@ const clearAuthStorage = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('permissions');
+    localStorage.removeItem('nkd_current_device');
     delete api.defaults.headers.common['Authorization'];
 };
 
@@ -22,12 +24,21 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [token, setToken] = useState(null);
     const [permissions, setPermissions] = useState([]);
+    const [currentDevice, setCurrentDevice] = useState(() => {
+        try {
+            const stored = localStorage.getItem('nkd_current_device');
+            return stored ? JSON.parse(stored) : null;
+        } catch (_) {
+            return null;
+        }
+    });
     const [loading, setLoading] = useState(true);
 
     const resetSessionState = useCallback(() => {
         setToken(null);
         setUser(null);
         setPermissions([]);
+        setCurrentDevice(null);
         clearAuthStorage();
     }, []);
 
@@ -96,17 +107,23 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (email, password) => {
         try {
+            const deviceInfo = await collectClientDeviceInfo();
             const response = await api.post('/auth/login', {
                 email,
-                password
+                password,
+                deviceInfo
             });
 
             if (response.data && response.data.success) {
-                const { token: newToken, user: newUser, permissions: newPermissions } = response.data.data;
+                const { token: newToken, user: newUser, permissions: newPermissions, device: newDevice } = response.data.data;
 
                 setToken(newToken);
                 setUser(newUser);
                 setPermissions(newPermissions || []);
+                if (newDevice) {
+                    setCurrentDevice(newDevice);
+                    localStorage.setItem('nkd_current_device', JSON.stringify(newDevice));
+                }
 
                 localStorage.setItem('token', newToken);
                 localStorage.setItem('user', JSON.stringify(newUser));
@@ -168,6 +185,7 @@ export const AuthProvider = ({ children }) => {
         user,
         token,
         permissions,
+        currentDevice,
         loading,
         login,
         logout,

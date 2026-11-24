@@ -362,7 +362,7 @@ const DPRManagementHub = () => {
                         toast.success('✨ Master details auto-filled from Site DPR template!', { duration: 3500 });
                     }
                 }
-            } catch (_) {
+            } catch {
                 nextForm.client_name = s.principal_employer_name || '';
                 nextForm.report_no = s.site_code ? `${s.site_code}/${String(dprs.length + 1).padStart(3, '0')}` : '';
             }
@@ -399,7 +399,7 @@ const DPRManagementHub = () => {
                     toast.success('✨ Master details auto-filled from Site DPR template!');
                 }
             }
-        } catch (_) {
+        } catch {
             setDprForm((prev) => ({
                 ...prev,
                 site_id: String(newSiteId),
@@ -979,53 +979,53 @@ const DPRManagementHub = () => {
 
                 {/* KPI Metrics Row */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mt-6 pt-6 border-t border-white/10">
-                    <div className="bg-white/[0.06] hover:bg-white/[0.1] rounded-2xl p-3.5 border border-white/10 backdrop-blur-md transition-all">
+                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-white/25 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Daily Reports Logged</span>
                         <div className="flex items-center justify-between mt-1.5">
-                            <span className="text-xl sm:text-2xl font-black text-white">{stats?.dprs?.total_dprs ?? dprs.length}</span>
-                            <div className="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center">
+                            <span className="text-xl sm:text-2xl font-black text-white tabular-nums group-hover:text-sky-300 transition-colors">{stats?.dprs?.total_dprs ?? dprs.length}</span>
+                            <div className="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                                 <ClipboardList size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.06] hover:bg-white/[0.1] rounded-2xl p-3.5 border border-white/10 backdrop-blur-md transition-all">
+                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-rose-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Open Showstoppers</span>
                         <div className="flex items-center justify-between mt-1.5">
-                            <span className="text-xl sm:text-2xl font-black text-rose-300">{stats?.concerns?.open_concerns || 0}</span>
-                            <div className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center">
+                            <span className="text-xl sm:text-2xl font-black text-rose-300 tabular-nums">{stats?.concerns?.open_concerns || 0}</span>
+                            <div className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                                 <AlertTriangle size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.06] hover:bg-white/[0.1] rounded-2xl p-3.5 border border-white/10 backdrop-blur-md transition-all">
+                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-emerald-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Measured Work (Qty)</span>
                         <div className="flex items-center justify-between mt-1.5">
-                            <span className="text-xl sm:text-2xl font-black text-emerald-300">{parseFloat(stats?.measurements?.total_measured_qty || 0).toLocaleString()}</span>
-                            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                            <span className="text-xl sm:text-2xl font-black text-emerald-300 tabular-nums">{parseFloat(stats?.measurements?.total_measured_qty || 0).toLocaleString()}</span>
+                            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                                 <Ruler size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.06] hover:bg-white/[0.1] rounded-2xl p-3.5 border border-white/10 backdrop-blur-md transition-all">
+                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-amber-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Mapped Suppliers</span>
                         <div className="flex items-center justify-between mt-1.5">
-                            <span className="text-xl sm:text-2xl font-black text-white">{stats?.vendors?.total_vendors ?? vendors.length}</span>
-                            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                            <span className="text-xl sm:text-2xl font-black text-white tabular-nums group-hover:text-amber-300 transition-colors">{stats?.vendors?.total_vendors ?? vendors.length}</span>
+                            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                                 <Truck size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.06] hover:bg-white/[0.1] rounded-2xl p-3.5 border border-white/10 backdrop-blur-md col-span-2 sm:col-span-1 transition-all">
+                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-indigo-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md col-span-2 sm:col-span-1 transition-all duration-200 cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Tools & TPI Valid</span>
                         <div className="flex items-center justify-between mt-1.5">
-                            <span className="text-xl sm:text-2xl font-black text-indigo-300">
+                            <span className="text-xl sm:text-2xl font-black text-indigo-300 tabular-nums">
                                 {stats?.tools?.valid_tools || 0} <span className="text-xs text-slate-400 font-normal">/ {stats?.tools?.total_tools || 0}</span>
                             </span>
-                            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                                 <Wrench size={18} />
                             </div>
                         </div>

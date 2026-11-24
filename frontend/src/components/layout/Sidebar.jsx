@@ -22,6 +22,7 @@ import {
     ClipboardList,
     Boxes,
     Activity,
+    FileSignature,
     X
 } from 'lucide-react';
 
@@ -32,39 +33,65 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
     const isSuperAdmin = roleCode === 'SUPER_ADMIN';
     const isAdminOrSuperAdmin = isSuperAdmin || roleCode === 'ADMIN' || roleCode === 'ADMINISTRATOR';
 
-    const menuItems = [
-        { title: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, moduleCode: 'DASHBOARD' },
-        { title: 'Mobile App View', path: '/mobile', icon: <Smartphone size={20} />, moduleCode: 'ATTENDANCE' },
-        { title: 'Recruitment', path: '/recruitment', icon: <UserPlus size={20} />, moduleCode: 'RECRUITMENT' },
-        { title: 'Client Invoices', path: '/invoices', icon: <Receipt size={20} />, moduleCode: 'INVOICES' },
-        { title: 'Vendors', path: '/vendors', icon: <Truck size={20} />, moduleCode: 'VENDORS' },
-        { title: 'Vendor Payments', path: '/vendor-payments', icon: <IndianRupee size={20} />, moduleCode: 'VENDORS', badge: 'FY 26-27' },
-        { title: 'Assets & PPE', path: '/assets', icon: <Package size={20} />, moduleCode: 'ASSETS' },
-        { title: 'Site & Shift', path: '/site-shift', icon: <Clock size={20} />, moduleCode: 'SITES' },
-        { title: 'Sites & Branches', path: '/sites', icon: <Building size={20} />, moduleCode: 'SITES' },
-        { title: 'DPR Management', path: '/dpr', icon: <ClipboardList size={20} />, moduleCode: 'DPR', badge: 'Hub' },
-        { title: 'Procurement Tracker', path: '/procurement', icon: <Boxes size={20} />, moduleCode: 'PROCUREMENT', badge: 'GTPL' },
-        { title: 'Employees', path: '/employees', icon: <Users size={20} />, moduleCode: 'EMPLOYEES' },
-        { title: 'Attendance', path: '/attendance', icon: <CalendarCheck size={20} />, moduleCode: 'ATTENDANCE' },
-        { title: 'Leave', path: '/leaves', icon: <Briefcase size={20} />, moduleCode: 'LEAVES' },
-        { title: 'Payroll', path: '/payroll', icon: <IndianRupee size={20} />, moduleCode: 'PAYROLL' },
-        { title: 'Benefits & Perks', path: '/benefits', icon: <CreditCard size={20} />, moduleCode: 'BENEFITS' },
-        { title: 'Reports', path: '/reports', icon: <FileText size={20} />, moduleCode: 'REPORTS' },
-        { title: 'User Management', path: '/users', icon: <ShieldCheck size={20} />, moduleCode: 'USERS', superAdminOnly: true },
-        { title: 'Audit & Security Hub', path: '/audit-security', icon: <Activity size={20} />, moduleCode: 'USERS', adminOnly: true, badge: 'Live' },
+    const menuSections = [
+        {
+            label: 'Operations & Sites',
+            items: [
+                { title: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={19} />, moduleCode: 'DASHBOARD' },
+                { title: 'DPR Management', path: '/dpr', icon: <ClipboardList size={19} />, moduleCode: 'DPR', badge: 'Hub' },
+                { title: 'Procurement Tracker', path: '/procurement', icon: <Boxes size={19} />, moduleCode: 'PROCUREMENT', badge: 'GTPL' },
+                { title: 'Site & Shift', path: '/site-shift', icon: <Clock size={19} />, moduleCode: 'SITES' },
+                { title: 'Sites & Branches', path: '/sites', icon: <Building size={19} />, moduleCode: 'SITES' },
+                { title: 'Assets & PPE', path: '/assets', icon: <Package size={19} />, moduleCode: 'ASSETS' }
+            ]
+        },
+        {
+            label: 'Finance & Accounts',
+            items: [
+                { title: 'Sales Bill Register', path: '/invoices', icon: <Receipt size={19} />, moduleCode: 'INVOICES' },
+                { title: 'Vendor Payments', path: '/vendor-payments', icon: <IndianRupee size={19} />, moduleCode: 'VENDORS', badge: 'FY 26-27' },
+                { title: 'Vendors', path: '/vendors', icon: <Truck size={19} />, moduleCode: 'VENDORS' },
+                { title: 'Payroll', path: '/payroll', icon: <IndianRupee size={19} />, moduleCode: 'PAYROLL' },
+                { title: 'Benefits & Perks', path: '/benefits', icon: <CreditCard size={19} />, moduleCode: 'BENEFITS' }
+            ]
+        },
+        {
+            label: 'Human Resources',
+            items: [
+                { title: 'Employees', path: '/employees', icon: <Users size={19} />, moduleCode: 'EMPLOYEES' },
+                { title: 'Letters & Agreements', path: '/letters', icon: <FileSignature size={19} />, moduleCode: 'EMPLOYEES' },
+                { title: 'Attendance', path: '/attendance', icon: <CalendarCheck size={19} />, moduleCode: 'ATTENDANCE' },
+                { title: 'Leave', path: '/leaves', icon: <Briefcase size={19} />, moduleCode: 'LEAVES' },
+                { title: 'Recruitment', path: '/recruitment', icon: <UserPlus size={19} />, moduleCode: 'RECRUITMENT' },
+                { title: 'Mobile App View', path: '/mobile', icon: <Smartphone size={19} />, moduleCode: 'ATTENDANCE' }
+            ]
+        },
+        {
+            label: 'Governance & Audit',
+            items: [
+                { title: 'Reports', path: '/reports', icon: <FileText size={19} />, moduleCode: 'REPORTS' },
+                { title: 'Audit & Security Hub', path: '/audit-security', icon: <Activity size={19} />, moduleCode: 'USERS', adminOnly: true, badge: 'Live' },
+                { title: 'User Management', path: '/users', icon: <ShieldCheck size={19} />, moduleCode: 'USERS', superAdminOnly: true }
+            ]
+        }
     ];
 
-    const filteredMenuItems = menuItems.filter(item => {
+    const filterItem = (item) => {
         if (isSuperAdmin) return true;
         if (item.superAdminOnly && !isSuperAdmin) return false;
         if (item.adminOnly && !isAdminOrSuperAdmin) return false;
-
-        // Dynamic permission check based on moduleCode
         if (item.moduleCode && typeof hasPermission === 'function') {
             return hasPermission(item.moduleCode, 'can_view');
         }
         return true;
-    });
+    };
+
+    const filteredSections = menuSections
+        .map((sec) => ({
+            ...sec,
+            items: sec.items.filter(filterItem)
+        }))
+        .filter((sec) => sec.items.length > 0);
 
     return (
         <>
@@ -120,32 +147,49 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                     </button>
                 </div>
 
-                <nav className="flex-1 flex flex-col gap-1 p-3 overflow-y-auto min-h-0">
-                    {filteredMenuItems.map((item) => (
-                        <NavLink
-                            key={item.path}
-                            to={item.path}
-                            onClick={() => {
-                                if (closeMobileSidebar) closeMobileSidebar();
-                            }}
-                            className={({ isActive }) =>
-                                `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 whitespace-nowrap ${isActive
-                                    ? 'bg-gradient-to-r from-primary-50 to-sky-50/50 text-primary-700 shadow-2xs font-bold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary-600 before:rounded-r-full'
-                                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-0.5'
-                                } ${!isOpen && 'md:justify-center md:px-0'}`
-                            }
-                            title={!isOpen ? item.title : ''}
-                        >
-                            <div className="min-w-[20px] shrink-0 transition-transform duration-200 group-hover:scale-110">{item.icon}</div>
-                            <span className={`transition-opacity duration-200 truncate flex-1 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
-                                {item.title}
-                            </span>
-                            {item.badge && isOpen && (
-                                <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 tracking-wide border border-emerald-200 shrink-0">
-                                    {item.badge}
-                                </span>
+                <nav className="flex-1 flex flex-col gap-3 p-3 overflow-y-auto min-h-0">
+                    {filteredSections.map((sec, sIdx) => (
+                        <div key={sec.label || sIdx} className="space-y-0.5">
+                            {isOpen ? (
+                                <p className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400 select-none">
+                                    {sec.label}
+                                </p>
+                            ) : (
+                                sIdx > 0 && <div className="my-1.5 border-t border-slate-100 mx-2" />
                             )}
-                        </NavLink>
+                            {sec.items.map((item) => (
+                                <NavLink
+                                    key={item.path}
+                                    to={item.path}
+                                    onClick={() => {
+                                        if (closeMobileSidebar) closeMobileSidebar();
+                                    }}
+                                    className={({ isActive }) =>
+                                        `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 whitespace-nowrap ${isActive
+                                            ? 'bg-gradient-to-r from-primary-50 to-sky-50/50 text-primary-700 shadow-2xs font-bold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:bg-primary-600 before:rounded-r-full'
+                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-0.5'
+                                        } ${!isOpen && 'md:justify-center md:px-0'}`
+                                    }
+                                    title={!isOpen ? item.title : ''}
+                                >
+                                    <div className="min-w-[20px] shrink-0 transition-transform duration-200 group-hover:scale-110">{item.icon}</div>
+                                    <span className={`transition-opacity duration-200 truncate flex-1 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
+                                        {item.title}
+                                    </span>
+                                    {item.badge && isOpen && (
+                                        <span className={`ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide border shrink-0 flex items-center gap-1 ${
+                                            item.badge === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 shadow-2xs' :
+                                            item.badge === 'Hub' ? 'bg-sky-50 text-sky-700 border-sky-200' :
+                                            item.badge === 'GTPL' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
+                                            'bg-slate-100 text-slate-700 border-slate-200'
+                                        }`}>
+                                            {item.badge === 'Live' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />}
+                                            {item.badge}
+                                        </span>
+                                    )}
+                                </NavLink>
+                            ))}
+                        </div>
                     ))}
                 </nav>
 

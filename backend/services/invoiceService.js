@@ -6,6 +6,17 @@ const cleanInt = (val) => {
     return Number.isNaN(n) ? null : n;
 };
 
+const cleanDate = (val) => {
+    if (val === undefined || val === null) return null;
+    if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return null;
+        return val.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    if (s === '' || s === 'null' || s === 'undefined' || s === '—' || s === 'NaN') return null;
+    return s.slice(0, 10);
+};
+
 const invoiceService = {
     // --- Clients (Client Master) ---
     async getClients() {
@@ -189,9 +200,9 @@ const invoiceService = {
 
         const istNowStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const [istYear, istMonth] = istNowStr.split('-').map(Number);
-        const dueDate = data.due_date && String(data.due_date).trim() !== ''
-            ? data.due_date
-            : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const issueDate = cleanDate(data.issue_date) || istNowStr;
+        const dueDate = cleanDate(data.due_date)
+            || new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
         const query = `
             INSERT INTO invoices (
@@ -222,7 +233,7 @@ const invoiceService = {
             parseInt(data.billing_month, 10) || istMonth,
             parseInt(data.billing_year, 10) || istYear,
             data.po_number || null,
-            data.po_date || null,
+            cleanDate(data.po_date),
             data.ra_number || null,
             subtotal,
             cgst,
@@ -234,13 +245,13 @@ const invoiceService = {
             tdsAmount,
             netReceivable,
             receivedInBank,
-            data.bank_received_date || null,
-            data.transfer_date || null,
+            cleanDate(data.bank_received_date),
+            cleanDate(data.transfer_date),
             retentionAmount,
             status,
-            data.issue_date || istNowStr,
+            issueDate,
             dueDate,
-            status === 'PAID' ? (data.bank_received_date || istNowStr) : null,
+            status === 'PAID' ? (cleanDate(data.bank_received_date) || istNowStr) : null,
             data.notes || null
         ];
         try {
@@ -336,7 +347,7 @@ const invoiceService = {
             data.billing_month !== undefined ? (parseInt(data.billing_month, 10) || ex.billing_month) : ex.billing_month,
             data.billing_year !== undefined ? (parseInt(data.billing_year, 10) || ex.billing_year) : ex.billing_year,
             data.po_number !== undefined ? data.po_number : ex.po_number,
-            data.po_date !== undefined ? data.po_date : ex.po_date,
+            data.po_date !== undefined ? cleanDate(data.po_date) : cleanDate(ex.po_date),
             data.ra_number !== undefined ? data.ra_number : ex.ra_number,
             subtotal,
             cgst,
@@ -348,12 +359,12 @@ const invoiceService = {
             totalAmount,
             netReceivable,
             receivedInBank,
-            data.bank_received_date !== undefined ? data.bank_received_date : ex.bank_received_date,
-            data.transfer_date !== undefined ? data.transfer_date : ex.transfer_date,
+            data.bank_received_date !== undefined ? cleanDate(data.bank_received_date) : cleanDate(ex.bank_received_date),
+            data.transfer_date !== undefined ? cleanDate(data.transfer_date) : cleanDate(ex.transfer_date),
             retentionAmount,
             status,
-            data.issue_date !== undefined ? (data.issue_date || ex.issue_date) : ex.issue_date,
-            data.due_date !== undefined ? (data.due_date || ex.due_date) : ex.due_date,
+            data.issue_date !== undefined ? (cleanDate(data.issue_date) || cleanDate(ex.issue_date) || new Date().toISOString().slice(0, 10)) : cleanDate(ex.issue_date),
+            data.due_date !== undefined ? cleanDate(data.due_date) : cleanDate(ex.due_date),
             data.notes !== undefined ? (data.notes || null) : ex.notes,
             invoiceId
         ]);
@@ -419,8 +430,8 @@ const invoiceService = {
         `;
         const res = await db.query(query, [
             recAmount,
-            paymentData.bank_received_date || null,
-            paymentData.transfer_date || null,
+            cleanDate(paymentData.bank_received_date),
+            cleanDate(paymentData.transfer_date),
             paymentData.payment_mode || 'BANK_TRANSFER',
             status,
             paymentData.notes || null,

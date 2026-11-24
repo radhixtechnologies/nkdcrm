@@ -26,6 +26,7 @@ import DPRReports from './pages/DPRReports';
 import DPRManagementHub from './pages/DPRManagementHub';
 import ProcurementTracker from './pages/ProcurementTracker';
 import AuditSecurityHub from './pages/AuditSecurityHub';
+import Letters from './pages/Letters';
 
 function App() {
   return (
@@ -73,6 +74,15 @@ function App() {
             element={
               <ProtectedRoute requiredPermission="EMPLOYEES.can_view">
                 <Employees />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="letters"
+            element={
+              <ProtectedRoute requiredPermission="EMPLOYEES.can_view">
+                <Letters />
               </ProtectedRoute>
             }
           />

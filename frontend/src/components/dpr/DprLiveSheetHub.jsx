@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     FileSpreadsheet, ExternalLink, RefreshCw, Save, UploadCloud,
     Download, Plus, Trash2, Edit3, Check, X, Maximize2, Minimize2,
@@ -131,7 +131,7 @@ const DprLiveSheetHub = ({ sites = [], selectedSiteId = 'ALL', onSiteChange }) =
     // Mode: 'client_dpr' (Client Official GTPL LUMINA Format), 'excel' (In-App Interactive Spreadsheet) or 'google' (Google Sheets Embed)
     const [sheetMode, setSheetMode] = useState('client_dpr');
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const [loading, setLoading] = useState(false);
+    const [_loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [lastSavedTime, setLastSavedTime] = useState(null);
     const [isDirty, setIsDirty] = useState(false);
@@ -234,7 +234,7 @@ const DprLiveSheetHub = ({ sites = [], selectedSiteId = 'ALL', onSiteChange }) =
     const handleAddRow = () => {
         setIsDirty(true);
         const newRow = { id: `row_${Date.now()}` };
-        columns.forEach((col, idx) => {
+        columns.forEach((col) => {
             if (col.key === 'sno' || col.label?.toLowerCase().includes('s.no')) {
                 newRow[col.key] = String(rows.length + 1);
             } else if (col.type === 'number') {
@@ -458,44 +458,72 @@ const DprLiveSheetHub = ({ sites = [], selectedSiteId = 'ALL', onSiteChange }) =
             <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 rounded-2xl p-4 sm:p-5 text-white shadow-xl border border-emerald-800/40 relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-96 bg-radial from-emerald-500/10 to-transparent pointer-events-none" />
 
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
-                    <div className="min-w-0">
+                {/* Row 1: Badges, Title & Site Information (Full width, no squashing) */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 relative z-10">
+                    <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold text-[11px] border border-emerald-500/30">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold text-[11px] border border-emerald-500/30 whitespace-nowrap">
                                 <FileSpreadsheet size={13} className="text-emerald-400" />
                                 EXCEL WORKBOOK ENGINE • LIVE SITE SPREADSHEET
                             </span>
                             {isDirty ? (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30 whitespace-nowrap">
                                     <Clock size={11} /> Unsaved Changes
                                 </span>
                             ) : (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30 whitespace-nowrap">
                                     <CheckCircle2 size={11} /> Cloud Synced {lastSavedTime ? `at ${lastSavedTime}` : ''}
                                 </span>
                             )}
                         </div>
 
-                        <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
-                            <span>Interactive DPR Spreadsheet & Execution Tracker</span>
+                        <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                            Interactive DPR Spreadsheet & Execution Tracker
                         </h2>
-                        <p className="text-xs text-slate-300 mt-1">
-                            Current Project Site: <b className="text-white">{currentSite?.site_name || 'All Sites'}</b>
-                            {currentSite?.site_code && <span className="text-emerald-300 font-mono ml-1">({currentSite.site_code})</span>}
-                            {' '}• Location: <span className="text-slate-300">{currentSite?.city || 'India'}, {currentSite?.state || ''}</span>
+                        <p className="text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>Current Project Site: <b className="text-white font-bold">{currentSite?.site_name || 'All Sites'}</b></span>
+                            {currentSite?.site_code && <span className="text-emerald-300 font-mono">({currentSite.site_code})</span>}
+                            <span className="text-slate-400">•</span>
+                            <span>Location: <span className="text-slate-300">{currentSite?.city || 'India'}{currentSite?.state ? `, ${currentSite.state}` : ''}</span></span>
                         </p>
                     </div>
 
-                    {/* Mode Selector & Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {/* Quick Action: Save (for custom/google mode) and Fullscreen toggle */}
+                    <div className="flex items-center gap-2 shrink-0 self-start md:self-center">
+                        {sheetMode === 'excel' && (
+                            <button
+                                type="button"
+                                onClick={handleSaveSheet}
+                                disabled={saving}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                            >
+                                <Save size={14} />
+                                {saving ? 'Saving...' : 'Save to Site'}
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setIsFullscreen(!isFullscreen)}
+                            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer border border-white/10 flex items-center gap-1.5 text-xs font-semibold"
+                            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen Spreadsheet'}
+                        >
+                            {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                            <span className="hidden sm:inline">{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+                        </button>
+                    </div>
+                </div>
+
+                {/* Row 2: Ribbon Toolbar Bar with Site Selector & Mode Tabs */}
+                <div className="flex flex-wrap items-center justify-between gap-3 mt-3.5 pt-3 border-t border-emerald-800/40 relative z-10">
+                    <div className="flex flex-wrap items-center gap-2.5">
                         {/* Site Switcher */}
                         {sites.length > 0 && (
                             <div className="bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs text-white">
-                                <span className="text-slate-400 font-medium hidden sm:inline">Site:</span>
+                                <span className="text-slate-400 font-medium">Site:</span>
                                 <select
                                     value={currentSiteId}
                                     onChange={(e) => onSiteChange?.(e.target.value)}
-                                    className="bg-transparent text-white font-bold focus:outline-none cursor-pointer text-xs max-w-[140px] truncate"
+                                    className="bg-transparent text-white font-bold focus:outline-none cursor-pointer text-xs max-w-[160px] truncate"
                                 >
                                     {sites.map((s) => (
                                         <option key={s.site_id} value={s.site_id} className="text-slate-900">
@@ -507,11 +535,11 @@ const DprLiveSheetHub = ({ sites = [], selectedSiteId = 'ALL', onSiteChange }) =
                         )}
 
                         {/* Mode Switch Pills */}
-                        <div className="bg-slate-800/90 p-1 rounded-xl border border-slate-700/80 flex items-center">
+                        <div className="bg-slate-800/90 p-1 rounded-xl border border-slate-700/80 flex flex-wrap items-center gap-1">
                             <button
                                 type="button"
                                 onClick={() => setSheetMode('client_dpr')}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                     sheetMode === 'client_dpr'
                                         ? 'bg-emerald-600 text-white shadow-sm'
                                         : 'text-slate-300 hover:text-white'
@@ -519,54 +547,54 @@ const DprLiveSheetHub = ({ sites = [], selectedSiteId = 'ALL', onSiteChange }) =
                                 title="Client Official GTPL LUMINA DPR Spreadsheet"
                             >
                                 <FileSpreadsheet size={13} />
-                                Client DPR Sheet (GTPL LUMINA)
+                                <span>Client DPR Sheet (GTPL LUMINA)</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSheetMode('excel')}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                     sheetMode === 'excel'
                                         ? 'bg-emerald-600 text-white shadow-sm'
                                         : 'text-slate-300 hover:text-white'
                                 }`}
                             >
                                 <Table size={13} />
-                                Custom Work Sheet
+                                <span>Custom Work Sheet</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSheetMode('google')}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                     sheetMode === 'google'
                                         ? 'bg-primary-600 text-white shadow-sm'
                                         : 'text-slate-300 hover:text-white'
                                 }`}
                             >
                                 <Link2 size={13} />
-                                Google Sheet Live
+                                <span>Google Sheet Live</span>
                             </button>
                         </div>
+                    </div>
 
-                        {/* Save to Cloud Button */}
-                        <button
-                            type="button"
-                            onClick={handleSaveSheet}
-                            disabled={saving}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-                        >
-                            <Save size={15} />
-                            {saving ? 'Saving...' : 'Save to Site'}
-                        </button>
-
-                        {/* Fullscreen Toggle */}
-                        <button
-                            type="button"
-                            onClick={() => setIsFullscreen(!isFullscreen)}
-                            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer border border-white/10"
-                            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen Spreadsheet'}
-                        >
-                            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-                        </button>
+                    <div className="flex items-center gap-2 text-xs text-slate-300">
+                        {sheetMode === 'client_dpr' && (
+                            <span className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5 bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                Official Client Template Active
+                            </span>
+                        )}
+                        {sheetMode === 'excel' && (
+                            <span className="text-[11px] text-teal-300 font-semibold flex items-center gap-1.5 bg-slate-800/60 border border-teal-500/30 px-2.5 py-1 rounded-lg">
+                                <span className="w-2 h-2 rounded-full bg-teal-400" />
+                                Interactive Grid Mode
+                            </span>
+                        )}
+                        {sheetMode === 'google' && (
+                            <span className="text-[11px] text-sky-300 font-semibold flex items-center gap-1.5 bg-slate-800/60 border border-sky-500/30 px-2.5 py-1 rounded-lg">
+                                <span className="w-2 h-2 rounded-full bg-sky-400" />
+                                Google Cloud Sync Mode
+                            </span>
+                        )}
                     </div>
                 </div>
 

@@ -25,7 +25,7 @@ class PDFService {
     generatePayslip(payroll, employee, res) {
         return new Promise((resolve, reject) => {
             try {
-                const doc = new PDFDocument({ margin: 50 });
+                const doc = new PDFDocument({ margin: 40, size: 'A4' });
 
                 res.setHeader('Content-Type', 'application/pdf');
                 res.setHeader('Content-Disposition', `attachment; filename=Payslip_${employee.employee_code || 'EMP'}_${payroll.month}_${payroll.year}.pdf`);
@@ -33,119 +33,171 @@ class PDFService {
                 doc.pipe(res);
 
                 // --- HEADER ---
-                doc.fontSize(18).font('Helvetica-Bold').text('NKD POWER SOLUTIONS PVT LTD', { align: 'center' });
-                doc.fontSize(9.5).font('Helvetica').text('Corporate Office: Sector 62, Noida, Uttar Pradesh - 201301 | Navi Mumbai Operations', { align: 'center' });
+                doc.fontSize(16).font('Helvetica-Bold').fillColor('#0f172a').text('NKD POWER SOLUTIONS PVT LTD', { align: 'center' });
+                doc.fontSize(8.5).font('Helvetica').fillColor('#475569').text('Corporate Office: Sector 62, Noida, Uttar Pradesh - 201301 | Navi Mumbai Operations', { align: 'center' });
+                doc.text('CIN: U74999UP2020PTC123456 | GSTIN: 09AAACN1234F1Z5 | hr@nkdpowersolutions.com', { align: 'center' });
+                doc.moveDown(0.5);
+
+                doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#cbd5e1').lineWidth(1).stroke();
+                doc.moveDown(0.6);
+
+                doc.fontSize(13).font('Helvetica-Bold').fillColor('#1e293b').text('SALARY PAYSLIP', { align: 'center' });
+                doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#0284c7').text(`FOR THE MONTH OF: ${String(this.getMonthName(payroll.month)).toUpperCase()} ${payroll.year}`, { align: 'center' });
                 doc.moveDown(0.8);
-                doc.fontSize(15).font('Helvetica-Bold').text('PAYSLIP', { align: 'center', underline: true });
-                doc.fontSize(11).font('Helvetica').text(`For the month of: ${this.getMonthName(payroll.month)} ${payroll.year}`, { align: 'center' });
-                doc.moveDown();
 
-                // --- EMPLOYEE DETAILS ---
-                doc.rect(50, 150, 500, 82).stroke();
+                // --- EMPLOYEE DETAILS BOX ---
+                const boxTop = doc.y;
+                doc.roundedRect(40, boxTop, 515, 96, 4).strokeColor('#cbd5e1').lineWidth(0.75).stroke();
+                doc.rect(40, boxTop, 515, 18).fill('#f8fafc');
+                doc.fillColor('#334155').font('Helvetica-Bold').fontSize(8.5).text('EMPLOYEE CONFIDENTIAL DETAILS', 50, boxTop + 5);
 
-                const leftX = 60;
+                const leftX = 50;
                 const rightX = 310;
-                let y = 160;
+                let y = boxTop + 24;
 
                 const fullName = employee.full_name || `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee';
                 const dojText = employee.date_of_joining
                     ? new Date(employee.date_of_joining).toLocaleDateString('en-IN')
                     : 'N/A';
+                const categoryStr = String(employee.category || employee.employment_type || 'Staff').toUpperCase();
 
-                doc.fontSize(10);
-                doc.text(`Employee Name: ${fullName}`, leftX, y);
-                doc.text(`Employee Code: ${employee.employee_code || 'N/A'}`, rightX, y);
-                y += 16;
-                doc.text(`Designation: ${employee.designation || 'N/A'}`, leftX, y);
-                doc.text(`Department: ${employee.department || 'N/A'}`, rightX, y);
-                y += 16;
-                doc.text(`Date of Joining: ${dojText}`, leftX, y);
-                doc.text(`Bank Account: ${employee.account_number || 'N/A'}`, rightX, y);
-                y += 16;
-                doc.text(`PF UAN: ${employee.uan_number || 'N/A'}`, leftX, y);
-                doc.text(`ESI No: ${employee.esi_number || 'N/A'}`, rightX, y);
+                doc.fontSize(8.5).fillColor('#1e293b');
+                doc.font('Helvetica-Bold').text('Employee Name: ', leftX, y, { continued: true }).font('Helvetica').text(fullName);
+                doc.font('Helvetica-Bold').text('Date of Joining: ', rightX, y, { continued: true }).font('Helvetica').text(dojText);
+                y += 14;
 
-                // --- ATTENDANCE ---
-                y = 250;
+                doc.font('Helvetica-Bold').text('Employee Code: ', leftX, y, { continued: true }).font('Helvetica').text(employee.employee_code || 'N/A');
+                doc.font('Helvetica-Bold').text('Designation: ', rightX, y, { continued: true }).font('Helvetica').text(employee.designation || 'N/A');
+                y += 14;
+
+                doc.font('Helvetica-Bold').text('Department: ', leftX, y, { continued: true }).font('Helvetica').text(employee.department || 'Operations');
+                doc.font('Helvetica-Bold').text('Category: ', rightX, y, { continued: true }).font('Helvetica').text(categoryStr);
+                y += 14;
+
+                doc.font('Helvetica-Bold').text('Bank Account: ', leftX, y, { continued: true }).font('Helvetica').text(`${employee.account_number || 'N/A'} (${employee.bank_name || 'Bank'})`);
+                doc.font('Helvetica-Bold').text('IFSC Code: ', rightX, y, { continued: true }).font('Helvetica').text(employee.ifsc_code || 'N/A');
+                y += 14;
+
+                doc.font('Helvetica-Bold').text('PF UAN: ', leftX, y, { continued: true }).font('Helvetica').text(employee.uan_number || 'N/A');
+                doc.font('Helvetica-Bold').text('ESIC / IP No: ', rightX, y, { continued: true }).font('Helvetica').text(employee.esi_number || 'N/A');
+
+                // --- ATTENDANCE SUMMARY STRIP ---
+                y = boxTop + 104;
+                doc.roundedRect(40, y, 515, 22, 3).fillColor('#f1f5f9').fill();
+                doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5);
+
                 const paidDays = (parseFloat(payroll.present_days || 0) || 0)
                     + (parseFloat(payroll.weekly_off_days || 0) || 0)
                     + (parseFloat(payroll.leave_days || 0) || 0);
+
                 doc.text(
-                    `Total Days: ${payroll.total_days || 30} | Paid Days: ${paidDays} | Absent: ${payroll.absent_days || 0}`,
-                    50, y, { align: 'center', width: 500 }
+                    `Total Month Days: ${payroll.total_days || 30}    |    Paid Days: ${paidDays}    |    Present: ${payroll.present_days || 0}    |    Weekly Off: ${payroll.weekly_off_days || 0}    |    Absent: ${payroll.absent_days || 0}`,
+                    45, y + 6, { align: 'center', width: 505 }
                 );
 
-                // --- SALARY TABLE ---
-                y = 280;
-                const col1 = 50;
-                const col2 = 195;
-                const col3 = 335;
-                const col4 = 470;
+                // --- SALARY TABLE (Two-column Earnings & Deductions) ---
+                y += 32;
+                const colEarnLabel = 45;
+                const colEarnVal = 210;
+                const colDedLabel = 300;
+                const colDedVal = 475;
 
-                doc.font('Helvetica-Bold');
-                doc.text('EARNINGS', col1, y);
-                doc.text('AMOUNT (INR)', col2, y, { width: 100, align: 'right' });
-                doc.text('DEDUCTIONS', col3, y);
-                doc.text('AMOUNT (INR)', col4, y, { width: 80, align: 'right' });
+                // Table Header
+                doc.rect(40, y, 515, 20).fill('#0f172a');
+                doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8.5);
+                doc.text('EARNINGS', colEarnLabel, y + 5);
+                doc.text('AMOUNT (INR)', colEarnVal, y + 5, { width: 80, align: 'right' });
+                doc.text('DEDUCTIONS', colDedLabel, y + 5);
+                doc.text('AMOUNT (INR)', colDedVal, y + 5, { width: 75, align: 'right' });
 
-                doc.moveTo(50, y + 15).lineTo(550, y + 15).stroke();
-                y += 25;
-                doc.font('Helvetica');
+                y += 20;
+
+                // Requirement 9: Replace Conveyance with Incentive
+                const incentiveAmount = parseFloat(payroll.incentive_earned || 0) || parseFloat(payroll.conveyance_earned || 0);
 
                 const earnings = [
                     { label: 'Basic Salary', value: payroll.basic_earned },
-                    { label: 'HRA', value: payroll.hra_earned },
-                    { label: 'Conveyance', value: payroll.conveyance_earned },
+                    { label: 'House Rent Allowance (HRA)', value: payroll.hra_earned },
+                    { label: 'Incentive', value: incentiveAmount },
                     { label: 'Special Allowance', value: payroll.special_allowance_earned },
-                    { label: 'Other Allowance', value: payroll.other_allowance_earned },
-                    { label: 'Overtime', value: payroll.overtime_amount }
+                    { label: 'Other Allowance', value: payroll.other_allowance_earned }
                 ];
 
+                // Requirement 8: Overtime only counted and displayed for Workers with OT rate
+                const isWorker = categoryStr === 'WORKER';
+                const otAmount = parseFloat(payroll.overtime_amount || 0);
+                if (isWorker && otAmount > 0) {
+                    earnings.push({ label: 'Overtime Wages', value: otAmount });
+                }
+
                 const deductions = [
-                    { label: 'Provident Fund', value: payroll.pf_employee },
-                    { label: 'ESI', value: payroll.esi_employee },
-                    { label: 'Professional Tax', value: payroll.professional_tax },
-                    { label: 'TDS', value: payroll.tds },
-                    { label: 'Advance/Loan', value: payroll.advance_deduction },
+                    { label: 'Provident Fund (EPF 12%)', value: payroll.pf_employee },
+                    { label: 'Employee State Insurance (0.75%)', value: payroll.esi_employee },
+                    { label: 'Professional Tax (PT)', value: payroll.professional_tax },
+                    { label: 'Income Tax / TDS', value: payroll.tds },
+                    { label: 'Salary Advance / Loan', value: payroll.advance_deduction },
                     { label: 'Other Deductions', value: payroll.other_deductions }
                 ];
 
                 const maxRows = Math.max(earnings.length, deductions.length);
+                doc.font('Helvetica').fontSize(8.5);
 
                 for (let i = 0; i < maxRows; i++) {
+                    const rowBg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+                    doc.rect(40, y, 515, 17).fill(rowBg);
+
                     const earn = earnings[i] || { label: '', value: '' };
                     const ded = deductions[i] || { label: '', value: '' };
 
+                    doc.fillColor('#334155');
                     if (earn.label) {
-                        doc.text(earn.label, col1, y);
-                        doc.text((parseFloat(earn.value || 0) || 0).toFixed(2), col2, y, { width: 100, align: 'right' });
+                        doc.text(earn.label, colEarnLabel, y + 4);
+                        doc.font('Helvetica-Bold').text((parseFloat(earn.value || 0) || 0).toFixed(2), colEarnVal, y + 4, { width: 80, align: 'right' }).font('Helvetica');
                     }
 
                     if (ded.label) {
-                        doc.text(ded.label, col3, y);
-                        doc.text((parseFloat(ded.value || 0) || 0).toFixed(2), col4, y, { width: 80, align: 'right' });
+                        doc.text(ded.label, colDedLabel, y + 4);
+                        doc.font('Helvetica-Bold').text((parseFloat(ded.value || 0) || 0).toFixed(2), colDedVal, y + 4, { width: 75, align: 'right' }).font('Helvetica');
                     }
-                    y += 16;
+                    y += 17;
                 }
 
-                doc.moveTo(50, y + 8).lineTo(550, y + 8).stroke();
-                y += 18;
+                // Subtotal line
+                doc.rect(40, y, 515, 20).fill('#f1f5f9');
+                doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5);
+                doc.text('TOTAL GROSS EARNINGS', colEarnLabel, y + 5);
+                doc.text((parseFloat(payroll.gross_earnings || 0) || 0).toFixed(2), colEarnVal, y + 5, { width: 80, align: 'right' });
 
-                doc.font('Helvetica-Bold');
-                doc.text('Total Earnings', col1, y);
-                doc.text((parseFloat(payroll.gross_earnings || 0) || 0).toFixed(2), col2, y, { width: 100, align: 'right' });
+                doc.text('TOTAL DEDUCTIONS', colDedLabel, y + 5);
+                doc.text((parseFloat(payroll.total_deductions || 0) || 0).toFixed(2), colDedVal, y + 5, { width: 75, align: 'right' });
 
-                doc.text('Total Deductions', col3, y);
-                doc.text((parseFloat(payroll.total_deductions || 0) || 0).toFixed(2), col4, y, { width: 80, align: 'right' });
+                y += 26;
 
-                y += 30;
-                doc.rect(50, y, 500, 40).fillAndStroke('#f0f4f8', '#334155');
-                doc.fillColor('#0f172a');
-                doc.fontSize(13).text(`NET SALARY PAYABLE: Rs. ${(parseFloat(payroll.net_salary || 0) || 0).toFixed(2)}`, 60, y + 13);
+                // --- NET PAY BLOCK (IN FIGURES & WORDS) ---
+                const netPay = parseFloat(payroll.net_salary || 0) || 0;
+                const netPayWords = numberToWords(Math.round(netPay));
 
-                doc.fontSize(9.5).font('Helvetica').fillColor('#64748b').text(
-                    'This is a computer-generated payslip and does not require a physical signature.',
-                    50, y + 65, { align: 'center', width: 500 }
+                doc.roundedRect(40, y, 515, 46, 4).fillAndStroke('#ecfdf5', '#059669');
+                doc.fillColor('#065f46').font('Helvetica-Bold').fontSize(11);
+                doc.text(`NET TAKE HOME PAY: Rs. ${netPay.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 52, y + 10);
+                doc.font('Helvetica').fontSize(9).fillColor('#047857');
+                doc.text(`Amount in Words: Rupees ${netPayWords} Only`, 52, y + 26);
+
+                y += 54;
+
+                // --- EMPLOYER STATUTORY CONTRIBUTIONS NOTE (Requirement 7) ---
+                const employerPf = (parseFloat(payroll.pf_employer || 0) || 0).toFixed(2);
+                const employerEsi = (parseFloat(payroll.esi_employer || 0) || 0).toFixed(2);
+
+                doc.roundedRect(40, y, 515, 26, 3).fillColor('#f8fafc').strokeColor('#e2e8f0').lineWidth(0.5).stroke();
+                doc.fillColor('#475569').font('Helvetica-Bold').fontSize(8);
+                doc.text('EMPLOYER STATUTORY CONTRIBUTION (NOT DEDUCTED FROM SALARY):', 50, y + 5);
+                doc.font('Helvetica').text(`Employer PF (12%): Rs. ${employerPf}    |    Employer ESIC (3.25%): Rs. ${employerEsi}    |    Statutory Gratuity Act Compliance`, 50, y + 15);
+
+                // --- COMPUTER GENERATED FOOTER (Requirement 7) ---
+                doc.fontSize(8).font('Helvetica-Oblique').fillColor('#94a3b8').text(
+                    'This is a system generated payslip issued by NKD Power Solutions Pvt Ltd and does not require a physical signature.',
+                    40, 770, { align: 'center', width: 515 }
                 );
 
                 doc.end();

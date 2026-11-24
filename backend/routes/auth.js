@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { authenticate, requireRole, getJwtSecret } = require('../middleware/auth');
 const auditService = require('../services/auditService');
+const { parseDeviceInfo } = require('../utils/deviceDetector');
 
 const router = express.Router();
 const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '7d';
@@ -87,7 +88,7 @@ const buildUserPayload = async (userRow) => {
 
 router.post('/login', async (req, res, next) => {
     try {
-        const { email, password } = req.body;
+        const { email, password, deviceInfo } = req.body;
 
         if (!email || !password) {
             return res.status(400).json({
@@ -221,6 +222,9 @@ router.post('/login', async (req, res, next) => {
             employeeCode: user.employeeCode
         }, getJwtSecret(), { expiresIn: jwtExpiresIn });
 
+        // Parse device telemetry (model, brand, OS, browser, IP)
+        const parsedDevice = parseDeviceInfo(req.headers['user-agent'], deviceInfo, req);
+
         // Log successful login to Audit Trail
         auditService.logAction({
             req,
@@ -234,7 +238,8 @@ router.post('/login', async (req, res, next) => {
             recordTitle: `User Signed In (${user.roleCode})`,
             details: {
                 role: user.roleName || user.roleCode,
-                employeeCode: user.employeeCode
+                employeeCode: user.employeeCode,
+                device: parsedDevice
             }
         }).catch(() => {});
 
@@ -243,7 +248,11 @@ router.post('/login', async (req, res, next) => {
             message: 'Login successful',
             data: {
                 token,
-                user,
+                user: {
+                    ...user,
+                    lastDevice: parsedDevice
+                },
+                device: parsedDevice,
                 permissions
             }
         });
@@ -264,10 +273,15 @@ router.get('/me', authenticate, async (req, res, next) => {
         };
         const user = await buildUserPayload(userRow);
         const permissions = req.user.roleId ? await getPermissions(req.user.roleId) : [];
+        const currentDevice = parseDeviceInfo(req.headers['user-agent'], null, req);
         return res.json({
             success: true,
             data: {
-                user,
+                user: {
+                    ...user,
+                    lastDevice: currentDevice
+                },
+                device: currentDevice,
                 permissions
             }
         });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Search,
@@ -353,6 +353,24 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
         }
     }, [isOpen]);
 
+    const scrollIntoView = (index) => {
+        if (listRef.current) {
+            const element = listRef.current.children[index];
+            if (element) {
+                element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+    };
+
+    const handleSelectItem = useCallback((item) => {
+        onClose();
+        if (item.action && typeof item.action === 'function') {
+            item.action();
+        } else if (item.path) {
+            navigate(item.path);
+        }
+    }, [onClose, navigate]);
+
     // Global Hotkey (Ctrl+K or Cmd+K)
     useEffect(() => {
         const handleKeyDown = (e) => {
@@ -380,25 +398,7 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, filteredItems, selectedIndex]);
-
-    const scrollIntoView = (index) => {
-        if (listRef.current) {
-            const element = listRef.current.children[index];
-            if (element) {
-                element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }
-        }
-    };
-
-    const handleSelectItem = (item) => {
-        onClose();
-        if (item.action && typeof item.action === 'function') {
-            item.action();
-        } else if (item.path) {
-            navigate(item.path);
-        }
-    };
+    }, [isOpen, filteredItems, selectedIndex, handleSelectItem, onClose]);
 
     if (!isOpen) return null;
 

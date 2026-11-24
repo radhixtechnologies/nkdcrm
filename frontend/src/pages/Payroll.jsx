@@ -314,9 +314,19 @@ const Payroll = () => {
                     {canGenerate && (
                         <button
                             onClick={handleGenerate}
-                            className="bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md hover:shadow-primary-500/20 btn-press"
+                            className="btn-enterprise-primary btn-shimmer text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md btn-press cursor-pointer"
                         >
                             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Generate
+                        </button>
+                    )}
+
+                    {canFinalize && selectedRows.length > 0 && (
+                        <button
+                            onClick={handleFinalize}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md hover:shadow-emerald-500/20 btn-press"
+                            title={`Finalize payroll for ${selectedRows.length} selected employee(s)`}
+                        >
+                            <CheckSquare size={14} /> Finalize ({selectedRows.length})
                         </button>
                     )}
 
@@ -486,7 +496,7 @@ const Payroll = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {payrollList.map((row) => (
-                                        <tr key={row.payroll_id} className="hover:bg-slate-50 transition-colors">
+                                        <tr key={row.payroll_id} className="table-row-luxury">
                                             {canFinalize && (
                                                 <td className="px-4 py-3">
                                                     <button
@@ -624,8 +634,8 @@ const Payroll = () => {
                                                 <span className="font-mono font-medium">₹ {fmtINR(viewPayroll.hra_earned)}</span>
                                             </div>
                                             <div className="flex justify-between">
-                                                <span className="text-slate-600">Conveyance</span>
-                                                <span className="font-mono font-medium">₹ {fmtINR(viewPayroll.conveyance_earned)}</span>
+                                                <span className="text-slate-600">Incentive</span>
+                                                <span className="font-mono font-medium">₹ {fmtINR(viewPayroll.incentive_earned || viewPayroll.conveyance_earned)}</span>
                                             </div>
                                             <div className="flex justify-between">
                                                 <span className="text-slate-600">Special Allowance</span>

@@ -6,14 +6,22 @@ import {
 } from 'lucide-react';
 import aiService from '../../services/aiService';
 
+const operationalActions = [
+    { label: '💰 Pending Vendor Payments', link: '/vendor-payments' },
+    { label: '👥 Attendance & Absentees', link: '/attendance' },
+    { label: '📋 Sales Bill Register', link: '/invoices' },
+    { label: '⚡ Pending Reimbursements', link: '/benefits' },
+    { label: '📜 HR Letters & Agreements', link: '/letters' },
+];
+
 const quickPrompts = [
+    { label: 'Pending Vendor Dues', query: 'What is the current vendor payment balance and overdue status?' },
+    { label: 'Today Attendance Status', query: 'How many employees are present and what are the missed punches today?' },
+    { label: 'Client Invoices & TDS', query: 'What is Section 194C TDS deduction on contractor invoices?' },
     { label: 'EPF Rules & Due Dates', query: 'What are the EPF provident fund rules and monthly deadline?' },
     { label: 'ESIC Eligibility & Rates', query: 'What are the ESIC rules, wage limits and contribution rates?' },
     { label: 'Salary Proration Formula', query: 'How is monthly salary and proration calculated?' },
     { label: 'Leave Policy & Balance', query: 'What are the rules for Casual, Sick and Earned leave?' },
-    { label: 'GPS Attendance Punching', query: 'How does GPS mobile attendance punching work?' },
-    { label: 'Client 194C TDS', query: 'What is Section 194C TDS deduction on contractor invoices?' },
-    { label: 'Uniform & Asset Policy', query: 'How are Uniforms, Helmets and IT assets tracked and issued?' }
 ];
 
 const AIChatbotWidget = () => {
@@ -167,6 +175,23 @@ const AIChatbotWidget = () => {
 
                     {!isMinimized && (
                         <>
+                            {/* Operational Quick Actions (Requirement 19) */}
+                            <div className="px-3 py-1.5 bg-slate-100/70 border-b border-slate-200/60 flex items-center gap-1.5 overflow-x-auto text-[11px] no-scrollbar">
+                                <span className="text-slate-500 font-bold whitespace-nowrap pl-1">Actions:</span>
+                                {operationalActions.map((act, idx) => (
+                                    <button
+                                        key={idx}
+                                        onClick={() => {
+                                            navigate(act.link);
+                                            setIsOpen(false);
+                                        }}
+                                        className="whitespace-nowrap px-2 py-0.5 bg-white border border-slate-200 hover:border-primary-500 hover:text-primary-700 hover:bg-primary-50 rounded-lg text-slate-700 transition-colors shadow-2xs font-semibold"
+                                    >
+                                        {act.label}
+                                    </button>
+                                ))}
+                            </div>
+
                             {/* Quick Prompts Bar */}
                             <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto text-xs no-scrollbar">
                                 <span className="text-slate-400 font-medium whitespace-nowrap pl-1">Ask:</span>
