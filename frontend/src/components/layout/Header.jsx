@@ -101,35 +101,35 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 </Link>
 
                 {/* Desktop Welcome Breadcrumb */}
-                <div className="hidden md:flex items-center gap-2 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-700 font-semibold text-[11px] shadow-2xs">
+                <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap overflow-hidden select-none">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-700 font-bold text-[11px] shadow-2xs shrink-0">
                         <span className="status-radar w-2 h-2">
                             <span className="radar-ring bg-emerald-400" />
                             <span className="relative w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
                         </span>
                         Live Operations
                     </span>
-                    <span className="text-slate-300">•</span>
-                    <span className="text-slate-700 font-bold">NKD Power Solutions</span>
-                    <span className="text-slate-300">•</span>
-                    <span className="text-slate-500 font-medium">Power, Solar & Electrical Site Operations</span>
+                    <span className="text-slate-300 shrink-0">•</span>
+                    <span className="text-slate-800 font-bold shrink-0">NKD Power Solutions</span>
+                    <span className="hidden 2xl:inline text-slate-300 shrink-0">•</span>
+                    <span className="hidden 2xl:inline text-slate-400 font-medium truncate max-w-xs">Power, Solar & Electrical EPC Operations</span>
                 </div>
             </div>
 
             {/* Right Side Actions */}
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                 {/* Desktop Live IST Control Room Clock */}
-                <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-2xs">
+                <div className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-2xs shrink-0 whitespace-nowrap">
                     <Clock size={13} className="text-primary-600 shrink-0 animate-pulse" />
                     <span className="font-mono font-bold text-slate-800 tabular-nums">{currentTime || '12:00:00 PM'}</span>
-                    <span className="text-slate-400 font-semibold text-[10px]">IST</span>
+                    <span className="text-slate-400 font-bold text-[10px]">IST</span>
                 </div>
 
                 {/* Fullscreen Client Presentation Button */}
                 <button
                     type="button"
                     onClick={toggleFullscreen}
-                    className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200/80 text-xs font-semibold transition-all btn-press shadow-2xs cursor-pointer"
+                    className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200/80 text-xs font-semibold transition-all btn-press shadow-2xs cursor-pointer shrink-0 whitespace-nowrap"
                     title={isFullscreen ? "Exit Fullscreen Presentation Mode" : "Client Fullscreen Presentation Mode (F11)"}
                 >
                     {isFullscreen ? <Minimize2 size={13} className="text-amber-600" /> : <Maximize2 size={13} className="text-primary-600" />}
@@ -140,12 +140,12 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <button
                     type="button"
                     onClick={onOpenSearch}
-                    className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 border border-slate-200 text-xs transition-all duration-200 w-44 lg:w-60 xl:w-72 cursor-pointer shadow-2xs group"
+                    className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 border border-slate-200 text-xs transition-all duration-200 w-36 lg:w-48 xl:w-60 cursor-pointer shadow-2xs group shrink-0"
                     title="Search entire CRM: modules, reports, excel sheet, staff, invoices (Ctrl + K)"
                 >
                     <Search size={14} className="text-slate-400 group-hover:text-primary-600 transition-colors shrink-0" />
                     <span className="flex-1 text-left truncate text-slate-400 group-hover:text-slate-600 font-medium text-[11px]">
-                        Search modules & functions...
+                        Search modules...
                     </span>
                     <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white border border-slate-300 rounded text-slate-500 shadow-2xs">
                         Ctrl+K
@@ -156,7 +156,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <button
                     type="button"
                     onClick={onOpenSearch}
-                    className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                    className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors shrink-0"
                     aria-label="Search modules and functions"
                     title="Search entire CRM (Ctrl + K)"
                 >
@@ -167,7 +167,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 {isAdminOrSuperAdmin && (
                     <Link
                         to="/audit-security"
-                        className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all duration-200 active:scale-95 shadow-2xs border border-slate-700/60"
+                        className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all duration-200 active:scale-95 shadow-2xs border border-slate-700/60 shrink-0 whitespace-nowrap"
                         title="Audit Logs, Forensic Trails & 1-Click Recycle Bin"
                     >
                         <ShieldCheck size={14} className="text-emerald-400" />
@@ -180,7 +180,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <a
                     href={apkUrl}
                     download="NKD-CRM.apk"
-                    className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100/80 text-primary-700 border border-primary-200/80 text-xs font-bold transition-all duration-200 active:scale-95 shadow-2xs"
+                    className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100/80 text-primary-700 border border-primary-200/80 text-xs font-bold transition-all duration-200 active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
                     title="Download NKD CRM Android APK"
                 >
                     <Smartphone size={14} className="text-primary-600" />
@@ -188,11 +188,11 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 </a>
 
                 {/* User quick pill */}
-                <div className="hidden sm:flex flex-col text-right">
-                    <span className="text-xs font-bold text-slate-800 leading-tight">
+                <div className="hidden lg:flex flex-col text-right shrink-0 max-w-[130px] truncate">
+                    <span className="text-xs font-bold text-slate-800 leading-tight truncate">
                         {user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : user?.fullName || 'Portal User'}
                     </span>
-                    <span className="text-[10px] font-semibold text-primary-600 uppercase tracking-wider">
+                    <span className="text-[10px] font-semibold text-primary-600 uppercase tracking-wider truncate">
                         {roleLabel}
                     </span>
                 </div>
