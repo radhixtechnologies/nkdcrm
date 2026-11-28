@@ -38,6 +38,14 @@ const formatIstDate = (d) => {
 const getIstToday = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
+const toNum = (val, fallback = 0) => {
+    if (val === '' || val === null || val === undefined) return fallback;
+    const n = parseFloat(val);
+    return Number.isNaN(n) ? fallback : n;
+};
+
+const round2 = (val) => Math.round((Number(val) || 0) * 100) / 100;
+
 const emptyInvoiceForm = () => ({
     vendor_name: '',
     site_name: '',
@@ -45,7 +53,7 @@ const emptyInvoiceForm = () => ({
     invoice_date: getIstToday(),
     due_date: '',
     po_number: '',
-    category: 'MATERIAL',
+    category: 'Purchase Materials',
     basic_amount: '',
     gst_rate: 18,
     gst_amount: '',
@@ -54,6 +62,11 @@ const emptyInvoiceForm = () => ({
     invoice_value: '',
     total_payable: '',
     paid_amount: 0,
+    payment_date: getIstToday(),
+    payment_mode: 'NEFT/RTGS',
+    transaction_reference: '',
+    bank_name: 'HDFC Bank',
+    payment_remarks: '',
     status: 'OUTSTANDING',
     remarks: ''
 });
@@ -121,6 +134,11 @@ const VendorPaymentTracker = () => {
     const [showAddCategory, setShowAddCategory] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState('');
     const [customTdsInput, setCustomTdsInput] = useState(false);
+    const [customGstInput, setCustomGstInput] = useState(false);
+    const [editingPayments, setEditingPayments] = useState([]);
+    const [showInlinePayForm, setShowInlinePayForm] = useState(false);
+    const [inlinePayForm, setInlinePayForm] = useState(emptyPaymentForm());
+    const [addingInlinePay, setAddingInlinePay] = useState(false);
     const [showImportVendorBillsModal, setShowImportVendorBillsModal] = useState(false);
     const [showPdfExtractModal, setShowPdfExtractModal] = useState(false);
 
@@ -152,24 +170,49 @@ const VendorPaymentTracker = () => {
             .catch(() => {});
     }, [loadData]);
 
-    // Recalculate amounts in Invoice Form
+    // Recalculate amounts cleanly in Invoice Form (strictly respects 0% TDS & 0% GST)
     const handleInvoiceFormChange = (field, value) => {
         setInvoiceForm(prev => {
             const updated = { ...prev, [field]: value };
+            const basic = Math.max(0, toNum(field === 'basic_amount' ? value : updated.basic_amount, 0));
+
             if (['basic_amount', 'gst_rate', 'tds_rate'].includes(field)) {
-                const basic = parseFloat(field === 'basic_amount' ? value : updated.basic_amount) || 0;
-                const gRate = parseFloat(field === 'gst_rate' ? value : updated.gst_rate) || 18;
-                const tRate = parseFloat(field === 'tds_rate' ? value : updated.tds_rate) || 2;
+                const gRate = Math.max(0, toNum(field === 'gst_rate' ? value : updated.gst_rate, 0));
+                const tRate = Math.max(0, toNum(field === 'tds_rate' ? value : updated.tds_rate, 0));
 
-                const gst = Math.round((basic * (gRate / 100)) * 100) / 100;
-                const tds = Math.round((basic * (tRate / 100)) * 100) / 100;
-                const invVal = Math.round((basic + gst) * 100) / 100;
-                const payable = Math.round((invVal - tds) * 100) / 100;
+                const gst = round2(basic * (gRate / 100));
+                const tds = round2(basic * (tRate / 100));
+                const invVal = round2(basic + gst);
+                const payable = Math.max(0, round2(invVal - tds));
 
+                updated.gst_rate = gRate;
+                updated.tds_rate = tRate;
                 updated.gst_amount = gst;
                 updated.tds_amount = tds;
                 updated.invoice_value = invVal;
                 updated.total_payable = payable;
+            } else if (field === 'gst_amount') {
+                const gst = Math.max(0, toNum(value, 0));
+                const tds = Math.max(0, toNum(updated.tds_amount, 0));
+                const invVal = round2(basic + gst);
+                const payable = Math.max(0, round2(invVal - tds));
+                updated.gst_rate = basic > 0 ? round2((gst / basic) * 100) : 0;
+                updated.invoice_value = invVal;
+                updated.total_payable = payable;
+            } else if (field === 'tds_amount') {
+                const invVal = Math.max(0, toNum(updated.invoice_value, round2(basic + toNum(updated.gst_amount, 0))));
+                const tds = Math.max(0, toNum(value, 0));
+                const payable = Math.max(0, round2(invVal - tds));
+                const derivedTdsRate = tds === 0 ? 0 : (basic > 0 ? round2((tds / basic) * 100) : toNum(updated.tds_rate, 0));
+                updated.tds_rate = derivedTdsRate;
+                updated.total_payable = payable;
+                if ([0, 1, 2, 10].includes(derivedTdsRate)) {
+                    setCustomTdsInput(false);
+                }
+            } else if (field === 'invoice_value') {
+                const invVal = Math.max(0, toNum(value, 0));
+                const tds = Math.max(0, toNum(updated.tds_amount, 0));
+                updated.total_payable = Math.max(0, round2(invVal - tds));
             }
             return updated;
         });
@@ -178,13 +221,32 @@ const VendorPaymentTracker = () => {
     // Open Add Invoice Modal
     const handleOpenAddInvoice = () => {
         setEditingInvoice(null);
+        setEditingPayments([]);
+        setShowInlinePayForm(false);
+        setCustomGstInput(false);
+        setCustomTdsInput(false);
         setInvoiceForm(emptyInvoiceForm());
         setShowInvoiceModal(true);
     };
 
     // Open Edit Invoice Modal
-    const handleOpenEditInvoice = (inv) => {
+    const handleOpenEditInvoice = async (inv) => {
         setEditingInvoice(inv);
+        const normGstRate = toNum(inv.gst_rate, 18);
+        const normTdsRate = toNum(inv.tds_rate, 2);
+        const basic = toNum(inv.basic_amount, 0);
+        const gstAmt = toNum(inv.gst_amount, round2(basic * (normGstRate / 100)));
+        const tdsAmt = toNum(inv.tds_amount, round2(basic * (normTdsRate / 100)));
+        const invVal = toNum(inv.invoice_value, round2(basic + gstAmt));
+        const payable = toNum(inv.total_payable, Math.max(0, round2(invVal - tdsAmt)));
+
+        setCustomGstInput(![0, 3, 5, 12, 18, 28].includes(normGstRate));
+        setCustomTdsInput(![0, 1, 2, 10].includes(normTdsRate));
+        setShowInlinePayForm(false);
+
+        const initialPayments = Array.isArray(inv.payments) ? inv.payments : [];
+        setEditingPayments(initialPayments);
+
         setInvoiceForm({
             vendor_name: inv.vendor_name || '',
             site_name: inv.site_name || '',
@@ -192,19 +254,105 @@ const VendorPaymentTracker = () => {
             invoice_date: inv.invoice_date || getIstToday(),
             due_date: inv.due_date || '',
             po_number: inv.po_number || '',
-            category: inv.category || 'MATERIAL',
-            basic_amount: inv.basic_amount || '',
-            gst_rate: inv.gst_rate || 18,
-            gst_amount: inv.gst_amount || '',
-            tds_rate: inv.tds_rate || 2,
-            tds_amount: inv.tds_amount || '',
-            invoice_value: inv.invoice_value || '',
-            total_payable: inv.total_payable || '',
-            paid_amount: inv.paid_amount || 0,
+            category: inv.category || 'Purchase Materials',
+            basic_amount: basic,
+            gst_rate: normGstRate,
+            gst_amount: gstAmt,
+            tds_rate: normTdsRate,
+            tds_amount: tdsAmt,
+            invoice_value: invVal,
+            total_payable: payable,
+            paid_amount: toNum(inv.paid_amount, 0),
+            payment_date: getIstToday(),
+            payment_mode: 'NEFT/RTGS',
+            transaction_reference: '',
+            bank_name: 'HDFC Bank',
+            payment_remarks: '',
             status: inv.status || 'OUTSTANDING',
             remarks: inv.remarks || ''
         });
         setShowInvoiceModal(true);
+
+        // Fetch full fresh invoice + payment history
+        try {
+            const res = await vendorPaymentService.getInvoiceById(inv.invoice_id);
+            const full = res.data?.data || res.data;
+            if (full) {
+                setEditingInvoice(full);
+                setEditingPayments(Array.isArray(full.payments) ? full.payments : []);
+                setInvoiceForm(prev => ({
+                    ...prev,
+                    paid_amount: toNum(full.paid_amount, prev.paid_amount)
+                }));
+            }
+        } catch {
+            // Keep preloaded invoice state if detail fetch fails
+        }
+    };
+
+    const handleRecordInlinePayment = async () => {
+        if (!editingInvoice) return;
+        const amt = parseFloat(inlinePayForm.amount_paid);
+        if (!amt || amt <= 0) {
+            toast.error('Please enter payment amount greater than zero');
+            return;
+        }
+        setAddingInlinePay(true);
+        try {
+            const res = await vendorPaymentService.recordPayment(editingInvoice.invoice_id, inlinePayForm);
+            const updatedInv = res.data?.data?.invoice || res.data?.invoice;
+            const detailRes = await vendorPaymentService.getInvoiceById(editingInvoice.invoice_id);
+            const full = detailRes.data?.data || detailRes.data;
+            if (full) {
+                setEditingInvoice(full);
+                setEditingPayments(Array.isArray(full.payments) ? full.payments : []);
+                setInvoiceForm(prev => ({
+                    ...prev,
+                    paid_amount: toNum(full.paid_amount, 0),
+                    status: full.status || prev.status
+                }));
+            } else if (updatedInv) {
+                setInvoiceForm(prev => ({
+                    ...prev,
+                    paid_amount: toNum(updatedInv.paid_amount, 0),
+                    status: updatedInv.status || prev.status
+                }));
+            }
+            setShowInlinePayForm(false);
+            setInlinePayForm(emptyPaymentForm());
+            toast.success(`Payment of ${formatINR(amt)} recorded with date!`);
+            loadData();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to add payment'));
+        } finally {
+            setAddingInlinePay(false);
+        }
+    };
+
+    const handleDeletePaymentEntry = async (invoiceId, paymentId, sourceModal = 'EDIT') => {
+        if (!window.confirm('Delete this payment installment? Paid & Balance Due amounts will recalculate automatically.')) return;
+        try {
+            await vendorPaymentService.deletePayment(invoiceId, paymentId);
+            toast.success('Payment entry removed and balance recalculated');
+            const detailRes = await vendorPaymentService.getInvoiceById(invoiceId);
+            const full = detailRes.data?.data || detailRes.data;
+            if (full) {
+                if (sourceModal === 'EDIT') {
+                    setEditingInvoice(full);
+                    setEditingPayments(Array.isArray(full.payments) ? full.payments : []);
+                    setInvoiceForm(prev => ({
+                        ...prev,
+                        paid_amount: toNum(full.paid_amount, 0),
+                        status: full.status || prev.status
+                    }));
+                } else {
+                    setHistoryInvoice(full);
+                }
+            }
+            loadData();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to delete payment entry'));
+        }
     };
 
     // Save Invoice
@@ -603,7 +751,7 @@ const VendorPaymentTracker = () => {
                                     <Layers size={16} className="text-primary-400" />
                                     <span>PAYMENT STATUS</span>
                                 </h3>
-                                <span className="text-xs text-slate-400">79 Total Line Items</span>
+                                        <span className="text-xs text-slate-400">{stats?.kpi?.total_items ?? invoices.length} Total Line Items</span>
                             </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">
@@ -665,7 +813,7 @@ const VendorPaymentTracker = () => {
                                     <tfoot className="bg-slate-100/80 font-black text-slate-900 border-t-2 border-slate-300">
                                         <tr>
                                             <td className="py-3 px-4 uppercase text-xs">Total</td>
-                                            <td className="py-3 px-4 text-center">{stats?.kpi?.total_items || 79}</td>
+                                            <td className="py-3 px-4 text-center">{stats?.kpi?.total_items ?? invoices.length}</td>
                                             <td className="py-3 px-4 text-right">{formatINR(stats?.kpi?.total_payable)}</td>
                                             <td className="py-3 px-4 text-right text-emerald-700">{formatINR(stats?.kpi?.total_paid)}</td>
                                             <td className="py-3 px-4 text-right text-rose-700">{formatINR(stats?.kpi?.total_outstanding)}</td>
@@ -676,159 +824,199 @@ const VendorPaymentTracker = () => {
                             </div>
                         </div>
 
-                        {/* Visual Breakdown Card */}
-                        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
-                            <div>
-                                <h4 className="font-bold text-slate-900 text-sm flex items-center justify-between mb-4">
-                                    <span>Payable Distribution</span>
-                                    <span className="text-xs font-normal text-slate-500">FY 2026-27</span>
-                                </h4>
+                        {/* Visual Breakdown Card (Live Computed) */}
+                        {(() => {
+                            const totalPay = Math.max(1, Number(stats?.kpi?.total_payable) || 0);
+                            const byStatus = Object.fromEntries((stats?.status_breakdown || []).map(x => [x.status, x]));
+                            const paidAmt = Number(byStatus.PAID?.payable) || 0;
+                            const partAmt = Number(byStatus.PART_PAID?.payable) || 0;
+                            const outAmt = Number(byStatus.OUTSTANDING?.payable) || 0;
+                            const paidPct = Math.min(100, (paidAmt / totalPay) * 100);
+                            const partPct = Math.min(100, (partAmt / totalPay) * 100);
+                            const outPct = Math.min(100, (outAmt / totalPay) * 100);
+                            const totalOut = Number(stats?.kpi?.total_outstanding) || 0;
+                            const partOutAmt = Number(byStatus.PART_PAID?.outstanding) || 0;
+                            const partOutPct = totalOut > 0 ? ((partOutAmt / totalOut) * 100).toFixed(1) : '0.0';
+                            const topSites = [...(stats?.site_positions || [])]
+                                .sort((a, b) => (parseFloat(b.outstanding) || 0) - (parseFloat(a.outstanding) || 0))
+                                .filter(s => (parseFloat(s.outstanding) || 0) > 0)
+                                .slice(0, 2);
 
-                                <div className="space-y-4">
+                            return (
+                                <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
                                     <div>
-                                        <div className="flex justify-between text-xs font-semibold mb-1">
-                                            <span className="text-emerald-700 flex items-center gap-1.5">
-                                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                                                Paid Invoices
-                                            </span>
-                                            <span className="text-slate-900">37.8% (₹46.53 L)</span>
-                                        </div>
-                                        <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                                            <div className="h-full bg-emerald-500 rounded-full" style={{ width: '37.8%' }} />
-                                        </div>
-                                    </div>
+                                        <h4 className="font-bold text-slate-900 text-sm flex items-center justify-between mb-4">
+                                            <span>Payable Distribution</span>
+                                            <span className="text-xs font-normal text-slate-500">FY 2026-27</span>
+                                        </h4>
 
-                                    <div>
-                                        <div className="flex justify-between text-xs font-semibold mb-1">
-                                            <span className="text-amber-700 flex items-center gap-1.5">
-                                                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                                                Part Paid Invoices
-                                            </span>
-                                            <span className="text-slate-900">52.1% (₹64.15 L)</span>
-                                        </div>
-                                        <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                                            <div className="h-full bg-amber-500 rounded-full" style={{ width: '52.1%' }} />
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <div className="flex justify-between text-xs font-semibold mb-1">
-                                            <span className="text-rose-700 flex items-center gap-1.5">
-                                                <span className="w-2 h-2 rounded-full bg-rose-500" />
-                                                Outstanding
-                                            </span>
-                                            <span className="text-slate-900">10.1% (₹12.38 L)</span>
-                                        </div>
-                                        <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                                            <div className="h-full bg-rose-500 rounded-full" style={{ width: '10.1%' }} />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 mt-6">
-                                <div className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                                    Financial Insight
-                                </div>
-                                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                                    72.4% of total outstanding liabilities belong to active supply contracts currently in Part Paid status. HMCL Dharuhera and Sify Rabale account for over 68% of total outstanding.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Bottom: Site-Wise Position Table (Exact matching from sheet) */}
-                    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                        <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-                            <h3 className="font-bold text-sm tracking-wide flex items-center gap-2">
-                                <Building2 size={16} className="text-primary-400" />
-                                <span>SITE-WISE POSITION</span>
-                            </h3>
-                            <span className="text-xs text-slate-400">10 Active Client Sites + Corporate</span>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm">
-                                <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider border-b border-slate-200">
-                                    <tr>
-                                        <th className="py-3 px-4">Site Name</th>
-                                        <th className="py-3 px-4 text-center">Invoices</th>
-                                        <th className="py-3 px-4 text-right">Payable</th>
-                                        <th className="py-3 px-4 text-right">Paid</th>
-                                        <th className="py-3 px-4 text-right">Outstanding</th>
-                                        <th className="py-3 px-4 text-center">% Paid</th>
-                                        <th className="py-3 px-4">Outstanding Burden</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {stats?.site_positions?.map((site, idx) => {
-                                        const outVal = parseFloat(site.outstanding || 0);
-                                        const pctPaidNum = parseInt(site.percent_paid, 10) || 0;
-
-                                        return (
-                                            <tr key={idx} className="table-row-luxury">
-                                                <td className="py-3 px-4 font-bold text-slate-800 flex items-center gap-2">
-                                                    <Building2 size={15} className="text-slate-400" />
-                                                    <span>{site.site_name}</span>
-                                                </td>
-                                                <td className="py-3 px-4 text-center font-semibold text-slate-600">
-                                                    {site.invoices}
-                                                </td>
-                                                <td className="py-3 px-4 text-right font-semibold text-slate-800">
-                                                    {formatINR(site.payable)}
-                                                </td>
-                                                <td className="py-3 px-4 text-right font-semibold text-emerald-600">
-                                                    {formatINR(site.paid)}
-                                                </td>
-                                                <td className="py-3 px-4 text-right font-semibold text-rose-600">
-                                                    {formatINR(site.outstanding)}
-                                                </td>
-                                                <td className="py-3 px-4 text-center">
-                                                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                                                        pctPaidNum >= 90 ? 'bg-emerald-100 text-emerald-800' :
-                                                        pctPaidNum >= 50 ? 'bg-amber-100 text-amber-800' :
-                                                        'bg-rose-100 text-rose-800'
-                                                    }`}>
-                                                        {site.percent_paid}
+                                        <div className="space-y-4">
+                                            <div>
+                                                <div className="flex justify-between text-xs font-semibold mb-1">
+                                                    <span className="text-emerald-700 flex items-center gap-1.5">
+                                                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                                        Paid Invoices
                                                     </span>
-                                                </td>
-                                                <td className="py-3 px-4 w-48">
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                                                            <div
-                                                                className={`h-full rounded-full ${outVal > 1000000 ? 'bg-rose-600' : outVal > 100000 ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                                                                style={{ width: `${Math.min(100, Math.round((outVal / 2514174) * 100))}%` }}
-                                                            />
-                                                        </div>
-                                                        <span className="text-[11px] font-mono text-slate-500 w-16 text-right truncate">
-                                                            {outVal > 0 ? formatINR(outVal) : '₹0'}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                                <tfoot className="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-300">
-                                    <tr>
-                                        <td className="py-3 px-4 uppercase text-xs">Total (73 Invoices)</td>
-                                        <td className="py-3 px-4 text-center">73</td>
-                                        <td className="py-3 px-4 text-right">{formatINR(stats?.kpi?.total_payable)}</td>
-                                        <td className="py-3 px-4 text-right text-emerald-700">{formatINR(stats?.kpi?.total_paid)}</td>
-                                        <td className="py-3 px-4 text-right text-rose-700">{formatINR(stats?.kpi?.total_outstanding)}</td>
-                                        <td className="py-3 px-4 text-center">69%</td>
-                                        <td className="py-3 px-4 text-xs text-slate-500 font-normal">₹44,79,623 Total Outst.</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
+                                                    <span className="text-slate-900">{paidPct.toFixed(1)}% ({formatINR(paidAmt)})</span>
+                                                </div>
+                                                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                                    <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${paidPct}%` }} />
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <div className="flex justify-between text-xs font-semibold mb-1">
+                                                    <span className="text-amber-700 flex items-center gap-1.5">
+                                                        <span className="w-2 h-2 rounded-full bg-amber-500" />
+                                                        Part Paid Invoices
+                                                    </span>
+                                                    <span className="text-slate-900">{partPct.toFixed(1)}% ({formatINR(partAmt)})</span>
+                                                </div>
+                                                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                                    <div className="h-full bg-amber-500 rounded-full transition-all" style={{ width: `${partPct}%` }} />
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <div className="flex justify-between text-xs font-semibold mb-1">
+                                                    <span className="text-rose-700 flex items-center gap-1.5">
+                                                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                                                        Outstanding
+                                                    </span>
+                                                    <span className="text-slate-900">{outPct.toFixed(1)}% ({formatINR(outAmt)})</span>
+                                                </div>
+                                                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                                    <div className="h-full bg-rose-500 rounded-full transition-all" style={{ width: `${outPct}%` }} />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 mt-6">
+                                        <div className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                                            Financial Insight
+                                        </div>
+                                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                                            {totalOut > 0
+                                                ? `${partOutPct}% of total outstanding liabilities (${formatINR(totalOut)}) are from Part Paid invoices.${topSites.length > 0 ? ` Highest pending: ${topSites.map(s => s.site_name).join(' & ')}.` : ''}`
+                                                : 'All active vendor invoices are settled with zero outstanding balance.'}
+                                        </p>
+                                    </div>
+                                </div>
+                            );
+                        })()}
                     </div>
+
+                    {/* Bottom: Site-Wise Position Table (Live Computed) */}
+                    {(() => {
+                        const sitePositions = stats?.site_positions || [];
+                        const maxSiteOut = Math.max(1, ...sitePositions.map(s => parseFloat(s.outstanding) || 0));
+                        const totalSiteInvCount = sitePositions.reduce((acc, s) => acc + (Number(s.invoices) || 0), 0);
+                        return (
+                            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                                <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+                                    <h3 className="font-bold text-sm tracking-wide flex items-center gap-2">
+                                        <Building2 size={16} className="text-primary-400" />
+                                        <span>SITE-WISE POSITION</span>
+                                    </h3>
+                                    <span className="text-xs text-slate-400">{sitePositions.length} Active Client Sites</span>
+                                </div>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-sm">
+                                        <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider border-b border-slate-200">
+                                            <tr>
+                                                <th className="py-3 px-4">Site Name</th>
+                                                <th className="py-3 px-4 text-center">Invoices</th>
+                                                <th className="py-3 px-4 text-right">Payable</th>
+                                                <th className="py-3 px-4 text-right">Paid</th>
+                                                <th className="py-3 px-4 text-right">Outstanding</th>
+                                                <th className="py-3 px-4 text-center">% Paid</th>
+                                                <th className="py-3 px-4">Outstanding Burden</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {sitePositions.map((site, idx) => {
+                                                const outVal = parseFloat(site.outstanding || 0);
+                                                const pctPaidNum = parseInt(site.percent_paid, 10) || 0;
+
+                                                return (
+                                                    <tr key={idx} className="table-row-luxury">
+                                                        <td className="py-3 px-4 font-bold text-slate-800 flex items-center gap-2">
+                                                            <Building2 size={15} className="text-slate-400" />
+                                                            <span>{site.site_name}</span>
+                                                        </td>
+                                                        <td className="py-3 px-4 text-center font-semibold text-slate-600">
+                                                            {site.invoices}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-right font-semibold text-slate-800">
+                                                            {formatINR(site.payable)}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-right font-semibold text-emerald-600">
+                                                            {formatINR(site.paid)}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-right font-semibold text-rose-600">
+                                                            {formatINR(site.outstanding)}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-center">
+                                                            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                                                                pctPaidNum >= 90 ? 'bg-emerald-100 text-emerald-800' :
+                                                                pctPaidNum >= 50 ? 'bg-amber-100 text-amber-800' :
+                                                                'bg-rose-100 text-rose-800'
+                                                            }`}>
+                                                                {site.percent_paid}
+                                                            </span>
+                                                        </td>
+                                                        <td className="py-3 px-4 w-48">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                                                    <div
+                                                                        className={`h-full rounded-full ${outVal > 1000000 ? 'bg-rose-600' : outVal > 100000 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                                                                        style={{ width: `${Math.min(100, Math.round((outVal / maxSiteOut) * 100))}%` }}
+                                                                    />
+                                                                </div>
+                                                                <span className="text-[11px] font-mono text-slate-500 w-16 text-right truncate">
+                                                                    {outVal > 0 ? formatINR(outVal) : '₹0'}
+                                                                </span>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                        <tfoot className="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-300">
+                                            <tr>
+                                                <td className="py-3 px-4 uppercase text-xs">Total ({totalSiteInvCount} Invoices)</td>
+                                                <td className="py-3 px-4 text-center">{totalSiteInvCount}</td>
+                                                <td className="py-3 px-4 text-right">{formatINR(stats?.kpi?.total_payable)}</td>
+                                                <td className="py-3 px-4 text-right text-emerald-700">{formatINR(stats?.kpi?.total_paid)}</td>
+                                                <td className="py-3 px-4 text-right text-rose-700">{formatINR(stats?.kpi?.total_outstanding)}</td>
+                                                <td className="py-3 px-4 text-center">{stats?.kpi?.paid_percent || '0%'}</td>
+                                                <td className="py-3 px-4 text-xs text-slate-500 font-normal">{formatINR(stats?.kpi?.total_outstanding)} Total Outst.</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        );
+                    })()}
                 </div>
             )}
 
             {/* ============================================================== */}
-            {/* TAB: SITE-WISE DASHBOARD (EXACT REPLICA OF CLIENT'S 2ND SHEET) */}
+            {/* TAB: SITE-WISE DASHBOARD (LIVE DATA FROM TRACKER)              */}
             {/* ============================================================== */}
-            {activeTab === 'SITE_DASHBOARD' && (
+            {activeTab === 'SITE_DASHBOARD' && (() => {
+                const siteRows = stats?.site_positions || [];
+                const totalSiteInv = siteRows.reduce((s, r) => s + (Number(r.invoices) || 0), 0);
+                const totalSiteVal = siteRows.reduce((s, r) => s + (parseFloat(r.invoice_value) || 0), 0);
+                const totalSitePayable = siteRows.reduce((s, r) => s + (parseFloat(r.payable) || 0), 0);
+                const totalSitePaid = siteRows.reduce((s, r) => s + (parseFloat(r.paid) || 0), 0);
+                const totalSiteOut = siteRows.reduce((s, r) => s + (parseFloat(r.outstanding) || 0), 0);
+                const sortedOutSites = [...siteRows].sort((a, b) => (parseFloat(b.outstanding) || 0) - (parseFloat(a.outstanding) || 0));
+                const maxOut = Math.max(1, ...sortedOutSites.map(r => parseFloat(r.outstanding) || 0));
+                const maxBarScale = Math.max(100000, ...siteRows.map(r => Math.max(parseFloat(r.invoice_value) || 0, parseFloat(r.payable) || 0, parseFloat(r.paid) || 0)));
+
+                return (
                 <div className="space-y-6">
                     {/* Header Card */}
                     <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
@@ -845,7 +1033,7 @@ const VendorPaymentTracker = () => {
                                     SITE-WISE VENDOR PAYMENT DASHBOARD
                                 </h2>
                                 <p className="text-xs text-slate-500 mt-0.5">
-                                    Invoice and outstanding payment position by project site
+                                    Invoice and outstanding payment position by project site (auto-synced live)
                                 </p>
                             </div>
                             <div className="px-3.5 py-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-semibold max-w-md shadow-2xs flex items-center gap-2">
@@ -854,14 +1042,14 @@ const VendorPaymentTracker = () => {
                             </div>
                         </div>
 
-                        {/* Top KPI Row (Image 1 replica) */}
+                        {/* Top KPI Row */}
                         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4">
                             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col justify-between">
                                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                     TOTAL INVOICE VALUE
                                 </div>
                                 <div className="text-lg lg:text-xl font-black text-slate-900 mt-1">
-                                    ₹10,821,222.35
+                                    {formatINR(stats?.kpi?.invoice_value)}
                                 </div>
                                 <div className="text-[10px] text-slate-400 mt-1">Taxable Basic Value</div>
                             </div>
@@ -871,7 +1059,7 @@ const VendorPaymentTracker = () => {
                                     TOTAL PAYABLE
                                 </div>
                                 <div className="text-lg lg:text-xl font-black text-slate-900 mt-1">
-                                    ₹12,307,313.25
+                                    {formatINR(stats?.kpi?.total_payable)}
                                 </div>
                                 <div className="text-[10px] text-slate-400 mt-1">Net of TDS</div>
                             </div>
@@ -881,9 +1069,9 @@ const VendorPaymentTracker = () => {
                                     TOTAL PAID
                                 </div>
                                 <div className="text-lg lg:text-xl font-black text-emerald-600 mt-1">
-                                    ₹8,455,539.00
+                                    {formatINR(stats?.kpi?.total_paid)}
                                 </div>
-                                <div className="text-[10px] text-emerald-700 font-semibold mt-1">68.7% Disbursed</div>
+                                <div className="text-[10px] text-emerald-700 font-semibold mt-1">{stats?.kpi?.paid_percent || '0%'} Disbursed</div>
                             </div>
 
                             <div className="bg-rose-50 p-3.5 rounded-xl border border-rose-200 flex flex-col justify-between">
@@ -891,9 +1079,9 @@ const VendorPaymentTracker = () => {
                                     TOTAL OUTSTANDING
                                 </div>
                                 <div className="text-lg lg:text-xl font-black text-rose-600 mt-1">
-                                    ₹4,479,622.51
+                                    {formatINR(stats?.kpi?.total_outstanding)}
                                 </div>
-                                <div className="text-[10px] text-rose-700 font-semibold mt-1">36.4% Pending</div>
+                                <div className="text-[10px] text-rose-700 font-semibold mt-1">{stats?.kpi?.outstanding_percent || '0%'} Pending</div>
                             </div>
 
                             <div className="bg-amber-50 p-3.5 rounded-xl border border-amber-200 flex flex-col justify-between col-span-2 md:col-span-1">
@@ -901,14 +1089,14 @@ const VendorPaymentTracker = () => {
                                     OPEN INVOICES
                                 </div>
                                 <div className="text-lg lg:text-xl font-black text-amber-600 mt-1">
-                                    22
+                                    {stats?.kpi?.open_invoices ?? 0}
                                 </div>
-                                <div className="text-[10px] text-amber-700 font-semibold mt-1">6 awaiting invoice</div>
+                                <div className="text-[10px] text-amber-700 font-semibold mt-1">{stats?.kpi?.awaiting_invoice_count ?? 0} awaiting invoice</div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Middle Section: Site Table + Horizontal Bar Chart (Image 1) */}
+                    {/* Middle Section: Site Table + Horizontal Bar Chart */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                         {/* Site Table (Col 7) */}
                         <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -917,7 +1105,7 @@ const VendorPaymentTracker = () => {
                                     <Building2 size={16} className="text-primary-400" />
                                     <span>SITE POSITION REGISTER</span>
                                 </h3>
-                                <span className="text-xs text-slate-400 font-mono">10 Project Sites</span>
+                                <span className="text-xs text-slate-400 font-mono">{siteRows.length} Project Sites</span>
                             </div>
 
                             <div className="overflow-x-auto">
@@ -933,40 +1121,31 @@ const VendorPaymentTracker = () => {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
-                                        {[
-                                            { name: 'HMCL DHARUHERA', count: 5, val: 2418400.00, payable: 2793644.00, paid: 279470.00, out: 2514174.00 },
-                                            { name: 'TATA ASSAM', count: 10, val: 323130.22, payable: 381191.14, paid: 301536.00, out: 79657.75 },
-                                            { name: 'TATA KOPPAL', count: 19, val: 1867655.00, payable: 2190476.62, paid: 2303514.00, out: 388015.68 },
-                                            { name: 'TATA PALAYAM', count: 5, val: 1332820.00, payable: 1449152.60, paid: 1343067.00, out: 126586.30 },
-                                            { name: 'JSW JAIGARH', count: 0, val: 0.00, payable: 0.00, paid: 0.00, out: 0.00 },
-                                            { name: 'GTPL LUMINA', count: 10, val: 1290452.00, payable: 1521793.86, paid: 1509995.00, out: 12980.00 },
-                                            { name: 'HYD20 HYDERABAD', count: 5, val: 259406.13, payable: 300385.98, paid: 405495.00, out: 0.00 },
-                                            { name: 'SIFY RABALE', count: 6, val: 1210000.00, payable: 1384080.00, paid: 834880.00, out: 549200.00 },
-                                            { name: 'ADANI WATER', count: 9, val: 930920.00, payable: 1032196.88, paid: 343698.00, out: 688500.00 },
-                                            { name: 'TATA CGPL', count: 1, val: 20000.00, payable: 23600.00, paid: 23600.00, out: 0.00 },
-                                            { name: 'UNASSIGNED', count: 0, val: 0.00, payable: 0.00, paid: 0.00, out: 0.00 }
-                                        ].map((row, idx) => {
-                                            const hasOut = row.out > 0;
+                                        {siteRows.map((row, idx) => {
+                                            const val = parseFloat(row.invoice_value) || 0;
+                                            const payable = parseFloat(row.payable) || 0;
+                                            const paid = parseFloat(row.paid) || 0;
+                                            const out = parseFloat(row.outstanding) || 0;
                                             return (
                                                 <tr key={idx} className="hover:bg-slate-50 transition font-mono">
                                                     <td className="py-2.5 px-3 font-sans font-bold text-slate-800">
-                                                        {row.name}
+                                                        {row.site_name}
                                                     </td>
                                                     <td className="py-2.5 px-2 text-center text-slate-600 font-semibold">
-                                                        {row.count > 0 ? row.count : '—'}
+                                                        {row.invoices > 0 ? row.invoices : '—'}
                                                     </td>
                                                     <td className="py-2.5 px-3 text-right text-slate-700">
-                                                        {row.val > 0 ? formatINR(row.val) : '—'}
+                                                        {val > 0 ? formatINR(val) : '—'}
                                                     </td>
                                                     <td className="py-2.5 px-3 text-right font-semibold text-slate-900">
-                                                        {row.payable > 0 ? formatINR(row.payable) : '—'}
+                                                        {payable > 0 ? formatINR(payable) : '—'}
                                                     </td>
                                                     <td className="py-2.5 px-3 text-right text-emerald-600 font-semibold">
-                                                        {row.paid > 0 ? formatINR(row.paid) : '—'}
+                                                        {paid > 0 ? formatINR(paid) : '—'}
                                                     </td>
                                                     <td className="py-2.5 px-3 text-right font-bold">
-                                                        <span className={hasOut ? 'text-rose-600' : 'text-slate-400'}>
-                                                            {hasOut ? formatINR(row.out) : '—'}
+                                                        <span className={out > 0 ? 'text-rose-600' : 'text-slate-400'}>
+                                                            {out > 0 ? formatINR(out) : '—'}
                                                         </span>
                                                     </td>
                                                 </tr>
@@ -975,19 +1154,19 @@ const VendorPaymentTracker = () => {
                                     </tbody>
                                     <tfoot className="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-300 font-mono text-xs">
                                         <tr>
-                                            <td className="py-2.5 px-3 font-sans uppercase">Total (10 Sites)</td>
-                                            <td className="py-2.5 px-2 text-center">70</td>
-                                            <td className="py-2.5 px-3 text-right">₹96,52,783</td>
-                                            <td className="py-2.5 px-3 text-right">₹1,10,76,521</td>
-                                            <td className="py-2.5 px-3 text-right text-emerald-700">₹73,45,255</td>
-                                            <td className="py-2.5 px-3 text-right text-rose-700">₹43,59,114</td>
+                                            <td className="py-2.5 px-3 font-sans uppercase">Total ({siteRows.length} Sites)</td>
+                                            <td className="py-2.5 px-2 text-center">{totalSiteInv}</td>
+                                            <td className="py-2.5 px-3 text-right">{formatINR(totalSiteVal)}</td>
+                                            <td className="py-2.5 px-3 text-right">{formatINR(totalSitePayable)}</td>
+                                            <td className="py-2.5 px-3 text-right text-emerald-700">{formatINR(totalSitePaid)}</td>
+                                            <td className="py-2.5 px-3 text-right text-rose-700">{formatINR(totalSiteOut)}</td>
                                         </tr>
                                     </tfoot>
                                 </table>
                             </div>
                         </div>
 
-                        {/* Chart 1: Outstanding Payment by Site (Image 1 replica) */}
+                        {/* Chart 1: Outstanding Payment by Site */}
                         <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
                             <div>
                                 <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
@@ -995,38 +1174,27 @@ const VendorPaymentTracker = () => {
                                         <BarChart3 size={16} className="text-primary-600" />
                                         <span>Outstanding Payment by Site</span>
                                     </h4>
-                                    <span className="text-[11px] text-slate-400">Max ₹25.14 Lakh</span>
+                                    <span className="text-[11px] text-slate-400">Max {formatINR(maxOut)}</span>
                                 </div>
 
                                 <div className="space-y-3">
-                                    {[
-                                        { name: 'HMCL DHARUHERA', out: 2514174, max: 2514174 },
-                                        { name: 'ADANI WATER', out: 688500, max: 2514174 },
-                                        { name: 'SIFY RABALE', out: 549200, max: 2514174 },
-                                        { name: 'TATA KOPPAL', out: 388016, max: 2514174 },
-                                        { name: 'TATA PALAYAM', out: 126586, max: 2514174 },
-                                        { name: 'TATA ASSAM', out: 79658, max: 2514174 },
-                                        { name: 'GTPL LUMINA', out: 12980, max: 2514174 },
-                                        { name: 'HYD20 HYDERABAD', out: 0, max: 2514174 },
-                                        { name: 'TATA CGPL', out: 0, max: 2514174 },
-                                        { name: 'JSW JAIGARH', out: 0, max: 2514174 },
-                                        { name: 'UNASSIGNED', out: 0, max: 2514174 }
-                                    ].map((item, idx) => {
-                                        const pct = (item.out / item.max) * 100;
+                                    {sortedOutSites.map((item, idx) => {
+                                        const out = parseFloat(item.outstanding) || 0;
+                                        const pct = (out / maxOut) * 100;
                                         return (
                                             <div key={idx} className="space-y-1">
                                                 <div className="flex justify-between text-[11px]">
                                                     <span className="font-semibold text-slate-700 truncate max-w-[150px]">
-                                                        {item.name}
+                                                        {item.site_name}
                                                     </span>
-                                                    <span className={`font-mono font-bold ${item.out > 0 ? 'text-blue-700' : 'text-slate-400'}`}>
-                                                        {item.out > 0 ? formatINR(item.out) : '₹0'}
+                                                    <span className={`font-mono font-bold ${out > 0 ? 'text-blue-700' : 'text-slate-400'}`}>
+                                                        {out > 0 ? formatINR(out) : '₹0'}
                                                     </span>
                                                 </div>
                                                 <div className="h-3.5 bg-slate-100 rounded-md overflow-hidden relative">
                                                     <div
                                                         className="h-full bg-blue-600 rounded-md transition-all duration-500"
-                                                        style={{ width: `${Math.max(item.out > 0 ? 2 : 0, pct)}%` }}
+                                                        style={{ width: `${Math.max(out > 0 ? 2 : 0, pct)}%` }}
                                                     />
                                                 </div>
                                             </div>
@@ -1037,14 +1205,13 @@ const VendorPaymentTracker = () => {
 
                             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                                 <span>₹0</span>
-                                <span>₹1,000,000</span>
-                                <span>₹2,000,000</span>
-                                <span>₹3,000,000</span>
+                                <span>{formatINR(maxOut * 0.5)}</span>
+                                <span>{formatINR(maxOut)}</span>
                             </div>
                         </div>
                     </div>
 
-                    {/* Bottom Section: Chart 2 Clustered Column Chart (Image 2 replica) */}
+                    {/* Bottom Section: Chart 2 Clustered Column Chart */}
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-3 border-b border-slate-100">
                             <div>
@@ -1077,23 +1244,13 @@ const VendorPaymentTracker = () => {
                         {/* Clustered Column Visualization */}
                         <div className="overflow-x-auto pb-4">
                             <div className="min-w-[850px] flex items-end justify-between gap-4 h-64 pt-6 px-4 border-b border-slate-200">
-                                {[
-                                    { name: 'HMCL DHARUHERA', val: 2418400, payable: 2793644, paid: 279470 },
-                                    { name: 'TATA ASSAM', val: 323130, payable: 381191, paid: 301536 },
-                                    { name: 'TATA KOPPAL', val: 1867655, payable: 2190477, paid: 2303514 },
-                                    { name: 'TATA PALAYAM', val: 1332820, payable: 1449153, paid: 1343067 },
-                                    { name: 'JSW JAIGARH', val: 0, payable: 0, paid: 0 },
-                                    { name: 'GTPL LUMINA', val: 1290452, payable: 1521794, paid: 1509995 },
-                                    { name: 'HYD20 HYD', val: 259406, payable: 300386, paid: 405495 },
-                                    { name: 'SIFY RABALE', val: 1210000, payable: 1384080, paid: 834880 },
-                                    { name: 'ADANI WATER', val: 930920, payable: 1032197, paid: 343698 },
-                                    { name: 'TATA CGPL', val: 20000, payable: 23600, paid: 23600 },
-                                    { name: 'UNASSIGNED', val: 0, payable: 0, paid: 0 }
-                                ].map((site, sIdx) => {
-                                    const maxScale = 3000000;
-                                    const hVal = Math.round((site.val / maxScale) * 100);
-                                    const hPay = Math.round((site.payable / maxScale) * 100);
-                                    const hPaid = Math.round((site.paid / maxScale) * 100);
+                                {siteRows.map((site, sIdx) => {
+                                    const val = parseFloat(site.invoice_value) || 0;
+                                    const payable = parseFloat(site.payable) || 0;
+                                    const paid = parseFloat(site.paid) || 0;
+                                    const hVal = Math.round((val / maxBarScale) * 100);
+                                    const hPay = Math.round((payable / maxBarScale) * 100);
+                                    const hPaid = Math.round((paid / maxBarScale) * 100);
 
                                     return (
                                         <div key={sIdx} className="flex-1 flex flex-col items-center h-full justify-end group">
@@ -1102,26 +1259,26 @@ const VendorPaymentTracker = () => {
                                                 {/* Bar 1: Invoice Value */}
                                                 <div
                                                     className="w-3 bg-sky-400 hover:bg-sky-500 rounded-t transition-all cursor-pointer relative group-hover:scale-y-105"
-                                                    style={{ height: `${Math.max(site.val > 0 ? 3 : 0, hVal)}%` }}
-                                                    title={`Invoice Value: ${formatINR(site.val)}`}
+                                                    style={{ height: `${Math.max(val > 0 ? 3 : 0, hVal)}%` }}
+                                                    title={`Invoice Value: ${formatINR(val)}`}
                                                 />
                                                 {/* Bar 2: Payable */}
                                                 <div
                                                     className="w-3 bg-blue-600 hover:bg-blue-700 rounded-t transition-all cursor-pointer relative group-hover:scale-y-105"
-                                                    style={{ height: `${Math.max(site.payable > 0 ? 3 : 0, hPay)}%` }}
-                                                    title={`Payable: ${formatINR(site.payable)}`}
+                                                    style={{ height: `${Math.max(payable > 0 ? 3 : 0, hPay)}%` }}
+                                                    title={`Payable: ${formatINR(payable)}`}
                                                 />
                                                 {/* Bar 3: Paid */}
                                                 <div
                                                     className="w-3 bg-emerald-500 hover:bg-emerald-600 rounded-t transition-all cursor-pointer relative group-hover:scale-y-105"
-                                                    style={{ height: `${Math.max(site.paid > 0 ? 3 : 0, hPaid)}%` }}
-                                                    title={`Paid: ${formatINR(site.paid)}`}
+                                                    style={{ height: `${Math.max(paid > 0 ? 3 : 0, hPaid)}%` }}
+                                                    title={`Paid: ${formatINR(paid)}`}
                                                 />
                                             </div>
 
                                             {/* Site Name Label */}
                                             <div className="text-[10px] font-bold text-slate-600 text-center w-full truncate mt-2 group-hover:text-primary-600">
-                                                {site.name}
+                                                {site.site_name}
                                             </div>
                                         </div>
                                     );
@@ -1131,14 +1288,15 @@ const VendorPaymentTracker = () => {
                             {/* Scale Indicators */}
                             <div className="flex justify-between text-[11px] text-slate-400 mt-2 px-4">
                                 <span>₹0</span>
-                                <span>₹10,00,000</span>
-                                <span>₹20,00,000</span>
-                                <span>₹30,00,000 (Max)</span>
+                                <span>{formatINR(maxBarScale * 0.33)}</span>
+                                <span>{formatINR(maxBarScale * 0.66)}</span>
+                                <span>{formatINR(maxBarScale)} (Max)</span>
                             </div>
                         </div>
                     </div>
                 </div>
-            )}
+                );
+            })()}
 
             {(activeTab === 'TRACKER' || activeTab === 'OUTSTANDING') && (
                 <div className="space-y-4">
@@ -1253,7 +1411,31 @@ const VendorPaymentTracker = () => {
                                                         {formatINR(inv.total_payable)}
                                                     </td>
                                                     <td className="py-3.5 px-4 text-right font-semibold text-emerald-600">
-                                                        {formatINR(inv.paid_amount)}
+                                                        <div>{formatINR(inv.paid_amount)}</div>
+                                                        {Array.isArray(inv.payments) && inv.payments.length > 0 && (
+                                                            <div className="mt-1 space-y-0.5">
+                                                                {inv.payments.slice(-2).map((p, idx) => (
+                                                                    <button
+                                                                        key={p.payment_id || idx}
+                                                                        type="button"
+                                                                        onClick={() => handleOpenHistory(inv)}
+                                                                        className="block ml-auto text-[10px] font-medium text-slate-500 hover:text-primary-600 cursor-pointer"
+                                                                        title={`View all ${inv.payments.length} payment(s)`}
+                                                                    >
+                                                                        {formatIstDate(p.payment_date)}: {formatINR(p.amount_paid)}
+                                                                    </button>
+                                                                ))}
+                                                                {inv.payments.length > 2 && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleOpenHistory(inv)}
+                                                                        className="block ml-auto text-[10px] font-bold text-primary-600 underline cursor-pointer"
+                                                                    >
+                                                                        +{inv.payments.length - 2} earlier
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </td>
                                                     <td className="py-3.5 px-4 text-right font-bold text-rose-600">
                                                         {formatINR(inv.outstanding_amount)}
@@ -1373,6 +1555,9 @@ const VendorPaymentTracker = () => {
                                             <div>
                                                 <div className="text-[10px] text-emerald-600 font-semibold uppercase">Paid Amount</div>
                                                 <div className="font-bold text-emerald-700 mt-0.5">{formatINR(inv.paid_amount)}</div>
+                                                {inv.last_payment_date && (
+                                                    <div className="text-[9px] text-slate-500 mt-0.5">{formatIstDate(inv.last_payment_date)}</div>
+                                                )}
                                             </div>
                                             <div>
                                                 <div className="text-[10px] text-rose-600 font-semibold uppercase">Outstanding</div>
@@ -1603,7 +1788,7 @@ const VendorPaymentTracker = () => {
                                     </div>
                                 </div>
 
-                                {/* Financial Calculations Block (Requirements 14 & 17) */}
+                                {/* Financial Calculations Block (0% TDS & GST safe + Live Balance Due) */}
                                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                                     <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
                                         Tax & Net Calculation
@@ -1622,27 +1807,72 @@ const VendorPaymentTracker = () => {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs text-slate-600 mb-1">GST @ 18% (₹)</label>
-                                            <input
-                                                type="number"
-                                                step="0.01"
-                                                value={invoiceForm.gst_amount}
-                                                onChange={(e) => handleInvoiceFormChange('gst_amount', e.target.value)}
-                                                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
-                                            />
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label className="text-xs text-slate-600">GST @ {toNum(invoiceForm.gst_rate, 0)}% (₹)</label>
+                                                <select
+                                                    value={customGstInput ? 'custom' : String(toNum(invoiceForm.gst_rate, 0))}
+                                                    onChange={(e) => {
+                                                        if (e.target.value === 'custom') {
+                                                            setCustomGstInput(true);
+                                                        } else {
+                                                            setCustomGstInput(false);
+                                                            handleInvoiceFormChange('gst_rate', parseFloat(e.target.value));
+                                                        }
+                                                    }}
+                                                    className="text-[10px] bg-white border border-slate-200 rounded px-1.5 py-0.5 font-bold"
+                                                >
+                                                    <option value="0">0%</option>
+                                                    <option value="3">3%</option>
+                                                    <option value="5">5%</option>
+                                                    <option value="12">12%</option>
+                                                    <option value="18">18%</option>
+                                                    <option value="28">28%</option>
+                                                    <option value="custom">Custom</option>
+                                                </select>
+                                            </div>
+                                            {customGstInput ? (
+                                                <div className="flex gap-1">
+                                                    <input
+                                                        type="number"
+                                                        step="0.1"
+                                                        min="0"
+                                                        value={invoiceForm.gst_rate}
+                                                        onChange={(e) => handleInvoiceFormChange('gst_rate', e.target.value)}
+                                                        placeholder="%"
+                                                        className="w-16 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-mono"
+                                                    />
+                                                    <input
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        value={invoiceForm.gst_amount}
+                                                        onChange={(e) => handleInvoiceFormChange('gst_amount', e.target.value)}
+                                                        className="flex-1 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    value={invoiceForm.gst_amount}
+                                                    onChange={(e) => handleInvoiceFormChange('gst_amount', e.target.value)}
+                                                    className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
+                                                />
+                                            )}
                                         </div>
 
                                         <div>
                                             <div className="flex items-center justify-between mb-1">
-                                                <label className="text-xs text-slate-600">TDS</label>
+                                                <label className="text-xs text-slate-600">TDS @ {toNum(invoiceForm.tds_rate, 0)}% (₹)</label>
                                                 <select
-                                                    value={customTdsInput ? 'custom' : String(invoiceForm.tds_rate)}
+                                                    value={customTdsInput ? 'custom' : String(toNum(invoiceForm.tds_rate, 0))}
                                                     onChange={(e) => {
                                                         if (e.target.value === 'custom') {
                                                             setCustomTdsInput(true);
                                                         } else {
                                                             setCustomTdsInput(false);
-                                                            handleInvoiceFormChange('tds_rate', parseFloat(e.target.value) || 0);
+                                                            handleInvoiceFormChange('tds_rate', parseFloat(e.target.value));
                                                         }
                                                     }}
                                                     className="text-[10px] bg-white border border-slate-200 rounded px-1.5 py-0.5 font-bold"
@@ -1659,14 +1889,16 @@ const VendorPaymentTracker = () => {
                                                     <input
                                                         type="number"
                                                         step="0.1"
+                                                        min="0"
                                                         value={invoiceForm.tds_rate}
-                                                        onChange={(e) => handleInvoiceFormChange('tds_rate', parseFloat(e.target.value) || 0)}
+                                                        onChange={(e) => handleInvoiceFormChange('tds_rate', e.target.value)}
                                                         placeholder="Rate %"
                                                         className="w-16 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-mono"
                                                     />
                                                     <input
                                                         type="number"
                                                         step="0.01"
+                                                        min="0"
                                                         value={invoiceForm.tds_amount}
                                                         onChange={(e) => handleInvoiceFormChange('tds_amount', e.target.value)}
                                                         className="flex-1 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
@@ -1676,6 +1908,7 @@ const VendorPaymentTracker = () => {
                                                 <input
                                                     type="number"
                                                     step="0.01"
+                                                    min="0"
                                                     value={invoiceForm.tds_amount}
                                                     onChange={(e) => handleInvoiceFormChange('tds_amount', e.target.value)}
                                                     className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
@@ -1708,17 +1941,208 @@ const VendorPaymentTracker = () => {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs font-semibold text-rose-700 mb-1">Balance Due</label>
+                                            <label className="block text-xs font-semibold text-rose-700 mb-1">Balance Due / Rest</label>
                                             <div className="w-full px-3 py-1.5 text-sm font-black border border-rose-200 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-between">
-                                                <span>{formatINR(Math.max(0, (parseFloat(invoiceForm.total_payable) || 0) - (parseFloat(invoiceForm.paid_amount) || 0)))}</span>
+                                                <span>{formatINR(Math.max(0, toNum(invoiceForm.total_payable, 0) - toNum(invoiceForm.paid_amount, 0)))}</span>
                                                 <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600">
-                                                    {(parseFloat(invoiceForm.paid_amount) || 0) > 0 ? (
-                                                        (parseFloat(invoiceForm.paid_amount) || 0) >= (parseFloat(invoiceForm.total_payable) || 0) ? 'Settled' : 'Part Paid'
+                                                    {toNum(invoiceForm.paid_amount, 0) > 0 ? (
+                                                        toNum(invoiceForm.paid_amount, 0) >= toNum(invoiceForm.total_payable, 0) && toNum(invoiceForm.total_payable, 0) > 0 ? 'Settled' : 'Part Paid'
                                                     ) : 'Unpaid'}
                                                 </span>
                                             </div>
                                         </div>
                                     </div>
+                                </div>
+
+                                {/* Payment / Advance Settlement & Dated Installments */}
+                                <div className="bg-emerald-50/50 p-4 rounded-xl border border-emerald-200/80 space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <div className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                                            <CreditCard size={14} />
+                                            <span>{editingInvoice ? `Payments & Installments (Paid: ${formatINR(invoiceForm.paid_amount)})` : 'Initial / Advance Payment (Optional)'}</span>
+                                        </div>
+                                        {editingInvoice && canUpdate && !showInlinePayForm && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const remDue = Math.max(0, round2(toNum(invoiceForm.total_payable, 0) - toNum(invoiceForm.paid_amount, 0)));
+                                                    setInlinePayForm({
+                                                        ...emptyPaymentForm(editingInvoice),
+                                                        amount_paid: remDue > 0 ? remDue : '',
+                                                        payment_date: getIstToday()
+                                                    });
+                                                    setShowInlinePayForm(true);
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-2xs cursor-pointer"
+                                            >
+                                                <Plus size={12} /> Add Payment (With Date)
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {!editingInvoice ? (
+                                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Advance / Paid (₹)</label>
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    value={invoiceForm.paid_amount}
+                                                    onChange={(e) => handleInvoiceFormChange('paid_amount', e.target.value)}
+                                                    placeholder="e.g. 100000"
+                                                    className="w-full px-2.5 py-1.5 text-sm font-bold border border-emerald-200 rounded-lg bg-white"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Payment Date</label>
+                                                <input
+                                                    type="date"
+                                                    value={invoiceForm.payment_date}
+                                                    onChange={(e) => handleInvoiceFormChange('payment_date', e.target.value)}
+                                                    className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Mode</label>
+                                                <select
+                                                    value={invoiceForm.payment_mode}
+                                                    onChange={(e) => handleInvoiceFormChange('payment_mode', e.target.value)}
+                                                    className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+                                                >
+                                                    <option value="NEFT/RTGS">NEFT / RTGS</option>
+                                                    <option value="CHEQUE">Cheque</option>
+                                                    <option value="UPI">UPI</option>
+                                                    <option value="CASH">Cash</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">UTR / Ref</label>
+                                                <input
+                                                    type="text"
+                                                    value={invoiceForm.transaction_reference}
+                                                    onChange={(e) => handleInvoiceFormChange('transaction_reference', e.target.value)}
+                                                    placeholder="UTR / Ref No"
+                                                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg bg-white"
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {showInlinePayForm && (
+                                                <div className="bg-white p-3 rounded-xl border border-emerald-300 space-y-2.5 shadow-2xs">
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="text-xs font-bold text-emerald-800">Record New Payment Installment</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowInlinePayForm(false)}
+                                                            className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    </div>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                        <div>
+                                                            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Amount Paid (₹) *</label>
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                value={inlinePayForm.amount_paid}
+                                                                onChange={(e) => setInlinePayForm(prev => ({ ...prev, amount_paid: e.target.value }))}
+                                                                placeholder="e.g. 100000"
+                                                                className="w-full px-2.5 py-1.5 text-sm font-bold border border-slate-300 rounded-lg"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Payment Date *</label>
+                                                            <input
+                                                                type="date"
+                                                                value={inlinePayForm.payment_date}
+                                                                onChange={(e) => setInlinePayForm(prev => ({ ...prev, payment_date: e.target.value }))}
+                                                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Mode</label>
+                                                            <select
+                                                                value={inlinePayForm.payment_mode}
+                                                                onChange={(e) => setInlinePayForm(prev => ({ ...prev, payment_mode: e.target.value }))}
+                                                                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                                                            >
+                                                                <option value="NEFT/RTGS">NEFT / RTGS</option>
+                                                                <option value="CHEQUE">Cheque</option>
+                                                                <option value="UPI">UPI</option>
+                                                                <option value="CASH">Cash</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                        <input
+                                                            type="text"
+                                                            value={inlinePayForm.transaction_reference}
+                                                            onChange={(e) => setInlinePayForm(prev => ({ ...prev, transaction_reference: e.target.value }))}
+                                                            placeholder="UTR / Cheque Ref (optional)"
+                                                            className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg"
+                                                        />
+                                                        <input
+                                                            type="text"
+                                                            value={inlinePayForm.remarks}
+                                                            onChange={(e) => setInlinePayForm(prev => ({ ...prev, remarks: e.target.value }))}
+                                                            placeholder="Remarks (e.g. Advance / 2nd Installment)"
+                                                            className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
+                                                        />
+                                                    </div>
+                                                    <div className="flex items-center justify-between pt-1">
+                                                        <span className="text-[11px] font-semibold text-slate-600">
+                                                            Rest / Due After Pay:{' '}
+                                                            <strong className="text-rose-700">
+                                                                {formatINR(Math.max(0, toNum(invoiceForm.total_payable, 0) - toNum(invoiceForm.paid_amount, 0) - toNum(inlinePayForm.amount_paid, 0)))}
+                                                            </strong>
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            disabled={addingInlinePay}
+                                                            onClick={handleRecordInlinePayment}
+                                                            className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                                                        >
+                                                            {addingInlinePay ? 'Saving...' : 'Save Payment & Recalculate'}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {editingPayments.length > 0 ? (
+                                                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                                                    {editingPayments.map((p, idx) => (
+                                                        <div key={p.payment_id || idx} className="bg-white px-3 py-2 rounded-lg border border-emerald-200 flex items-center justify-between text-xs">
+                                                            <div className="flex items-center gap-2 min-w-0">
+                                                                <span className="font-bold text-emerald-700">{formatINR(p.amount_paid)}</span>
+                                                                <span className="text-slate-500 font-semibold">{formatIstDate(p.payment_date)}</span>
+                                                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">{p.payment_mode}</span>
+                                                                {p.transaction_reference && <span className="font-mono text-[10px] text-slate-400 truncate">{p.transaction_reference}</span>}
+                                                            </div>
+                                                            {canUpdate && p.payment_id && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeletePaymentEntry(editingInvoice.invoice_id, p.payment_id, 'EDIT')}
+                                                                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                                                                    title="Delete payment entry"
+                                                                >
+                                                                    <Trash2 size={13} />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <div className="text-xs text-slate-500">
+                                                    {toNum(invoiceForm.paid_amount, 0) > 0
+                                                        ? `Opening recorded paid: ${formatINR(invoiceForm.paid_amount)}. Use "+ Add Payment (With Date)" to add next installment with date.`
+                                                        : 'No payments logged yet. Click "+ Add Payment (With Date)" to record advance or full payment.'}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div>
@@ -1734,21 +2158,40 @@ const VendorPaymentTracker = () => {
                                     />
                                 </div>
 
-                                <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowInvoiceModal(false)}
-                                        className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        disabled={submitting}
-                                        className="px-5 py-2 text-sm font-semibold bg-primary-600 hover:bg-primary-500 text-white rounded-lg shadow-md transition cursor-pointer"
-                                    >
-                                        {submitting ? 'Saving...' : (editingInvoice ? 'Update Invoice' : 'Save Invoice')}
-                                    </button>
+                                <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100">
+                                    <div>
+                                        {editingInvoice && canDelete && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const id = editingInvoice.invoice_id;
+                                                    const num = editingInvoice.invoice_number;
+                                                    setShowInvoiceModal(false);
+                                                    handleDeleteInvoice(id, num);
+                                                }}
+                                                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition cursor-pointer"
+                                            >
+                                                <Trash2 size={14} />
+                                                Delete Invoice
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowInvoiceModal(false)}
+                                            className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={submitting}
+                                            className="px-5 py-2 text-sm font-semibold bg-primary-600 hover:bg-primary-500 text-white rounded-lg shadow-md transition cursor-pointer"
+                                        >
+                                            {submitting ? 'Saving...' : (editingInvoice ? 'Update Invoice' : 'Save Invoice')}
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
                         </div>
@@ -1759,10 +2202,19 @@ const VendorPaymentTracker = () => {
             {/* ============================================================== */}
             {/* MODAL 2: RECORD PAYMENT                                        */}
             {/* ============================================================== */}
-            {showPaymentModal && payingInvoice && (
+            {showPaymentModal && payingInvoice && (() => {
+                const netPayable = toNum(payingInvoice.total_payable, 0);
+                const alreadyPaid = toNum(payingInvoice.paid_amount, 0);
+                const currentDue = Math.max(0, toNum(payingInvoice.outstanding_amount, netPayable - alreadyPaid));
+                const payingNow = Math.max(0, toNum(paymentForm.amount_paid, 0));
+                const newTotalPaid = round2(alreadyPaid + payingNow);
+                const restAfterPay = Math.max(0, round2(netPayable - newTotalPaid));
+                const existingPayments = Array.isArray(payingInvoice.payments) ? payingInvoice.payments : [];
+
+                return (
                 <ModalPortal>
                     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-                        <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full flex flex-col overflow-hidden border border-slate-200 animate-scale-in">
+                        <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-scale-in">
                             <div className="bg-emerald-700 text-white px-6 py-4 flex items-center justify-between shrink-0">
                                 <h3 className="text-base font-bold flex items-center gap-2">
                                     <CreditCard size={18} />
@@ -1776,46 +2228,96 @@ const VendorPaymentTracker = () => {
                                 </button>
                             </div>
 
-                            <form onSubmit={handleSavePayment} className="p-6 space-y-4">
+                            <form onSubmit={handleSavePayment} className="p-6 overflow-y-auto space-y-4">
                                 {/* Invoice Context Summary */}
-                                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                                     <div className="flex justify-between items-start">
                                         <div>
                                             <div className="text-xs text-slate-500">Invoice Number</div>
                                             <div className="font-bold text-slate-900 text-sm">{payingInvoice.invoice_number}</div>
                                             <div className="text-xs text-slate-600 mt-0.5">{payingInvoice.vendor_name} • {payingInvoice.site_name}</div>
                                         </div>
-                                        <div className="text-right">
-                                            <div className="text-xs text-slate-500">Outstanding Balance</div>
-                                            <div className="text-base font-black text-rose-600">
-                                                {formatINR(payingInvoice.outstanding_amount)}
-                                            </div>
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-700">
+                                            {existingPayments.length} prior payment(s)
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-center">
+                                        <div>
+                                            <div className="text-[10px] text-slate-500 uppercase font-bold">Net Payable</div>
+                                            <div className="text-xs font-black text-slate-900">{formatINR(netPayable)}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] text-emerald-600 uppercase font-bold">Already Paid</div>
+                                            <div className="text-xs font-black text-emerald-700">{formatINR(alreadyPaid)}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] text-rose-600 uppercase font-bold">Current Due</div>
+                                            <div className="text-xs font-black text-rose-600">{formatINR(currentDue)}</div>
                                         </div>
                                     </div>
+
+                                    {existingPayments.length > 0 && (
+                                        <div className="pt-2 border-t border-slate-200 space-y-1">
+                                            <div className="text-[10px] font-bold text-slate-500 uppercase">Previous Payments (With Dates)</div>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {existingPayments.map((p, idx) => (
+                                                    <span key={p.payment_id || idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+                                                        {formatIstDate(p.payment_date)}: {formatINR(p.amount_paid)}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="space-y-3">
                                     <div>
                                         <div className="flex justify-between items-center mb-1">
                                             <label className="text-xs font-bold text-slate-700 uppercase">
-                                                Amount to Disburse (₹) *
+                                                Amount to Pay Now (₹) *
                                             </label>
-                                            <button
-                                                type="button"
-                                                onClick={() => setPaymentForm(prev => ({ ...prev, amount_paid: payingInvoice.outstanding_amount }))}
-                                                className="text-[11px] font-bold text-primary-600 hover:text-primary-800 underline cursor-pointer"
-                                            >
-                                                Pay Full Outstanding
-                                            </button>
+                                            <div className="flex items-center gap-3">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPaymentForm(prev => ({ ...prev, amount_paid: Math.round((currentDue / 2) * 100) / 100 }))}
+                                                    className="text-[11px] font-bold text-slate-600 hover:text-primary-700 underline cursor-pointer"
+                                                >
+                                                    50% ({formatINR(currentDue / 2)})
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPaymentForm(prev => ({ ...prev, amount_paid: currentDue }))}
+                                                    className="text-[11px] font-bold text-primary-600 hover:text-primary-800 underline cursor-pointer"
+                                                >
+                                                    Pay Full Due
+                                                </button>
+                                            </div>
                                         </div>
                                         <input
                                             type="number"
                                             step="0.01"
+                                            min="0.01"
                                             required
                                             value={paymentForm.amount_paid}
                                             onChange={(e) => setPaymentForm(prev => ({ ...prev, amount_paid: e.target.value }))}
                                             className="w-full px-3 py-2 text-base font-bold text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                         />
+                                        {/* Live Remaining Balance Preview */}
+                                        <div className="mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                                            <div>
+                                                <span className="text-slate-500">New Total Paid: </span>
+                                                <strong className="text-emerald-700">{formatINR(newTotalPaid)}</strong>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-500">Rest / Balance Due: </span>
+                                                <strong className={restAfterPay === 0 ? 'text-emerald-700' : 'text-rose-700'}>
+                                                    {formatINR(restAfterPay)}
+                                                </strong>
+                                                <span className={`ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${restAfterPay === 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                                                    {restAfterPay === 0 ? 'PAID' : 'PART PAID'}
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-3">
@@ -1885,7 +2387,7 @@ const VendorPaymentTracker = () => {
                                             type="text"
                                             value={paymentForm.remarks}
                                             onChange={(e) => setPaymentForm(prev => ({ ...prev, remarks: e.target.value }))}
-                                            placeholder="Part payment / Final settlement / Advance clearance"
+                                            placeholder="Advance / 2nd Installment / Final settlement"
                                             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
                                         />
                                     </div>
@@ -1911,7 +2413,8 @@ const VendorPaymentTracker = () => {
                         </div>
                     </div>
                 </ModalPortal>
-            )}
+                );
+            })()}
 
             {/* ============================================================== */}
             {/* MODAL 3: INVOICE DETAILS & PAYMENT HISTORY                     */}
@@ -1964,11 +2467,11 @@ const VendorPaymentTracker = () => {
                                                         <td className="py-2.5 px-4 text-right font-mono font-semibold">{formatINR(historyInvoice.basic_amount)}</td>
                                                     </tr>
                                                     <tr>
-                                                        <td className="py-2.5 px-4 text-slate-600">GST @ {historyInvoice.gst_rate}%</td>
+                                                        <td className="py-2.5 px-4 text-slate-600">GST @ {toNum(historyInvoice.gst_rate, 0)}%</td>
                                                         <td className="py-2.5 px-4 text-right font-mono font-semibold text-indigo-700">+{formatINR(historyInvoice.gst_amount)}</td>
                                                     </tr>
                                                     <tr>
-                                                        <td className="py-2.5 px-4 text-slate-600">TDS Deducted @ {historyInvoice.tds_rate}%</td>
+                                                        <td className="py-2.5 px-4 text-slate-600">TDS Deducted @ {toNum(historyInvoice.tds_rate, 0)}%</td>
                                                         <td className="py-2.5 px-4 text-right font-mono font-semibold text-purple-700">-{formatINR(historyInvoice.tds_amount)}</td>
                                                     </tr>
                                                     <tr className="bg-slate-50 font-bold">
@@ -1980,7 +2483,7 @@ const VendorPaymentTracker = () => {
                                                         <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600">{formatINR(historyInvoice.paid_amount)}</td>
                                                     </tr>
                                                     <tr className="bg-rose-50/50">
-                                                        <td className="py-2.5 px-4 text-rose-700 font-bold">Remaining Outstanding</td>
+                                                        <td className="py-2.5 px-4 text-rose-700 font-bold">Remaining Outstanding (Rest)</td>
                                                         <td className="py-2.5 px-4 text-right font-mono font-black text-rose-600">{formatINR(historyInvoice.outstanding_amount)}</td>
                                                     </tr>
                                                 </tbody>
@@ -1989,12 +2492,24 @@ const VendorPaymentTracker = () => {
 
                                         {/* Payment Transactions Log */}
                                         <div>
-                                            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 flex items-center justify-between">
-                                                <span>Payment Disbursal Log</span>
-                                                <span className="text-[11px] font-normal text-slate-500">
-                                                    {historyInvoice.payments?.length || 0} transaction(s)
-                                                </span>
-                                            </h4>
+                                            <div className="flex items-center justify-between mb-2.5">
+                                                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                                    Payment Disbursal Log ({historyInvoice.payments?.length || 0} transaction(s))
+                                                </h4>
+                                                {historyInvoice.status !== 'PAID' && canUpdate && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const invCopy = historyInvoice;
+                                                            setShowHistoryModal(false);
+                                                            handleOpenPayment(invCopy);
+                                                        }}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                                                    >
+                                                        <Plus size={12} /> Add Next Payment
+                                                    </button>
+                                                )}
+                                            </div>
 
                                             {!historyInvoice.payments || historyInvoice.payments.length === 0 ? (
                                                 <div className="bg-slate-50 p-4 rounded-xl text-center text-xs text-slate-500 border border-slate-200">
@@ -2003,7 +2518,7 @@ const VendorPaymentTracker = () => {
                                             ) : (
                                                 <div className="space-y-2">
                                                     {historyInvoice.payments.map((p) => (
-                                                        <div key={p.payment_id} className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
+                                                        <div key={p.payment_id} className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
                                                             <div>
                                                                 <div className="flex items-center gap-2">
                                                                     <span className="font-bold text-emerald-700 text-sm">
@@ -2022,13 +2537,25 @@ const VendorPaymentTracker = () => {
                                                                     </div>
                                                                 )}
                                                             </div>
-                                                            <div className="text-right">
-                                                                <div className="text-xs font-semibold text-slate-700">
-                                                                    {formatIstDate(p.payment_date)}
+                                                            <div className="flex items-center gap-3">
+                                                                <div className="text-right">
+                                                                    <div className="text-xs font-semibold text-slate-700">
+                                                                        {formatIstDate(p.payment_date)}
+                                                                    </div>
+                                                                    <div className="text-[11px] text-slate-400">
+                                                                        {p.bank_name || 'HDFC Bank'}
+                                                                    </div>
                                                                 </div>
-                                                                <div className="text-[11px] text-slate-400">
-                                                                    {p.bank_name || 'HDFC Bank'}
-                                                                </div>
+                                                                {canUpdate && p.payment_id && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleDeletePaymentEntry(historyInvoice.invoice_id, p.payment_id, 'HISTORY')}
+                                                                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                                                        title="Remove payment entry"
+                                                                    >
+                                                                        <Trash2 size={14} />
+                                                                    </button>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     ))}

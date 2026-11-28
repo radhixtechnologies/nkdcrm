@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UploadCloud, Calendar as CalendarIcon, Clock, GitBranch } from 'lucide-react';
+import { UploadCloud, Calendar as CalendarIcon, Clock, GitBranch, Plus } from 'lucide-react';
 import ShiftManagement from '../components/attendance/ShiftManagement';
 import AttendanceImport from '../components/attendance/AttendanceImport';
 import DailyAttendance from '../components/attendance/DailyAttendance';
@@ -10,16 +10,31 @@ import { useAuth } from '../context/AuthContext';
 const Attendance = () => {
     const { hasPermission } = useAuth();
     const [activeTab, setActiveTab] = useState('daily'); // daily, import, shifts, tracker, flowchart
+    const [openPastTrigger, setOpenPastTrigger] = useState(0);
     const canImport = hasPermission('ATTENDANCE', 'can_update') || hasPermission('ATTENDANCE', 'can_approve');
+    const canAddPast = hasPermission('ATTENDANCE', 'can_create') || hasPermission('ATTENDANCE', 'can_update');
     const canManageShifts = hasPermission('SITES', 'can_create') || hasPermission('SITES', 'can_update');
 
     return (
         <div className="space-y-6 pt-1 sm:pt-2 pb-16">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Attendance Management</h1>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Track real-time attendance, configure shifts, biometric sync & muster register</p>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Track real-time attendance, add old/backdated attendance, configure shifts & biometric sync</p>
                 </div>
+                {canAddPast && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setActiveTab('daily');
+                            setOpenPastTrigger((n) => n + 1);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer self-start sm:self-auto"
+                    >
+                        <Plus size={16} />
+                        <span>Add Old Attendance</span>
+                    </button>
+                )}
             </div>
 
             {/* Tabs */}
@@ -100,7 +115,7 @@ const Attendance = () => {
             <div className="min-h-[400px]">
                 {activeTab === 'daily' && (
                     <div className="animate-in fade-in slide-in-from-left-4 duration-300">
-                        <DailyAttendance />
+                        <DailyAttendance openPastTrigger={openPastTrigger} />
                     </div>
                 )}
 

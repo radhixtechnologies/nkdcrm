@@ -998,27 +998,41 @@ router.post(
             if (!employee_id || !date) {
                 return res.status(400).json({ success: false, message: 'Employee and Date are required' });
             }
-            if (!remarks || !remarks.trim()) {
-                return res.status(400).json({ success: false, message: 'Reason/Remarks are mandatory for manual past attendance entry' });
-            }
+
+            const normStatus = String(status || 'P').toUpperCase();
+            const isWorkDay = ['P', 'HD', 'H'].includes(normStatus);
+            const finalIn = isWorkDay ? (check_in || '09:00:00') : null;
+            const finalOut = isWorkDay ? (check_out || (normStatus === 'P' ? '18:00:00' : '13:30:00')) : null;
+            const cleanRemarks = (remarks && String(remarks).trim()) ? String(remarks).trim() : 'Manual / Old Attendance Entry';
 
             const record = await attendanceDailyService.upsertAttendance({
-                employee_id: parseInt(employee_id),
+                employee_id: parseInt(employee_id, 10),
                 date,
-                status: status || 'P',
+                status: normStatus,
                 source: 'MANUAL_ENTRY',
-                check_in: check_in || '09:00:00',
-                check_out: check_out || (status === 'P' ? '18:00:00' : null),
-                remarks: `Manual Entry: ${remarks.trim()}`
+                check_in: finalIn,
+                check_out: finalOut,
+                remarks: `Manual Entry: ${cleanRemarks}`,
+                overwriteTimes: true
             });
 
-            if (check_in) {
+            if (isWorkDay && finalIn) {
+                await db.query(
+                    'DELETE FROM attendance_punch_logs WHERE employee_id = $1 AND punch_date = $2 AND source = $3',
+                    [parseInt(employee_id, 10), date, 'MANUAL_ENTRY']
+                ).catch(() => {});
                 await db.query(`
                     INSERT INTO attendance_punch_logs (
                         employee_id, punch_date, check_in, check_out, source, remarks
                     ) VALUES ($1, $2, $3, $4, 'MANUAL_ENTRY', $5)
-                `, [employee_id, date, check_in, check_out || null, `Manual: ${remarks.trim()}`]).catch(() => {});
+                `, [parseInt(employee_id, 10), date, finalIn, finalOut, `Manual: ${cleanRemarks}`]).catch(() => {});
             }
+
+            // Sync Monthly Attendance aggregate for Payroll consistency
+            try {
+                const [y, m] = String(date).split('-').map(Number);
+                if (y && m) await attendanceService.aggregateDailyLogs(m, y);
+            } catch {}
 
             try {
                 const auditService = require('../services/auditService');
@@ -1027,12 +1041,79 @@ router.post(
                     entityId: employee_id,
                     action: 'MANUAL_ATTENDANCE_ENTRY',
                     userId: req.user?.userId || req.user?.id,
-                    details: { date, status, check_in, check_out, reason: remarks.trim() },
+                    details: { date, status: normStatus, check_in: finalIn, check_out: finalOut, reason: cleanRemarks },
                     ipAddress: req.ip
                 });
             } catch {}
 
-            return res.json({ success: true, message: 'Manual attendance recorded successfully', data: record });
+            return res.json({ success: true, message: 'Attendance recorded successfully', data: record });
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+// Bulk Old / Past Attendance Entry across Date Range
+router.post(
+    '/daily-attendance/manual-range',
+    requireAnyPermission('ATTENDANCE.can_create', 'ATTENDANCE.can_update'),
+    async (req, res, next) => {
+        try {
+            const result = await attendanceDailyService.bulkManualRange(req.body);
+            for (const p of (result.affectedPeriods || [])) {
+                try {
+                    await attendanceService.aggregateDailyLogs(p.month, p.year);
+                } catch {}
+            }
+            try {
+                const auditService = require('../services/auditService');
+                await auditService.logAction({
+                    entityType: 'ATTENDANCE',
+                    entityId: 0,
+                    action: 'BULK_PAST_ATTENDANCE_ENTRY',
+                    userId: req.user?.userId || req.user?.id,
+                    details: {
+                        start_date: req.body.start_date,
+                        end_date: req.body.end_date,
+                        status: req.body.status,
+                        savedCount: result.savedCount
+                    },
+                    ipAddress: req.ip
+                });
+            } catch {}
+            return res.json({
+                success: true,
+                message: `Recorded ${result.savedCount} attendance entries across ${result.daysCount} day(s)`,
+                data: result
+            });
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.put(
+    '/daily-attendance/:id(\\d+)',
+    requireAnyPermission('ATTENDANCE.can_update', 'ATTENDANCE.can_create'),
+    async (req, res, next) => {
+        try {
+            const updated = await attendanceDailyService.updateDailyLog(req.params.id, req.body);
+            try {
+                const [y, m] = String(updated.date).split('-').map(Number);
+                if (y && m) await attendanceService.aggregateDailyLogs(m, y);
+            } catch {}
+            return res.json({ success: true, message: 'Attendance updated successfully', data: updated });
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.delete(
+    '/daily-attendance/:id(\\d+)',
+    requireAnyPermission('ATTENDANCE.can_delete', 'ATTENDANCE.can_update'),
+    async (req, res, next) => {
+        try {
+            const removed = await attendanceDailyService.deleteDailyLog(req.params.id);
+            try {
+                const [y, m] = String(removed.date).split('-').map(Number);
+                if (y && m) await attendanceService.aggregateDailyLogs(m, y);
+            } catch {}
+            return res.json({ success: true, message: 'Attendance record deleted', data: removed });
         } catch (error) { return sendError(next, error); }
     }
 );
@@ -2257,7 +2338,7 @@ router.put('/vendors/:id(\\d+)', requirePermission('VENDORS', 'can_update'), asy
 
 router.delete('/vendors/:id(\\d+)', requirePermission('VENDORS', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await vendorService.deleteVendor(req.params.id));
+        return sendData(res, await vendorService.deleteVendor(req.params.id, req.user, req));
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2312,6 +2393,12 @@ router.delete('/vendor-payments/invoices/:id(\\d+)', requirePermission('VENDORS'
 router.post('/vendor-payments/invoices/:id(\\d+)/payments', requirePermission('VENDORS', 'can_update'), async (req, res, next) => {
     try {
         return sendData(res, await vendorPaymentService.recordPayment(req.params.id, req.body), 201);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.delete('/vendor-payments/invoices/:id(\\d+)/payments/:paymentId(\\d+)', requirePermission('VENDORS', 'can_update'), async (req, res, next) => {
+    try {
+        return sendData(res, await vendorPaymentService.deletePayment(req.params.id, req.params.paymentId));
     } catch (error) { return sendError(next, error); }
 });
 

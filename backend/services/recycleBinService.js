@@ -270,7 +270,29 @@ class RecycleBinService {
             }
         } else if (mod === 'VENDORS') {
             const vId = parseInt(item.record_id, 10);
-            await db.query("UPDATE vendors SET is_active = TRUE WHERE vendor_id = $1", [vId]).catch(() => {});
+            const exists = vId ? await db.query('SELECT vendor_id FROM vendors WHERE vendor_id = $1', [vId]) : { rows: [] };
+            if (exists.rows.length > 0) {
+                await db.query("UPDATE vendors SET is_active = TRUE, updated_at = CURRENT_TIMESTAMP WHERE vendor_id = $1", [vId]).catch(() => {});
+            } else if (data && data.vendor_name) {
+                const vCode = data.vendor_code || `VND-RES-${Date.now().toString().slice(-5)}`;
+                await db.query(`
+                    INSERT INTO vendors (
+                        vendor_id, vendor_code, vendor_name, category, contact_person, email, phone,
+                        address, city, state, gstin, pan, pf_code, esic_code,
+                        compliance_status, rating, bank_name, account_number, ifsc_code, is_active, site_id, scope_of_work
+                    ) VALUES (
+                        $1, $2, $3, $4, $5, $6, $7,
+                        $8, $9, $10, $11, $12, $13, $14,
+                        $15, $16, $17, $18, $19, TRUE, $20, $21
+                    )
+                    ON CONFLICT (vendor_id) DO UPDATE SET is_active = TRUE
+                `, [
+                    vId, vCode, data.vendor_name, data.category || 'MANPOWER', data.contact_person || null, data.email || null, data.phone || null,
+                    data.address || null, data.city || null, data.state || null, data.gstin || null, data.pan || null, data.pf_code || null, data.esic_code || null,
+                    data.compliance_status || 'COMPLIANT', data.rating || 4.0, data.bank_name || null, data.account_number || null, data.ifsc_code || null,
+                    data.site_id || null, data.scope_of_work || null
+                ]).catch(() => {});
+            }
         } else if (mod === 'ASSETS') {
             const aId = parseInt(item.record_id, 10);
             await db.query("UPDATE assets SET status = 'AVAILABLE' WHERE asset_id = $1", [aId]).catch(() => {});

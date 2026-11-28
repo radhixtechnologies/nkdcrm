@@ -8,6 +8,7 @@ const vendorPaymentService = {
     updateInvoice: (id, data) => api.put(`/vendor-payments/invoices/${id}`, data),
     deleteInvoice: (id) => api.delete(`/vendor-payments/invoices/${id}`),
     recordPayment: (invoiceId, data) => api.post(`/vendor-payments/invoices/${invoiceId}/payments`, data),
+    deletePayment: (invoiceId, paymentId) => api.delete(`/vendor-payments/invoices/${invoiceId}/payments/${paymentId}`),
     exportExcel: () => api.get('/vendor-payments/export/excel', { responseType: 'blob' })
 };
 

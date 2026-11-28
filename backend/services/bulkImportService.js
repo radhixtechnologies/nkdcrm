@@ -373,18 +373,20 @@ const bulkImportService = {
                 const invDate = parseExcelDate(row['Invoice Date (YYYY-MM-DD)'] || row['invoice_date']) || new Date().toISOString().slice(0, 10);
                 const dueDate = parseExcelDate(row['Due Date (YYYY-MM-DD)'] || row['due_date']);
                 const poNumber = String(row['PO Number'] || row['po_number'] || '').trim();
-                const gstRate = parseNum(row['GST Rate %'] || row['gst_rate'] || 18);
-                const tdsRate = parseNum(row['TDS Rate %'] || row['tds_rate'] || 2);
+                const rawGstRate = row['GST Rate %'] !== undefined && row['GST Rate %'] !== '' ? row['GST Rate %'] : row['gst_rate'];
+                const rawTdsRate = row['TDS Rate %'] !== undefined && row['TDS Rate %'] !== '' ? row['TDS Rate %'] : row['tds_rate'];
+                const gstRate = parseNum(rawGstRate, 18);
+                const tdsRate = parseNum(rawTdsRate, 2);
                 const gstAmount = parseFloat(((basic * gstRate) / 100).toFixed(2));
                 const tdsAmount = parseFloat(((basic * tdsRate) / 100).toFixed(2));
                 const invoiceValue = parseFloat((basic + gstAmount).toFixed(2));
                 const totalPayable = parseFloat(Math.max(0, invoiceValue - tdsAmount).toFixed(2));
-                const paidAmount = parseNum(row['Paid Amount (INR)'] || row['paid_amount'] || 0);
+                const paidAmount = parseNum(row['Paid Amount (INR)'] !== undefined && row['Paid Amount (INR)'] !== '' ? row['Paid Amount (INR)'] : row['paid_amount'], 0);
                 const outstanding = parseFloat(Math.max(0, totalPayable - paidAmount).toFixed(2));
-                const status = outstanding <= 0 && paidAmount > 0 ? 'PAID' : (paidAmount > 0 ? 'PARTIAL' : 'OUTSTANDING');
+                const status = (totalPayable > 0 && outstanding <= 0 && paidAmount > 0) ? 'PAID' : (paidAmount > 0 ? 'PART_PAID' : 'OUTSTANDING');
                 const remarks = String(row['Remarks'] || row['notes'] || '').trim();
 
-                await db.query(`
+                const insInv = await db.query(`
                     INSERT INTO vendor_invoices (
                         vendor_id, site_id, vendor_name, site_name, invoice_number, invoice_date, due_date,
                         po_number, category, basic_amount, gst_rate, gst_amount, tds_rate, tds_amount,
@@ -394,11 +396,20 @@ const bulkImportService = {
                         $8, $9, $10, $11, $12, $13, $14,
                         $15, $16, $17, $18, $19, $20
                     )
+                    RETURNING invoice_id
                 `, [
                     vendorId, siteId, vendorName, siteName, invNo || `VINV-${Date.now().toString().slice(-6)}`,
                     invDate, dueDate, poNumber, category, basic, gstRate, gstAmount, tdsRate, tdsAmount,
                     invoiceValue, totalPayable, paidAmount, outstanding, status, remarks
                 ]);
+                if (paidAmount > 0 && insInv.rows[0]?.invoice_id) {
+                    await db.query(`
+                        INSERT INTO vendor_payments (
+                            invoice_id, vendor_id, payment_date, amount_paid,
+                            payment_mode, bank_name, paid_by, remarks
+                        ) VALUES ($1, $2, $3, $4, 'NEFT/RTGS', 'HDFC Bank', 'Excel Import', $5)
+                    `, [insInv.rows[0].invoice_id, vendorId, invDate, paidAmount, remarks || 'Initial paid amount via Excel import']);
+                }
                 imported++;
             } catch (err) {
                 errors.push(`Row ${i + 2} (${invNo}): ${err.message}`);

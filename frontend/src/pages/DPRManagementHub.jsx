@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import siteOperationsService from '../services/siteOperationsService';
+import vendorService from '../services/vendorService';
 import dprService from '../services/dprService';
 import siteService from '../services/siteService';
 import trenchDewateringService from '../services/trenchDewateringService';
@@ -119,6 +120,7 @@ const DPRManagementHub = () => {
     const canDelete = hasPermission('DPR', 'can_delete');
     const canExport = hasPermission('DPR', 'can_export') || canCreate || canUpdate;
     const canUpdateVendorScope = canUpdate || hasPermission('VENDORS', 'can_update');
+    const canDeleteVendor = canDelete || hasPermission('VENDORS', 'can_delete');
 
     const [activeTab, setActiveTab] = useState('dpr');
     const [dprSubTab, setDprSubTab] = useState('reports');
@@ -756,6 +758,19 @@ const DPRManagementHub = () => {
             loadSitesAndStats();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to update vendor scope'));
+        }
+    };
+
+    const handleDeleteVendorFromHub = async (v) => {
+        if (!window.confirm(`Move vendor "${v.vendor_name}" to Recycle Bin?`)) return;
+        try {
+            await vendorService.deleteVendor(v.vendor_id);
+            toast.success('Vendor deleted and moved to Recycle Bin');
+            setShowVendorModal(false);
+            loadVendors();
+            loadSitesAndStats();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to delete vendor'));
         }
     };
 
@@ -2044,15 +2059,27 @@ const DPRManagementHub = () => {
                                                 <MapPin size={14} className="text-rose-400 shrink-0" />
                                                 <span className="truncate">{[v.city, v.state].filter(Boolean).join(', ') || '—'}</span>
                                             </div>
-                                            {canUpdateVendorScope && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openEditVendor(v)}
-                                                    className="px-2 py-1 rounded text-primary-600 hover:bg-primary-50 font-semibold flex items-center gap-1 shrink-0"
-                                                >
-                                                    <Edit2 size={12} /> Edit Scope
-                                                </button>
-                                            )}
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                {canUpdateVendorScope && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditVendor(v)}
+                                                        className="px-2 py-1 rounded text-primary-600 hover:bg-primary-50 font-semibold flex items-center gap-1 cursor-pointer"
+                                                    >
+                                                        <Edit2 size={12} /> Edit Scope
+                                                    </button>
+                                                )}
+                                                {canDeleteVendor && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteVendorFromHub(v)}
+                                                        className="px-2 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 font-semibold flex items-center gap-1 cursor-pointer"
+                                                        title="Delete Vendor"
+                                                    >
+                                                        <Trash2 size={12} /> Delete
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -2967,13 +2994,26 @@ const DPRManagementHub = () => {
                                         <input type="text" value={vendorForm.city} onChange={(e) => setVendorForm((p) => ({ ...p, city: e.target.value }))} className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
                                     </div>
                                 </div>
-                                <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
-                                    <button type="button" onClick={() => setShowVendorModal(false)} className="px-4 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                                        Cancel
-                                    </button>
-                                    <button type="submit" className="px-6 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-md">
-                                        Save Mapping
-                                    </button>
+                                <div className="flex justify-between items-center gap-3 pt-3 border-t border-slate-100">
+                                    <div>
+                                        {canDeleteVendor && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteVendorFromHub(editingVendor)}
+                                                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-sm font-semibold cursor-pointer"
+                                            >
+                                                <Trash2 size={14} /> Delete Vendor
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <button type="button" onClick={() => setShowVendorModal(false)} className="px-4 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                            Cancel
+                                        </button>
+                                        <button type="submit" className="px-6 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-md">
+                                            Save Mapping
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
                         </div>

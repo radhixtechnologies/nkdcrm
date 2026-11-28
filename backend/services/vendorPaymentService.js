@@ -93,22 +93,9 @@ const vendorPaymentService = {
             };
         });
 
-        // Add 0 invoices for JSW JAIGARH if not already in list
-        const hasJaigarh = sitePositions.some(s => s.site_name.toUpperCase().includes('JAIGARH'));
-        if (!hasJaigarh) {
-            sitePositions.push({
-                site_name: 'JSW JAIGARH',
-                invoices: 0,
-                invoice_value: 0,
-                payable: '0.00',
-                paid: '0.00',
-                outstanding: '0.00',
-                percent_paid: '0%'
-            });
-        }
-
         return {
             kpi: {
+                total_items: parseInt(kpi.total_items, 10) || 0,
                 total_payable: parseFloat(kpi.total_payable),
                 total_paid: parseFloat(kpi.total_paid),
                 total_outstanding: parseFloat(kpi.total_outstanding),
@@ -137,15 +124,27 @@ const vendorPaymentService = {
                 COALESCE(p.payment_count, 0)::int AS payment_count,
                 p.last_payment_date,
                 p.last_payment_mode,
-                p.last_transaction_ref
+                p.last_transaction_ref,
+                COALESCE(p.payments, '[]'::json) AS payments
             FROM vendor_invoices i
             LEFT JOIN (
                 SELECT
                     invoice_id,
                     COUNT(*)::int AS payment_count,
                     MAX(TO_CHAR(payment_date, 'YYYY-MM-DD')) AS last_payment_date,
-                    (ARRAY_AGG(payment_mode ORDER BY payment_date DESC))[1] AS last_payment_mode,
-                    (ARRAY_AGG(transaction_reference ORDER BY payment_date DESC))[1] AS last_transaction_ref
+                    (ARRAY_AGG(payment_mode ORDER BY payment_date DESC, payment_id DESC))[1] AS last_payment_mode,
+                    (ARRAY_AGG(transaction_reference ORDER BY payment_date DESC, payment_id DESC))[1] AS last_transaction_ref,
+                    JSON_AGG(
+                        JSON_BUILD_OBJECT(
+                            'payment_id', payment_id,
+                            'payment_date', TO_CHAR(payment_date, 'YYYY-MM-DD'),
+                            'amount_paid', amount_paid,
+                            'payment_mode', payment_mode,
+                            'transaction_reference', transaction_reference,
+                            'bank_name', bank_name,
+                            'remarks', remarks
+                        ) ORDER BY payment_date ASC, payment_id ASC
+                    ) AS payments
                 FROM vendor_payments
                 GROUP BY invoice_id
             ) p ON p.invoice_id = i.invoice_id
@@ -219,26 +218,38 @@ const vendorPaymentService = {
     async createInvoice(data) {
         const basic = cleanNum(data.basic_amount, 0);
         const gstRate = cleanNum(data.gst_rate, 18.00);
-        const gstAmount = (data.gst_amount !== undefined && data.gst_amount !== null && data.gst_amount !== '') ? cleanNum(data.gst_amount) : Math.round((basic * (gstRate / 100)) * 100) / 100;
+        const gstAmount = (data.gst_amount !== undefined && data.gst_amount !== null && data.gst_amount !== '')
+            ? cleanNum(data.gst_amount, 0)
+            : Math.round((basic * (gstRate / 100)) * 100) / 100;
         const tdsRate = cleanNum(data.tds_rate, 2.00);
-        const tdsAmount = (data.tds_amount !== undefined && data.tds_amount !== null && data.tds_amount !== '') ? cleanNum(data.tds_amount) : Math.round((basic * (tdsRate / 100)) * 100) / 100;
-        const invoiceValue = (data.invoice_value !== undefined && data.invoice_value !== null && data.invoice_value !== '') ? cleanNum(data.invoice_value) : (basic + gstAmount);
-        const totalPayable = (data.total_payable !== undefined && data.total_payable !== null && data.total_payable !== '') ? cleanNum(data.total_payable) : (invoiceValue - tdsAmount);
+        const tdsAmount = (data.tds_amount !== undefined && data.tds_amount !== null && data.tds_amount !== '')
+            ? cleanNum(data.tds_amount, 0)
+            : Math.round((basic * (tdsRate / 100)) * 100) / 100;
+        const invoiceValue = (data.invoice_value !== undefined && data.invoice_value !== null && data.invoice_value !== '')
+            ? cleanNum(data.invoice_value, 0)
+            : Math.round((basic + gstAmount) * 100) / 100;
+        const totalPayable = (data.total_payable !== undefined && data.total_payable !== null && data.total_payable !== '')
+            ? cleanNum(data.total_payable, 0)
+            : Math.max(0, Math.round((invoiceValue - tdsAmount) * 100) / 100);
 
         const paid = cleanNum(data.paid_amount, 0);
-        const outstanding = Math.max(0, totalPayable - paid);
+        const outstanding = Math.max(0, Math.round((totalPayable - paid) * 100) / 100);
+        const invoiceDate = cleanDate(data.invoice_date) || new Date().toISOString().split('T')[0];
 
         let status = data.status || 'OUTSTANDING';
         if (data.status === 'AWAITING_INVOICE') {
             status = 'AWAITING_INVOICE';
-        } else if (paid >= totalPayable && outstanding <= 0) {
+        } else if (paid >= totalPayable && totalPayable > 0 && outstanding <= 0) {
             status = 'PAID';
         } else if (paid > 0 && outstanding > 0) {
             status = 'PART_PAID';
+        } else if (paid > 0 && totalPayable === 0) {
+            status = 'AWAITING_INVOICE';
         } else {
             status = 'OUTSTANDING';
         }
 
+        const vendorId = (data.vendor_id && data.vendor_id !== '') ? (cleanNum(data.vendor_id, null) || null) : null;
         const query = `
             INSERT INTO vendor_invoices (
                 vendor_id, site_id, vendor_name, site_name,
@@ -251,12 +262,12 @@ const vendorPaymentService = {
                 TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date
         `;
         const params = [
-            (data.vendor_id && data.vendor_id !== '') ? (cleanNum(data.vendor_id, null) || null) : null,
+            vendorId,
             (data.site_id && data.site_id !== '') ? (cleanNum(data.site_id, null) || null) : null,
             data.vendor_name,
             data.site_name,
             data.invoice_number,
-            cleanDate(data.invoice_date) || new Date().toISOString().split('T')[0],
+            invoiceDate,
             cleanDate(data.due_date),
             data.po_number || null,
             data.category || 'MATERIAL',
@@ -274,7 +285,30 @@ const vendorPaymentService = {
         ];
 
         const res = await db.query(query, params);
-        return res.rows[0];
+        const createdInvoice = res.rows[0];
+
+        // If an advance/initial paid amount was supplied at invoice creation, log it with its date in vendor_payments
+        if (paid > 0 && createdInvoice?.invoice_id) {
+            const payDate = cleanDate(data.payment_date) || invoiceDate;
+            await db.query(`
+                INSERT INTO vendor_payments (
+                    invoice_id, vendor_id, payment_date, amount_paid,
+                    payment_mode, transaction_reference, bank_name, paid_by, remarks
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            `, [
+                createdInvoice.invoice_id,
+                vendorId,
+                payDate,
+                paid,
+                data.payment_mode || 'NEFT/RTGS',
+                data.transaction_reference || null,
+                data.bank_name || 'HDFC Bank',
+                data.paid_by || 'Finance Dept',
+                data.payment_remarks || 'Initial / Advance payment recorded with invoice'
+            ]);
+        }
+
+        return createdInvoice;
     },
 
     // 5. Update Invoice
@@ -287,26 +321,29 @@ const vendorPaymentService = {
         }
         const ex = exRes.rows[0];
 
-        const basic = data.basic_amount !== undefined ? cleanNum(data.basic_amount) : parseFloat(ex.basic_amount);
-        const gstRate = data.gst_rate !== undefined ? cleanNum(data.gst_rate) : parseFloat(ex.gst_rate);
-        const gstAmount = data.gst_amount !== undefined ? cleanNum(data.gst_amount) : parseFloat(ex.gst_amount);
-        const tdsRate = data.tds_rate !== undefined ? cleanNum(data.tds_rate) : parseFloat(ex.tds_rate);
-        const tdsAmount = data.tds_amount !== undefined ? cleanNum(data.tds_amount) : parseFloat(ex.tds_amount);
-        const invoiceValue = data.invoice_value !== undefined ? cleanNum(data.invoice_value) : parseFloat(ex.invoice_value);
-        const totalPayable = data.total_payable !== undefined ? cleanNum(data.total_payable) : parseFloat(ex.total_payable);
+        const basic = data.basic_amount !== undefined ? cleanNum(data.basic_amount, 0) : parseFloat(ex.basic_amount);
+        const gstRate = data.gst_rate !== undefined ? cleanNum(data.gst_rate, 0) : parseFloat(ex.gst_rate);
+        const gstAmount = data.gst_amount !== undefined ? cleanNum(data.gst_amount, 0) : parseFloat(ex.gst_amount);
+        const tdsRate = data.tds_rate !== undefined ? cleanNum(data.tds_rate, 0) : parseFloat(ex.tds_rate);
+        const tdsAmount = data.tds_amount !== undefined ? cleanNum(data.tds_amount, 0) : parseFloat(ex.tds_amount);
+        const invoiceValue = data.invoice_value !== undefined ? cleanNum(data.invoice_value, 0) : Math.round((basic + gstAmount) * 100) / 100;
+        const totalPayable = data.total_payable !== undefined ? cleanNum(data.total_payable, 0) : Math.max(0, Math.round((invoiceValue - tdsAmount) * 100) / 100);
 
         // Fetch current paid from vendor_payments if payments exist
-        const pSumRes = await db.query('SELECT COALESCE(SUM(amount_paid), 0)::numeric AS sum_paid FROM vendor_payments WHERE invoice_id = $1', [id]);
+        const pSumRes = await db.query('SELECT COALESCE(SUM(amount_paid), 0)::numeric AS sum_paid, COUNT(*)::int AS cnt FROM vendor_payments WHERE invoice_id = $1', [id]);
         const sumPaid = parseFloat(pSumRes.rows[0].sum_paid);
-        const paid = sumPaid > 0 ? sumPaid : (data.paid_amount !== undefined ? cleanNum(data.paid_amount) : parseFloat(ex.paid_amount));
-        const outstanding = Math.max(0, totalPayable - paid);
+        const payCount = parseInt(pSumRes.rows[0].cnt, 10) || 0;
+        const paid = payCount > 0 ? sumPaid : (data.paid_amount !== undefined ? cleanNum(data.paid_amount, 0) : parseFloat(ex.paid_amount));
+        const outstanding = Math.max(0, Math.round((totalPayable - paid) * 100) / 100);
 
         let status = data.status || ex.status;
-        if (status !== 'AWAITING_INVOICE') {
-            if (paid >= totalPayable && outstanding <= 0) {
+        if (status !== 'AWAITING_INVOICE' || totalPayable > 0) {
+            if (totalPayable > 0 && paid >= totalPayable && outstanding <= 0) {
                 status = 'PAID';
             } else if (paid > 0 && outstanding > 0) {
                 status = 'PART_PAID';
+            } else if (totalPayable === 0 && ex.status === 'AWAITING_INVOICE') {
+                status = 'AWAITING_INVOICE';
             } else {
                 status = 'OUTSTANDING';
             }
@@ -398,6 +435,23 @@ const vendorPaymentService = {
             throw err;
         }
 
+        // Preserve any pre-existing paid_amount that was recorded directly on vendor_invoices without a payment row
+        const existingPayCountRes = await db.query('SELECT COUNT(*)::int AS cnt FROM vendor_payments WHERE invoice_id = $1', [invoiceId]);
+        const existingPaidVal = parseFloat(invoice.paid_amount) || 0;
+        if ((parseInt(existingPayCountRes.rows[0].cnt, 10) || 0) === 0 && existingPaidVal > 0) {
+            await db.query(`
+                INSERT INTO vendor_payments (
+                    invoice_id, vendor_id, payment_date, amount_paid,
+                    payment_mode, transaction_reference, bank_name, paid_by, remarks
+                ) VALUES ($1, $2, $3, $4, 'NEFT/RTGS', NULL, 'HDFC Bank', 'System Opening', 'Prior recorded advance / paid balance')
+            `, [
+                invoiceId,
+                invoice.vendor_id,
+                cleanDate(invoice.invoice_date) || new Date().toISOString().split('T')[0],
+                existingPaidVal
+            ]);
+        }
+
         // Insert into vendor_payments
         const payRes = await db.query(`
             INSERT INTO vendor_payments (
@@ -424,16 +478,18 @@ const vendorPaymentService = {
             FROM vendor_payments
             WHERE invoice_id = $1
         `, [invoiceId]);
-        const totalPaid = parseFloat(sumRes.rows[0].sum_paid);
-        const totalPayable = parseFloat(invoice.total_payable);
-        const outstanding = Math.max(0, totalPayable - totalPaid);
+        const totalPaid = Math.round(parseFloat(sumRes.rows[0].sum_paid) * 100) / 100;
+        const totalPayable = parseFloat(invoice.total_payable) || 0;
+        const outstanding = Math.max(0, Math.round((totalPayable - totalPaid) * 100) / 100);
 
         let newStatus = invoice.status;
-        if (invoice.status !== 'AWAITING_INVOICE') {
-            if (totalPaid >= totalPayable && outstanding <= 0) {
+        if (invoice.status !== 'AWAITING_INVOICE' || totalPayable > 0) {
+            if (totalPayable > 0 && totalPaid >= totalPayable && outstanding <= 0) {
                 newStatus = 'PAID';
             } else if (totalPaid > 0 && outstanding > 0) {
                 newStatus = 'PART_PAID';
+            } else if (totalPayable === 0 && invoice.status === 'AWAITING_INVOICE') {
+                newStatus = 'AWAITING_INVOICE';
             } else {
                 newStatus = 'OUTSTANDING';
             }
@@ -455,6 +511,62 @@ const vendorPaymentService = {
             payment: payRes.rows[0],
             invoice: updateRes.rows[0]
         };
+    },
+
+    // 7b. Delete Payment Entry & Recalculate Invoice Balances
+    async deletePayment(invoiceId, paymentId) {
+        const invRes = await db.query('SELECT * FROM vendor_invoices WHERE invoice_id = $1', [invoiceId]);
+        if (invRes.rows.length === 0) {
+            const err = new Error('Invoice not found');
+            err.status = 404;
+            throw err;
+        }
+        const invoice = invRes.rows[0];
+
+        const delRes = await db.query(
+            'DELETE FROM vendor_payments WHERE payment_id = $1 AND invoice_id = $2 RETURNING payment_id',
+            [paymentId, invoiceId]
+        );
+        if (delRes.rows.length === 0) {
+            const err = new Error('Payment record not found');
+            err.status = 404;
+            throw err;
+        }
+
+        const sumRes = await db.query(
+            'SELECT COALESCE(SUM(amount_paid), 0)::numeric AS sum_paid FROM vendor_payments WHERE invoice_id = $1',
+            [invoiceId]
+        );
+        const totalPaid = Math.round(parseFloat(sumRes.rows[0].sum_paid) * 100) / 100;
+        const totalPayable = parseFloat(invoice.total_payable) || 0;
+        const outstanding = Math.max(0, Math.round((totalPayable - totalPaid) * 100) / 100);
+
+        let newStatus = invoice.status;
+        if (invoice.status !== 'AWAITING_INVOICE' || totalPayable > 0) {
+            if (totalPayable > 0 && totalPaid >= totalPayable && outstanding <= 0) {
+                newStatus = 'PAID';
+            } else if (totalPaid > 0 && outstanding > 0) {
+                newStatus = 'PART_PAID';
+            } else if (totalPayable === 0 && invoice.status === 'AWAITING_INVOICE') {
+                newStatus = 'AWAITING_INVOICE';
+            } else {
+                newStatus = 'OUTSTANDING';
+            }
+        }
+
+        const updateRes = await db.query(`
+            UPDATE vendor_invoices SET
+                paid_amount = $1,
+                outstanding_amount = $2,
+                status = $3,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE invoice_id = $4
+            RETURNING *,
+                TO_CHAR(invoice_date, 'YYYY-MM-DD') AS invoice_date,
+                TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date
+        `, [totalPaid, outstanding, newStatus, invoiceId]);
+
+        return { success: true, invoice: updateRes.rows[0] };
     },
 
     // 8. Generate Excel Export Workbook
@@ -516,13 +628,15 @@ const vendorPaymentService = {
         // Sheet 2: All Invoices Register
         const registerHeaders = [
             'Invoice ID', 'Site Name', 'Vendor Name', 'Invoice Number', 'Invoice Date',
-            'PO Number', 'Category', 'Basic Amount', 'GST (18%)', 'TDS (2%)',
+            'PO Number', 'Category', 'Basic Amount', 'GST Amount', 'TDS Amount',
             'Invoice Value', 'Net Payable', 'Paid Amount', 'Outstanding', 'Status',
-            'Payment Mode', 'Last UTR / Ref', 'Remarks'
+            'Payment Dates & Installments', 'Payment Mode', 'Last UTR / Ref', 'Remarks'
         ];
-        const registerData = [
-            registerHeaders,
-            ...allInvoices.map(inv => [
+        const mapInvoiceRow = (inv) => {
+            const payLog = Array.isArray(inv.payments) && inv.payments.length > 0
+                ? inv.payments.map(p => `${p.payment_date}: ₹${parseFloat(p.amount_paid || 0).toLocaleString('en-IN')}`).join(' | ')
+                : (inv.last_payment_date || '—');
+            return [
                 inv.invoice_id,
                 inv.site_name,
                 inv.vendor_name,
@@ -538,10 +652,15 @@ const vendorPaymentService = {
                 parseFloat(inv.paid_amount || 0),
                 parseFloat(inv.outstanding_amount || 0),
                 inv.status,
+                payLog,
                 inv.last_payment_mode || '—',
                 inv.last_transaction_ref || '—',
                 inv.remarks || '—'
-            ])
+            ];
+        };
+        const registerData = [
+            registerHeaders,
+            ...allInvoices.map(mapInvoiceRow)
         ];
         const wsRegister = xlsx.utils.aoa_to_sheet(registerData);
         xlsx.utils.book_append_sheet(wb, wsRegister, 'Vendor Payment Tracker');
@@ -550,26 +669,7 @@ const vendorPaymentService = {
         const openInvoices = allInvoices.filter(i => i.status === 'OUTSTANDING' || i.status === 'PART_PAID');
         const openData = [
             registerHeaders,
-            ...openInvoices.map(inv => [
-                inv.invoice_id,
-                inv.site_name,
-                inv.vendor_name,
-                inv.invoice_number,
-                inv.invoice_date,
-                inv.po_number || '—',
-                inv.category,
-                parseFloat(inv.basic_amount || 0),
-                parseFloat(inv.gst_amount || 0),
-                parseFloat(inv.tds_amount || 0),
-                parseFloat(inv.invoice_value || 0),
-                parseFloat(inv.total_payable || 0),
-                parseFloat(inv.paid_amount || 0),
-                parseFloat(inv.outstanding_amount || 0),
-                inv.status,
-                inv.last_payment_mode || '—',
-                inv.last_transaction_ref || '—',
-                inv.remarks || '—'
-            ])
+            ...openInvoices.map(mapInvoiceRow)
         ];
         const wsOpen = xlsx.utils.aoa_to_sheet(openData);
         xlsx.utils.book_append_sheet(wb, wsOpen, 'Outstanding Payments');

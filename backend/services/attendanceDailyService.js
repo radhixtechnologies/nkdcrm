@@ -340,8 +340,11 @@ class AttendanceDailyService {
         const hasAcc = location_accuracy !== undefined && location_accuracy !== null && location_accuracy !== '';
 
         const checkInExpr = overwriteTimes
-            ? 'COALESCE(EXCLUDED.check_in, attendance_daily.check_in)'
+            ? 'EXCLUDED.check_in'
             : 'COALESCE(attendance_daily.check_in, EXCLUDED.check_in)';
+        const checkOutExpr = overwriteTimes
+            ? 'EXCLUDED.check_out'
+            : 'COALESCE(EXCLUDED.check_out, attendance_daily.check_out)';
 
         const query = `
             INSERT INTO attendance_daily (
@@ -352,9 +355,9 @@ class AttendanceDailyService {
             ON CONFLICT (employee_id, date)
             DO UPDATE SET
                 status = COALESCE(EXCLUDED.status, attendance_daily.status),
-                source = COALESCE(attendance_daily.source, EXCLUDED.source),
+                source = COALESCE(EXCLUDED.source, attendance_daily.source),
                 check_in = ${checkInExpr},
-                check_out = COALESCE(EXCLUDED.check_out, attendance_daily.check_out),
+                check_out = ${checkOutExpr},
                 remarks = COALESCE(EXCLUDED.remarks, attendance_daily.remarks),
                 latitude = COALESCE(attendance_daily.latitude, EXCLUDED.latitude),
                 longitude = COALESCE(attendance_daily.longitude, EXCLUDED.longitude),
@@ -563,6 +566,146 @@ class AttendanceDailyService {
             failed: results.failed,
             errors: results.errors
         };
+    }
+
+    /**
+     * Bulk add/update old attendance across a past date range for one or multiple employees
+     */
+    async bulkManualRange({
+        employee_ids = [],
+        start_date,
+        end_date,
+        status = 'P',
+        check_in = '09:00:00',
+        check_out = '18:00:00',
+        auto_sunday_wo = true,
+        remarks = 'Backdated / Old Attendance Entry'
+    }) {
+        await this.ensurePunchTable();
+        const start = new Date(`${start_date}T00:00:00`);
+        const end = new Date(`${end_date}T00:00:00`);
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+            const err = new Error('Invalid date range');
+            err.status = 400;
+            throw err;
+        }
+
+        const dayDiff = Math.floor((end - start) / 86400000) + 1;
+        if (dayDiff > 366) {
+            const err = new Error('Date range cannot exceed 366 days at once');
+            err.status = 400;
+            throw err;
+        }
+
+        const targetIds = Array.isArray(employee_ids) && employee_ids.length > 0
+            ? employee_ids.map(id => parseInt(id, 10)).filter(Boolean)
+            : (await db.query("SELECT employee_id FROM employees WHERE employment_status = 'ACTIVE'")).rows.map(r => r.employee_id);
+
+        if (targetIds.length === 0) {
+            const err = new Error('No employees selected');
+            err.status = 400;
+            throw err;
+        }
+
+        const affectedPeriods = new Set();
+        let savedCount = 0;
+
+        for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            const dateStr = `${y}-${m}-${day}`;
+            const isSunday = d.getDay() === 0;
+            const dayStatus = (auto_sunday_wo && isSunday) ? 'WO' : status;
+            const isWorkDay = ['P', 'HD', 'H'].includes(String(dayStatus).toUpperCase());
+
+            affectedPeriods.add(`${y}-${m}`);
+
+            for (const empId of targetIds) {
+                await this.upsertAttendance({
+                    employee_id: empId,
+                    date: dateStr,
+                    status: dayStatus,
+                    source: 'MANUAL_ENTRY',
+                    check_in: isWorkDay ? (normalizeTime(check_in) || '09:00:00') : null,
+                    check_out: isWorkDay ? (normalizeTime(check_out) || (dayStatus === 'P' ? '18:00:00' : '13:30:00')) : null,
+                    remarks: remarks ? `Manual Entry: ${String(remarks).trim()}` : 'Manual Past Entry',
+                    overwriteTimes: true
+                });
+                savedCount++;
+            }
+        }
+
+        return {
+            savedCount,
+            daysCount: dayDiff,
+            employeesCount: targetIds.length,
+            affectedPeriods: Array.from(affectedPeriods).map(p => {
+                const [yr, mo] = p.split('-').map(Number);
+                return { year: yr, month: mo };
+            })
+        };
+    }
+
+    /**
+     * Update an existing daily attendance record by attendance_id
+     */
+    async updateDailyLog(attendanceId, data) {
+        const exRes = await db.query('SELECT * FROM attendance_daily WHERE attendance_id = $1', [attendanceId]);
+        if (exRes.rows.length === 0) {
+            const err = new Error('Attendance record not found');
+            err.status = 404;
+            throw err;
+        }
+        const ex = exRes.rows[0];
+        const nextStatus = data.status ? String(data.status).toUpperCase() : ex.status;
+        const isWorkDay = ['P', 'HD', 'H'].includes(nextStatus);
+        const nextIn = isWorkDay ? (normalizeTime(data.check_in) ?? ex.check_in ?? '09:00:00') : null;
+        const nextOut = isWorkDay ? (normalizeTime(data.check_out) ?? ex.check_out ?? (nextStatus === 'P' ? '18:00:00' : '13:30:00')) : null;
+        const nextDate = data.date || ex.date;
+
+        const res = await db.query(`
+            UPDATE attendance_daily SET
+                date = $1,
+                status = $2,
+                check_in = $3,
+                check_out = $4,
+                remarks = COALESCE($5, remarks),
+                source = COALESCE($6, source),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE attendance_id = $7
+            RETURNING *,
+                TO_CHAR(date, 'YYYY-MM-DD') AS date,
+                TO_CHAR(check_in, 'HH24:MI:SS') AS check_in_fmt,
+                TO_CHAR(check_out, 'HH24:MI:SS') AS check_out_fmt
+        `, [
+            nextDate,
+            nextStatus,
+            nextIn,
+            nextOut,
+            data.remarks !== undefined ? data.remarks : null,
+            'MANUAL_ENTRY',
+            attendanceId
+        ]);
+        return res.rows[0];
+    }
+
+    /**
+     * Delete a daily attendance log by attendance_id (and associated punch logs for that day)
+     */
+    async deleteDailyLog(attendanceId) {
+        const exRes = await db.query(
+            'DELETE FROM attendance_daily WHERE attendance_id = $1 RETURNING employee_id, TO_CHAR(date, \'YYYY-MM-DD\') AS date',
+            [attendanceId]
+        );
+        if (exRes.rows.length === 0) {
+            const err = new Error('Attendance record not found');
+            err.status = 404;
+            throw err;
+        }
+        const { employee_id, date } = exRes.rows[0];
+        await db.query('DELETE FROM attendance_punch_logs WHERE employee_id = $1 AND punch_date = $2', [employee_id, date]).catch(() => {});
+        return { success: true, employee_id, date };
     }
 }
 

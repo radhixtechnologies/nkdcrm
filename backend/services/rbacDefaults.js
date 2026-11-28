@@ -69,7 +69,7 @@ const ROLE_PERMISSION_MATRIX = {
         PAYROLL: perm('CUAE'),
         BENEFITS: perm('UA'),
         REPORTS: perm('E'),
-        VENDORS: perm(''),
+        VENDORS: perm('CUD'),
         PROCUREMENT: perm('E')
     },
     FINANCE_MANAGER: {
@@ -78,7 +78,7 @@ const ROLE_PERMISSION_MATRIX = {
         PAYROLL: perm('CUAE'),
         BENEFITS: perm('UA'),
         REPORTS: perm('E'),
-        VENDORS: perm(''),
+        VENDORS: perm('CUDAE'),
         ASSETS: perm(''),
         PROCUREMENT: perm('E')
     },
