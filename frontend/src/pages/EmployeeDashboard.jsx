@@ -5,7 +5,7 @@ import leaveService from '../services/leaveService';
 import payrollService from '../services/payrollService';
 import {
     Calendar, DollarSign, Briefcase,
-    ChevronRight, Bell, User
+    ChevronRight, Bell, User, Sparkles, Clock
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -101,97 +101,150 @@ const EmployeeDashboard = () => {
     }, [user]);
 
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const todayDisplay = new Date().toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+    });
+    const leavePct = leaveBalance.total > 0
+        ? Math.min(100, Math.max(0, Math.round((leaveBalance.remaining / leaveBalance.total) * 100)))
+        : 0;
 
     if (loading) {
         return (
-            <div className="flex h-64 items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-t-transparent" />
+            <div className="max-w-7xl mx-auto space-y-5 p-1">
+                <div className="h-36 rounded-2xl shimmer-skeleton" />
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div className="md:col-span-2 h-44 rounded-2xl shimmer-skeleton" />
+                    <div className="h-44 rounded-2xl shimmer-skeleton" />
+                    <div className="h-44 rounded-2xl shimmer-skeleton" />
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-10">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-800">
-                        Welcome back, {user?.firstName || 'Team Member'}!
-                    </h1>
-                    <p className="text-xs sm:text-sm text-slate-500">Here&apos;s your attendance, leave balance, and salary overview.</p>
-                </div>
-                <div className="flex gap-2.5 self-end sm:self-auto">
-                    <div className="relative" ref={notifRef}>
-                        <button
-                            type="button"
-                            onClick={() => setNotifOpen(!notifOpen)}
-                            className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors relative"
-                            aria-label="Notifications"
-                        >
-                            <Bell size={20} />
-                            {holidays.length > 0 && (
-                                <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+        <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
+            {/* Personalized Executive Employee Hero Banner */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
+
+                <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                                <span className="status-dot-pulse bg-emerald-400" />
+                                Employee Self-Service
+                            </span>
+                            {user?.employeeCode && (
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary-500/25 text-sky-200 border border-primary-400/30">
+                                    {user.employeeCode}
+                                </span>
                             )}
-                        </button>
-                        {notifOpen && (
-                            <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-40 text-xs space-y-2.5">
-                                <p className="font-bold text-slate-800 border-b border-slate-100 pb-2">Quick Summary</p>
-                                <div className="p-2.5 rounded-xl bg-amber-50 text-amber-900">
-                                    <span className="font-semibold">Paid Leave Balance:</span> {leaveBalance.remaining} / {leaveBalance.total} days remaining
-                                </div>
-                                {latestPayslip && (
-                                    <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900">
-                                        <span className="font-semibold">Latest Payslip:</span> {months[(latestPayslip.month || 1) - 1]} {latestPayslip.year} (₹{(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')})
-                                    </div>
-                                )}
-                                {holidays[0] && (
-                                    <div className="p-2.5 rounded-xl bg-blue-50 text-blue-900">
-                                        <span className="font-semibold">Next Holiday:</span> {holidays[0].name} ({holidays[0].date})
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-200 border border-white/15">
+                                <Clock size={10} /> {todayDisplay}
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight truncate">
+                            Welcome back, {user?.firstName || 'Team Member'}!
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 truncate">
+                            {user?.designation || 'NKD Team Member'}
+                            {user?.department ? ` • ${user.department}` : ''} — Track your attendance, leave balance &amp; payslips.
+                        </p>
                     </div>
-                    <Link to="/profile" className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors" aria-label="My Profile">
-                        <User size={20} />
-                    </Link>
+
+                    <div className="flex items-center gap-2.5 self-end sm:self-auto shrink-0">
+                        <div className="relative" ref={notifRef}>
+                            <button
+                                type="button"
+                                onClick={() => setNotifOpen(!notifOpen)}
+                                className="action-btn-pop p-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-white transition-colors relative cursor-pointer"
+                                aria-label="Notifications"
+                            >
+                                <Bell size={19} />
+                                {holidays.length > 0 && (
+                                    <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-slate-900 status-dot-pulse" />
+                                )}
+                            </button>
+                            {notifOpen && (
+                                <div className="absolute right-0 mt-2 w-72 bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40 text-xs space-y-2.5 text-slate-800 animate-scale-in">
+                                    <p className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                                        <Sparkles size={13} className="text-primary-600" /> Quick Summary
+                                    </p>
+                                    <div className="p-2.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-100">
+                                        <span className="font-semibold">Paid Leave Balance:</span> {leaveBalance.remaining} / {leaveBalance.total} days remaining
+                                    </div>
+                                    {latestPayslip && (
+                                        <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-100">
+                                            <span className="font-semibold">Latest Payslip:</span> {months[(latestPayslip.month || 1) - 1]} {latestPayslip.year} (₹{(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')})
+                                        </div>
+                                    )}
+                                    {holidays[0] && (
+                                        <div className="p-2.5 rounded-xl bg-blue-50 text-blue-900 border border-blue-100">
+                                            <span className="font-semibold">Next Holiday:</span> {holidays[0].name} ({holidays[0].date})
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                        <Link
+                            to="/profile"
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-bold text-white"
+                            aria-label="My Profile"
+                        >
+                            <User size={16} className="text-sky-300" />
+                            <span>My Profile</span>
+                        </Link>
+                    </div>
                 </div>
             </div>
 
             {/* Quick Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                <div className="md:col-span-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+                <div className="md:col-span-2 animate-stagger-1">
                     <AttendanceWidget />
                 </div>
 
                 {/* Leave Balance Card */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <p className="text-slate-500 font-medium text-sm">Leave Balance</p>
-                            <h3 className="text-3xl font-bold text-slate-800 mt-2">{leaveBalance.remaining}</h3>
-                            <p className="text-xs text-slate-400 mt-1">Available Paid Days</p>
+                <div className="enterprise-card card-glow-border animate-stagger-2 p-5 sm:p-6 flex flex-col justify-between group">
+                    <div className="space-y-3">
+                        <div className="flex justify-between items-start gap-2">
+                            <div>
+                                <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Leave Balance</p>
+                                <h3 className="text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{leaveBalance.remaining}</h3>
+                                <p className="text-xs text-slate-400 mt-0.5">of {leaveBalance.total || 0} Paid Days</p>
+                            </div>
+                            <div className="p-3 bg-orange-50 text-orange-600 border border-orange-100 rounded-xl group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white transition-all duration-200">
+                                <Briefcase size={22} />
+                            </div>
                         </div>
-                        <div className="p-3 bg-orange-50 text-orange-600 rounded-xl">
-                            <Briefcase size={24} />
+                        <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 progress-bar-fill"
+                                style={{ width: `${leavePct}%` }}
+                            />
                         </div>
                     </div>
-                    <Link to="/leaves" className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700 flex items-center gap-1 group">
-                        Apply Leave <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                    <Link to="/leaves" className="mt-4 pt-3 border-t border-slate-100 text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1 group/link">
+                        Apply Leave <ChevronRight size={15} className="group-hover/link:translate-x-1 transition-transform" />
                     </Link>
                 </div>
 
                 {/* Payslip Card */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
-                    <div className="flex justify-between items-start">
+                <div className="enterprise-card card-glow-border animate-stagger-3 p-5 sm:p-6 flex flex-col justify-between group">
+                    <div className="flex justify-between items-start gap-2">
                         <div>
-                            <p className="text-slate-500 font-medium text-sm">Latest Salary</p>
+                            <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Latest Salary</p>
                             {latestPayslip ? (
                                 <>
-                                    <h3 className="text-2xl font-bold text-slate-800 mt-2">
+                                    <h3 className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
                                         ₹ {(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')}
                                     </h3>
-                                    <p className="text-xs text-green-600 font-medium mt-1">
+                                    <p className="text-xs text-emerald-600 font-semibold mt-1">
                                         {months[(Number(latestPayslip.month) || 1) - 1]} {latestPayslip.year} • {latestPayslip.payment_status || 'Processed'}
                                     </p>
                                 </>
@@ -199,24 +252,24 @@ const EmployeeDashboard = () => {
                                 <h3 className="text-xl font-bold text-slate-400 mt-2">No Data</h3>
                             )}
                         </div>
-                        <div className="p-3 bg-green-50 text-green-600 rounded-xl">
-                            <DollarSign size={24} />
+                        <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-200">
+                            <DollarSign size={22} />
                         </div>
                     </div>
-                    <Link to="/payroll" className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700 flex items-center gap-1 group">
-                        View Payslips <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                    <Link to="/payroll" className="mt-4 pt-3 border-t border-slate-100 text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1 group/link">
+                        View Payslips <ChevronRight size={15} className="group-hover/link:translate-x-1 transition-transform" />
                     </Link>
                 </div>
             </div>
 
             {/* Bottom Section: Holidays & Quick Links */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 {/* Upcoming Holidays */}
-                <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <div className="lg:col-span-2 enterprise-card p-5 sm:p-6">
+                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 text-sm sm:text-base">
                         <Calendar size={18} className="text-primary-600" /> Upcoming Holidays
                     </h3>
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                         {holidays.length === 0 ? (
                             <p className="text-slate-500 text-sm">No upcoming holidays scheduled.</p>
                         ) : (
@@ -224,23 +277,23 @@ const EmployeeDashboard = () => {
                                 const hDate = new Date(`${h.date}T00:00:00+05:30`);
                                 const daysLeft = Math.max(0, Math.round((hDate - todayMidnight) / (1000 * 60 * 60 * 24)));
                                 return (
-                                    <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                                    <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/90 hover:bg-sky-50/60 border border-slate-100 hover:border-primary-200/70 transition-all">
                                         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                                            <div className="bg-white p-2 rounded-lg border border-slate-200 text-center min-w-[50px] shrink-0">
-                                                <div className="text-xs text-red-500 font-bold uppercase">
+                                            <div className="bg-white p-2 rounded-xl border border-slate-200 text-center min-w-[52px] shadow-2xs shrink-0">
+                                                <div className="text-[10px] text-rose-500 font-bold uppercase">
                                                     {hDate.toLocaleString('en-US', { month: 'short', timeZone: 'Asia/Kolkata' })}
                                                 </div>
-                                                <div className="text-lg font-bold text-slate-800">
+                                                <div className="text-lg font-black text-slate-800 leading-tight">
                                                     {h.date.slice(8, 10)}
                                                 </div>
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="font-medium text-slate-900 truncate">{h.name}</div>
+                                                <div className="font-bold text-slate-900 text-sm truncate">{h.name}</div>
                                                 <div className="text-xs text-slate-500">{h.type} Holiday</div>
                                             </div>
                                         </div>
-                                        <div className="text-xs font-medium text-slate-500 bg-white px-2.5 py-1 rounded border border-slate-200 shrink-0">
-                                            {daysLeft === 0 ? 'Today' : `${daysLeft} days left`}
+                                        <div className="text-[11px] font-bold text-primary-700 bg-primary-50 px-2.5 py-1 rounded-full border border-primary-100 shrink-0 tabular-nums">
+                                            {daysLeft === 0 ? 'Today' : `${daysLeft}d left`}
                                         </div>
                                     </div>
                                 );
@@ -250,30 +303,32 @@ const EmployeeDashboard = () => {
                 </div>
 
                 {/* Quick Actions */}
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                    <h3 className="font-bold text-slate-800 mb-4">Quick Actions</h3>
-                    <div className="space-y-3">
-                        <Link to="/profile" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors text-sm font-medium text-slate-700 flex items-center justify-between group">
-                            Update Profile
-                            <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600" />
-                        </Link>
-                        <Link to="/leaves" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors text-sm font-medium text-slate-700 flex items-center justify-between group">
-                            Request Time Off
-                            <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600" />
-                        </Link>
-                        <Link to="/benefits" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors text-sm font-medium text-slate-700 flex items-center justify-between group">
-                            My Benefits
-                            <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600" />
-                        </Link>
+                <div className="enterprise-card p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <h3 className="font-bold text-slate-800 mb-4 text-sm sm:text-base">Quick Actions</h3>
+                        <div className="space-y-2.5">
+                            <Link to="/profile" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
+                                <span>Update Profile</span>
+                                <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+                            </Link>
+                            <Link to="/leaves" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
+                                <span>Request Time Off</span>
+                                <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+                            </Link>
+                            <Link to="/benefits" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
+                                <span>My Benefits</span>
+                                <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+                            </Link>
+                        </div>
                     </div>
 
-                    <div className="mt-6 pt-6 border-t border-slate-100">
-                        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Support</h4>
+                    <div className="mt-6 pt-5 border-t border-slate-100">
+                        <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">HR Helpdesk</h4>
                         <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs">HR</div>
+                            <div className="w-9 h-9 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 font-bold text-xs">HR</div>
                             <div>
-                                <div className="text-sm font-medium text-slate-900">Contact HR</div>
-                                <div className="text-xs text-slate-500">hr@nkdcrm.com</div>
+                                <div className="text-xs font-bold text-slate-900">Contact NKD HR Team</div>
+                                <div className="text-[11px] text-slate-500">hr@nkdcrm.com</div>
                             </div>
                         </div>
                     </div>

@@ -117,20 +117,39 @@ const Profile = () => {
     const roleDisplay = user?.role?.roleName || user?.roleName || getRoleCode() || 'User';
 
     return (
-        <div className="max-w-7xl mx-auto pb-10">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 mb-6">My Profile</h1>
+        <div className="max-w-7xl mx-auto pb-12 space-y-6 animate-fade-in">
+            {/* Executive Account Profile Hero Banner */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                            <span className="status-dot-pulse bg-emerald-400" />
+                            Verified Portal Identity
+                        </span>
+                        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">My Account &amp; Security Profile</h1>
+                        <p className="text-xs sm:text-sm text-slate-300">
+                            Manage personal contact information, active device sessions &amp; portal password
+                        </p>
+                    </div>
+                    <span className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-sky-200 backdrop-blur-xs">
+                        {roleDisplay}
+                    </span>
+                </div>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* ID Card / Read Only Info */}
                 <div className="md:col-span-1 space-y-6">
-                    <div className="bg-white rounded-xl border border-slate-200 p-6 text-center">
-                        <div className="w-24 h-24 bg-primary-100 rounded-full mx-auto flex items-center justify-center text-primary-600 mb-4 text-3xl font-bold border-4 border-white overflow-hidden shadow-sm">
+                    <div className="enterprise-card card-glow-border p-6 text-center">
+                        <div className="w-24 h-24 bg-gradient-to-tr from-primary-600 to-sky-400 rounded-full mx-auto flex items-center justify-center text-white mb-4 text-3xl font-bold border-4 border-white overflow-hidden shadow-md ring-2 ring-primary-100">
                             {user?.avatar ? <img src={getFileUrl(user.avatar)} alt="Profile" className="w-full h-full object-cover" /> : <User size={40} />}
                         </div>
                         <h2 className="text-xl font-bold text-slate-800">{user?.firstName} {user?.lastName}</h2>
                         <p className="text-slate-500 text-xs mt-1">{user?.email}</p>
                         {employeeData?.employee_code && (
-                            <p className="text-slate-600 text-xs mt-2 font-mono bg-slate-100 inline-block px-2.5 py-0.5 rounded">
+                            <p className="text-primary-700 text-xs mt-2 font-mono font-bold bg-primary-50 border border-primary-100 inline-block px-2.5 py-0.5 rounded-lg">
                                 {employeeData.employee_code}
                             </p>
                         )}

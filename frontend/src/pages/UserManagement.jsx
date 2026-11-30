@@ -598,7 +598,8 @@ const UserManagement = () => {
 
             {resetTargetUser && (
                 <ResetPasswordModal
-                    userAccount={resetTargetUser}
+                    isOpen={Boolean(resetTargetUser)}
+                    initialTarget={resetTargetUser}
                     onClose={() => setResetTargetUser(null)}
                     onSuccess={fetchData}
                 />

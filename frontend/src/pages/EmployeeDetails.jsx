@@ -320,7 +320,8 @@ const EmployeeDetails = () => {
 
             {showResetModal && (
                 <ResetPasswordModal
-                    initialEmployee={employee}
+                    isOpen={showResetModal}
+                    initialTarget={employee}
                     onClose={() => setShowResetModal(false)}
                     onSuccess={fetchEmployee}
                 />

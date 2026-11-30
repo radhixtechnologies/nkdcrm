@@ -124,16 +124,16 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                 {/* Sidebar Header */}
                 <div className={`flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-5 transition-all duration-300 ${!isOpen && 'md:justify-center md:px-0'}`}>
                     {isOpen ? (
-                        <div className="flex items-center gap-2.5 overflow-hidden">
-                            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-primary-700 to-primary-500 flex items-center justify-center text-white font-bold text-sm shadow-xs shadow-primary-500/30">N</div>
-                            <h1 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap overflow-hidden">
+                        <div className="flex items-center gap-2.5 overflow-hidden group/brand cursor-default">
+                            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 flex items-center justify-center text-white font-black text-sm shadow-sm shadow-primary-500/30 group-hover/brand:scale-105 transition-transform">N</div>
+                            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight whitespace-nowrap overflow-hidden">
                                 NKD <span className="text-primary-600">CRM</span>
                             </h1>
                         </div>
                     ) : (
                         <>
-                            <div className="hidden md:flex w-9 h-9 bg-gradient-to-tr from-primary-700 to-primary-500 rounded-xl items-center justify-center text-white font-bold text-base shadow-xs shadow-primary-500/30">N</div>
-                            <h1 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap md:hidden">NKD <span className="text-primary-600">CRM</span></h1>
+                            <div className="hidden md:flex w-9 h-9 bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 rounded-xl items-center justify-center text-white font-black text-base shadow-sm shadow-primary-500/30 hover:scale-105 transition-transform">N</div>
+                            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight whitespace-nowrap md:hidden">NKD <span className="text-primary-600">CRM</span></h1>
                         </>
                     )}
 

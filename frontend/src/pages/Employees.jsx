@@ -31,6 +31,15 @@ const AVATAR_GRADIENTS = [
     'from-rose-500 to-pink-600'
 ];
 
+const SEGMENT_COLORS = [
+    { bar: 'bg-sky-500', dot: 'bg-sky-500' },
+    { bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
+    { bar: 'bg-indigo-500', dot: 'bg-indigo-500' },
+    { bar: 'bg-amber-500', dot: 'bg-amber-500' },
+    { bar: 'bg-violet-500', dot: 'bg-violet-500' },
+    { bar: 'bg-rose-500', dot: 'bg-rose-500' }
+];
+
 const getAvatarGradient = (codeOrId) => {
     const str = String(codeOrId || '0');
     let hash = 0;
@@ -214,17 +223,20 @@ const Employees = () => {
     const hasActiveFilters = Boolean(searchTerm || statusFilter !== 'ALL' || deptFilter !== 'ALL');
 
     // Derived Workforce Metrics & Filters
-    const { activeCount, inactiveCount, departments, deptCounts, currentYearJoiners } = useMemo(() => {
+    const { activeCount, inactiveCount, departments, deptCounts, currentYearJoiners, portalReadyCount } = useMemo(() => {
         const deptSet = new Set();
         const counts = {};
         let act = 0;
         let inact = 0;
         let newJoin = 0;
+        let portalReady = 0;
         const currYear = String(new Date().getFullYear());
 
         employees.forEach((emp) => {
             if ((emp.employment_status || 'ACTIVE') === 'ACTIVE') act += 1;
             else inact += 1;
+
+            if (emp.portal_user_id) portalReady += 1;
 
             const deptName = emp.department && String(emp.department).trim()
                 ? String(emp.department).trim()
@@ -242,7 +254,8 @@ const Employees = () => {
             inactiveCount: inact,
             departments: Array.from(deptSet).sort(),
             deptCounts: counts,
-            currentYearJoiners: newJoin
+            currentYearJoiners: newJoin,
+            portalReadyCount: portalReady
         };
     }, [employees]);
 
@@ -638,6 +651,61 @@ const Employees = () => {
                 </button>
             </div>
 
+            {/* Visual Workforce Distribution & Portal Readiness Strip */}
+            {employees.length > 0 && (
+                <div className="enterprise-card p-3.5 sm:p-4 space-y-2.5 animate-slide-up">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                            <Building2 size={14} className="text-primary-600" />
+                            Workforce Department Mix
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/80 text-[11px] font-bold tabular-nums">
+                            <span className="w-1.5 h-1.5 rounded-full bg-sky-500 status-dot-pulse" />
+                            Portal Access Ready: {portalReadyCount}/{employees.length}
+                        </span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex gap-0.5 p-0.5 border border-slate-200/60">
+                        {departments.map((dept, i) => {
+                            const count = deptCounts[dept] || 0;
+                            const pct = Math.max(4, Math.round((count / employees.length) * 100));
+                            const color = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
+                            return (
+                                <button
+                                    key={dept}
+                                    type="button"
+                                    onClick={() => setDeptFilter((prev) => (prev === dept ? 'ALL' : dept))}
+                                    style={{ width: `${pct}%` }}
+                                    title={`${dept}: ${count} (${pct}%) — Click to filter`}
+                                    className={`h-full rounded-full ${color.bar} transition-all duration-300 hover:opacity-85 cursor-pointer ${
+                                        deptFilter !== 'ALL' && deptFilter !== dept ? 'opacity-30' : ''
+                                    }`}
+                                />
+                            );
+                        })}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                        {departments.slice(0, 6).map((dept, i) => {
+                            const count = deptCounts[dept] || 0;
+                            const color = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
+                            return (
+                                <button
+                                    key={dept}
+                                    type="button"
+                                    onClick={() => setDeptFilter((prev) => (prev === dept ? 'ALL' : dept))}
+                                    className={`inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:text-slate-900 ${
+                                        deptFilter === dept ? 'font-bold text-primary-700' : ''
+                                    }`}
+                                >
+                                    <span className={`w-2 h-2 rounded-full ${color.dot}`} />
+                                    <span>{dept}</span>
+                                    <span className="font-mono text-slate-400">({count})</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
             {/* Glass Filter, Search & View Toggle Bar */}
             <div className="glass-surface p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3 animate-slide-up">
                 <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
@@ -878,14 +946,21 @@ const Employees = () => {
                                                     </div>
                                                 </div>
 
-                                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold shrink-0 border ${
-                                                    isActive
-                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                        : 'bg-rose-50 text-rose-700 border-rose-200'
-                                                }`}>
-                                                    <span className={`status-dot-pulse ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                                                    {emp.employment_status || 'ACTIVE'}
-                                                </span>
+                                                <div className="flex flex-col items-end gap-1 shrink-0">
+                                                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+                                                        isActive
+                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                    }`}>
+                                                        <span className={`status-dot-pulse ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                                        {emp.employment_status || 'ACTIVE'}
+                                                    </span>
+                                                    {emp.portal_user_id && (
+                                                        <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70">
+                                                            Portal Ready
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
 
                                             <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50/90 border border-slate-100 group-hover:bg-sky-50/30 transition-colors text-xs">
@@ -1061,6 +1136,7 @@ const Employees = () => {
 
             {showResetModal && (
                 <ResetPasswordModal
+                    isOpen={showResetModal}
                     employees={employees}
                     onClose={() => setShowResetModal(false)}
                     onSuccess={fetchEmployees}

@@ -10,15 +10,18 @@ import { extractApiError } from '../../services/api';
 import { generateClientTempPassword, evaluatePasswordStrength } from '../../utils/passwordHelper';
 
 const ResetPasswordModal = ({
-    isOpen,
+    isOpen = true,
     onClose,
     employees = [],
-    initialTarget = null, // { employee_code, employee_id, user_id, first_name, last_name, full_name, email, mobile, department, designation }
+    initialTarget = null,
+    initialEmployee = null,
+    userAccount = null,
     onSuccess
 }) => {
-    const [selectedTarget, setSelectedTarget] = useState(initialTarget);
+    const resolvedTarget = initialTarget || initialEmployee || userAccount || null;
+    const [selectedTarget, setSelectedTarget] = useState(resolvedTarget);
     const [searchQuery, setSearchQuery] = useState('');
-    const [loginEmail, setLoginEmail] = useState('');
+    const [loginEmail, setLoginEmail] = useState(resolvedTarget?.email || '');
     const [mode, setMode] = useState('AUTO'); // 'AUTO' | 'CUSTOM'
     const [customPassword, setCustomPassword] = useState('');
     const [showCustomPwd, setShowCustomPwd] = useState(false);
@@ -29,8 +32,8 @@ const ResetPasswordModal = ({
 
     useEffect(() => {
         if (!isOpen) return;
-        setSelectedTarget(initialTarget);
-        setLoginEmail(initialTarget?.email || '');
+        setSelectedTarget(resolvedTarget);
+        setLoginEmail(resolvedTarget?.email || '');
         setSearchQuery('');
         setMode('AUTO');
         setCustomPassword('');
@@ -38,7 +41,7 @@ const ResetPasswordModal = ({
         setShowGeneratedPwd(true);
         setResultData(null);
         setCopiedField(null);
-    }, [isOpen, initialTarget]);
+    }, [isOpen, resolvedTarget]);
 
     const filteredEmployees = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
@@ -268,7 +271,7 @@ const ResetPasswordModal = ({
                                 </div>
 
                                 <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                                    {!initialTarget && (
+                                    {!resolvedTarget && (
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -369,7 +372,7 @@ const ResetPasswordModal = ({
                                             </p>
                                         </div>
                                     </div>
-                                    {!initialTarget && (
+                                    {!resolvedTarget && (
                                         <button
                                             type="button"
                                             onClick={() => setSelectedTarget(null)}

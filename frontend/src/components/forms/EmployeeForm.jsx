@@ -7,6 +7,7 @@ import api, { getFileUrl, extractApiError } from '../../services/api';
 import shiftService from '../../services/shiftService';
 import siteService from '../../services/siteService';
 import ModalPortal from '../common/ModalPortal';
+import { generateClientTempPassword } from '../../utils/passwordHelper';
 
 const getIstTodayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -1076,12 +1077,7 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => {
-                                                                        const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-                                                                        const arr = new Uint32Array(6);
-                                                                        if (window.crypto?.getRandomValues) window.crypto.getRandomValues(arr);
-                                                                        let s = '';
-                                                                        for (let i = 0; i < arr.length; i += 1) s += charset[(arr[i] || Math.floor(Math.random() * 100)) % charset.length];
-                                                                        setUserPassword(`NKD@${s}`);
+                                                                        setUserPassword(generateClientTempPassword());
                                                                         setShowUserPassword(true);
                                                                         toast.success('Strong temporary password generated!');
                                                                     }}

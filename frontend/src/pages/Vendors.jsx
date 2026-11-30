@@ -263,89 +263,98 @@ const Vendors = () => {
     });
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                        <Briefcase className="text-primary-600 shrink-0" />
-                        Vendor Management
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-1">
-                        Subcontractor compliance, agreements, performance SLA and statutory registers
-                    </p>
-                </div>
-                {canCreate && (
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Link
-                            to="/vendor-payments"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700 rounded-lg text-sm font-semibold transition-colors shadow-sm"
-                        >
-                            <IndianRupee size={16} />
-                            Vendor Payments (FY 26-27)
-                        </Link>
-                        <button
-                            onClick={() => setShowImportVendorsModal(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold transition-colors shadow-2xs"
-                            title="Bulk Import Vendors from Excel"
-                        >
-                            <Upload size={16} />
-                            Import Vendors (Excel)
-                        </button>
-                        <button
-                            onClick={() => openAddAgreementModal()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 rounded-lg text-sm font-medium transition-colors shadow-2xs"
-                        >
-                            <Calendar size={16} />
-                            + New Agreement
-                        </button>
-                        <button
-                            onClick={() => {
-                                setEditingVendor(null);
-                                setVendorForm(emptyVendorForm());
-                                setShowVendorModal(true);
-                            }}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors shadow-2xs"
-                        >
-                            <Plus size={16} />
-                            Add Vendor
-                        </button>
+        <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-20 animate-fade-in">
+            {/* Executive Vendor Hero Banner */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
+
+                <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+                    <div className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                            <span className="status-dot-pulse bg-emerald-400" />
+                            Subcontractor &amp; Supply Registry
+                        </span>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                            <Briefcase className="text-sky-400 shrink-0" size={24} />
+                            <span>Vendor Management</span>
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                            Subcontractor compliance, agreements, performance SLA &amp; FY 26-27 payment ledgers
+                        </p>
                     </div>
-                )}
+                    {canCreate && (
+                        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
+                            <Link
+                                to="/vendor-payments"
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md"
+                            >
+                                <IndianRupee size={15} />
+                                <span>Vendor Payments (FY 26-27)</span>
+                            </Link>
+                            <button
+                                onClick={() => setShowImportVendorsModal(true)}
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-white rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                                title="Bulk Import Vendors from Excel"
+                            >
+                                <Upload size={15} className="text-emerald-300" />
+                                <span>Import Excel</span>
+                            </button>
+                            <button
+                                onClick={() => openAddAgreementModal()}
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-white rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                            >
+                                <Calendar size={15} className="text-sky-300" />
+                                <span>New Agreement</span>
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setEditingVendor(null);
+                                    setVendorForm(emptyVendorForm());
+                                    setShowVendorModal(true);
+                                }}
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+                            >
+                                <Plus size={16} />
+                                <span>Add Vendor</span>
+                            </button>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Stat Summary Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Vendors</div>
-                    <div className="text-2xl font-bold text-slate-900 mt-1.5">{stats.total_vendors || 0}</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+                <div className="enterprise-card card-glow-border animate-stagger-1 p-4 sm:p-5">
+                    <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Vendors</div>
+                    <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{stats.total_vendors || 0}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Approved contractors</div>
                 </div>
 
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
+                <div className="enterprise-card card-glow-border animate-stagger-2 p-4 sm:p-5">
+                    <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
                         <CheckCircle size={14} />
                         Compliant
                     </div>
-                    <div className="text-2xl font-bold text-emerald-700 mt-1.5">{stats.compliant_count || 0}</div>
-                    <div className="text-[11px] text-emerald-600 mt-0.5">PF & ESIC verified</div>
+                    <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1.5 tabular-nums">{stats.compliant_count || 0}</div>
+                    <div className="text-[11px] text-emerald-600 mt-0.5">PF &amp; ESIC verified</div>
                 </div>
 
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-rose-600 uppercase tracking-wider flex items-center gap-1">
+                <div className="enterprise-card card-glow-border animate-stagger-3 p-4 sm:p-5">
+                    <div className="text-xs font-bold text-rose-600 uppercase tracking-wider flex items-center gap-1">
                         <AlertTriangle size={14} />
                         Non-Compliant
                     </div>
-                    <div className="text-2xl font-bold text-rose-700 mt-1.5">{stats.non_compliant_count || 0}</div>
+                    <div className="text-2xl sm:text-3xl font-black text-rose-700 mt-1.5 tabular-nums">{stats.non_compliant_count || 0}</div>
                     <div className="text-[11px] text-rose-600 mt-0.5">Audit action needed</div>
                 </div>
 
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-amber-600 uppercase tracking-wider flex items-center gap-1">
+                <div className="enterprise-card card-glow-border animate-stagger-4 p-4 sm:p-5">
+                    <div className="text-xs font-bold text-amber-600 uppercase tracking-wider flex items-center gap-1">
                         <Star size={14} />
                         Avg Performance
                     </div>
-                    <div className="text-2xl font-bold text-amber-700 mt-1.5">
+                    <div className="text-2xl sm:text-3xl font-black text-amber-700 mt-1.5 tabular-nums">
                         {stats.average_rating ? `${stats.average_rating} / 5` : '4.0 / 5'}
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">
