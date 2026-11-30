@@ -405,6 +405,63 @@
   }
 }
 
+/* Staggered Entry & Executive Micro-Interactions */
+@keyframes fadeUpStagger {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-stagger-1 {
+  animation: fadeUpStagger 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.03s both;
+}
+
+.animate-stagger-2 {
+  animation: fadeUpStagger 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.animate-stagger-3 {
+  animation: fadeUpStagger 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.13s both;
+}
+
+.animate-stagger-4 {
+  animation: fadeUpStagger 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+.action-btn-pop {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, color 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.action-btn-pop:hover {
+  transform: translateY(-1.5px) scale(1.04);
+}
+
+.action-btn-pop:active {
+  transform: translateY(0) scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-slide-up,
+  .animate-slide-down,
+  .animate-scale-in,
+  .animate-spring-up,
+  .animate-stagger-1,
+  .animate-stagger-2,
+  .animate-stagger-3,
+  .animate-stagger-4,
+  .animate-float,
+  .status-dot-pulse,
+  .status-radar .radar-ring {
+    animation: none !important;
+  }
+}
+
 /* ============================================================ */
 /* Executive Corporate Print Dossier Stylesheet                  */
 /* ============================================================ */
