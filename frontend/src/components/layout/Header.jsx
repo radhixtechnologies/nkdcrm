@@ -85,23 +85,23 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
     }, []);
 
     return (
-        <header className="shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white border-b border-slate-200 px-3 sm:px-4 md:px-8 shadow-xs transition-all duration-200">
+        <header className="shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-5 md:px-7 lg:px-8 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)] transition-all duration-200">
             {/* Left Side: Mobile Hamburger & Logo */}
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                     onClick={toggleMobileSidebar}
-                    className="md:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors btn-press focus:outline-none shrink-0"
+                    className="md:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all active:scale-95 focus:outline-none shrink-0"
                     aria-label="Open sidebar"
                 >
                     <Menu size={22} />
                 </button>
-                <Link to="/dashboard" className="flex items-center gap-2 md:hidden min-w-0">
-                    <div className="w-8 h-8 bg-gradient-to-tr from-primary-700 to-primary-500 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-xs shadow-primary-500/30 shrink-0">N</div>
+                <Link to="/dashboard" className="flex items-center gap-2 md:hidden min-w-0 group">
+                    <div className="w-8 h-8 bg-gradient-to-tr from-primary-700 to-primary-500 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-xs shadow-primary-500/30 group-hover:scale-105 transition-transform shrink-0">N</div>
                     <span className="font-bold text-slate-900 text-base tracking-tight truncate">NKD <span className="text-primary-600">CRM</span></span>
                 </Link>
 
                 {/* Desktop Welcome Breadcrumb */}
-                <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap overflow-hidden select-none">
+                <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap overflow-hidden min-w-0 select-none">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-700 font-bold text-[11px] shadow-2xs shrink-0">
                         <span className="status-radar w-2 h-2">
                             <span className="radar-ring bg-emerald-400" />
@@ -109,17 +109,17 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                         </span>
                         Live Operations
                     </span>
-                    <span className="text-slate-300 shrink-0">•</span>
-                    <span className="text-slate-800 font-bold shrink-0">NKD Power Solutions</span>
+                    <span className="hidden xl:inline text-slate-300 shrink-0">•</span>
+                    <span className="hidden xl:inline text-slate-800 font-bold truncate">NKD Power Solutions</span>
                     <span className="hidden 2xl:inline text-slate-300 shrink-0">•</span>
                     <span className="hidden 2xl:inline text-slate-400 font-medium truncate max-w-xs">Power, Solar & Electrical EPC Operations</span>
                 </div>
             </div>
 
             {/* Right Side Actions */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 {/* Desktop Live IST Control Room Clock */}
-                <div className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-2xs shrink-0 whitespace-nowrap">
+                <div className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-2xs shrink-0 whitespace-nowrap">
                     <Clock size={13} className="text-primary-600 shrink-0 animate-pulse" />
                     <span className="font-mono font-bold text-slate-800 tabular-nums">{currentTime || '12:00:00 PM'}</span>
                     <span className="text-slate-400 font-bold text-[10px]">IST</span>
@@ -129,7 +129,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <button
                     type="button"
                     onClick={toggleFullscreen}
-                    className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200/80 text-xs font-semibold transition-all btn-press shadow-2xs cursor-pointer shrink-0 whitespace-nowrap"
+                    className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-primary-700 border border-slate-200/80 hover:border-primary-200 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 cursor-pointer shrink-0 whitespace-nowrap"
                     title={isFullscreen ? "Exit Fullscreen Presentation Mode" : "Client Fullscreen Presentation Mode (F11)"}
                 >
                     {isFullscreen ? <Minimize2 size={13} className="text-amber-600" /> : <Maximize2 size={13} className="text-primary-600" />}
@@ -140,14 +140,14 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <button
                     type="button"
                     onClick={onOpenSearch}
-                    className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 border border-slate-200 text-xs transition-all duration-200 w-36 lg:w-48 xl:w-60 cursor-pointer shadow-2xs group shrink-0"
+                    className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 hover:bg-white text-slate-500 hover:text-slate-800 border border-slate-200/90 hover:border-primary-200 text-xs transition-all duration-200 w-36 lg:w-44 xl:w-56 cursor-pointer shadow-2xs hover:shadow-xs group shrink-0"
                     title="Search entire CRM: modules, reports, excel sheet, staff, invoices (Ctrl + K)"
                 >
                     <Search size={14} className="text-slate-400 group-hover:text-primary-600 transition-colors shrink-0" />
                     <span className="flex-1 text-left truncate text-slate-400 group-hover:text-slate-600 font-medium text-[11px]">
                         Search modules...
                     </span>
-                    <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white border border-slate-300 rounded text-slate-500 shadow-2xs">
+                    <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white border border-slate-300/80 rounded text-slate-500 shadow-2xs">
                         Ctrl+K
                     </kbd>
                 </button>
@@ -156,7 +156,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <button
                     type="button"
                     onClick={onOpenSearch}
-                    className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors shrink-0"
+                    className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-primary-600 transition-all active:scale-95 shrink-0"
                     aria-label="Search modules and functions"
                     title="Search entire CRM (Ctrl + K)"
                 >
@@ -167,7 +167,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 {isAdminOrSuperAdmin && (
                     <Link
                         to="/audit-security"
-                        className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all duration-200 active:scale-95 shadow-2xs border border-slate-700/60 shrink-0 whitespace-nowrap"
+                        className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 shadow-2xs border border-slate-700/60 shrink-0 whitespace-nowrap"
                         title="Audit Logs, Forensic Trails & 1-Click Recycle Bin"
                     >
                         <ShieldCheck size={14} className="text-emerald-400" />
@@ -180,7 +180,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <a
                     href={apkUrl}
                     download="NKD-CRM.apk"
-                    className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100/80 text-primary-700 border border-primary-200/80 text-xs font-bold transition-all duration-200 active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
+                    className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50/90 hover:bg-primary-100 text-primary-700 border border-primary-200/80 hover:border-primary-300 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
                     title="Download NKD CRM Android APK"
                 >
                     <Smartphone size={14} className="text-primary-600" />
@@ -217,7 +217,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
 
                     {/* Dropdown Menu */}
                     {dropdownOpen && (
-                        <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 animate-scale-in z-50">
+                        <div className="absolute right-0 mt-2 w-60 bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-slate-200/80 ring-1 ring-slate-900/5 py-2 animate-scale-in z-50">
                             <div className="px-4 py-2.5 border-b border-slate-100 mb-1">
                                 <p className="text-sm font-bold text-slate-900 leading-tight truncate">
                                     {user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Portal User'}

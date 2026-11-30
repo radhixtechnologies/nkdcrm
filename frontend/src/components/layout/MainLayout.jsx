@@ -36,7 +36,7 @@ const MainLayout = () => {
                     toggleMobileSidebar={() => setMobileOpen(!mobileOpen)}
                     onOpenSearch={() => setSearchOpen(true)}
                 />
-                <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg animate-fade-in">
+                <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-7 lg:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg animate-fade-in">
                     <Outlet />
                 </main>
             </div>

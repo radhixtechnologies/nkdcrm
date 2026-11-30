@@ -445,6 +445,62 @@
   transform: translateY(0) scale(0.95);
 }
 
+/* Architectural Hero Dot-Grid Backdrop */
+.bg-grid-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Flagship Interactive KPI & Feature Card Depth */
+.card-glow-border {
+  position: relative;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+}
+
+.card-glow-border:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(14, 165, 233, 0.12);
+}
+
+.card-glow-border:active {
+  transform: translateY(-1px) scale(0.992);
+}
+
+/* Smooth Staggered Row / Card Entry */
+.row-enter {
+  animation: fadeUpStagger 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: min(calc(var(--row-index, 0) * 35ms), 350ms);
+}
+
+/* Animated Progress Bar Fill */
+.progress-bar-fill {
+  position: relative;
+  overflow: hidden;
+  transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.progress-bar-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-100%);
+  animation: progressShimmer 2.4s infinite ease-in-out;
+}
+
+@keyframes progressShimmer {
+  0% { transform: translateX(-100%); }
+  60%, 100% { transform: translateX(100%); }
+}
+
+/* Mobile Floating Frosted Glass Dock */
+.mobile-dock-glass {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-slide-up,
@@ -456,9 +512,16 @@
   .animate-stagger-3,
   .animate-stagger-4,
   .animate-float,
+  .row-enter,
   .status-dot-pulse,
-  .status-radar .radar-ring {
+  .status-radar .radar-ring,
+  .progress-bar-fill::after {
     animation: none !important;
+  }
+
+  .card-glow-border:hover,
+  .action-btn-pop:hover {
+    transform: none !important;
   }
 }
 

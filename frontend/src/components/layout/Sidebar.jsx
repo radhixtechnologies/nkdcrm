@@ -105,8 +105,8 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
 
             <aside
                 className={`
-                    fixed inset-y-0 left-0 z-50 h-full border-r border-slate-200 bg-white flex flex-col
-                    transition-all duration-300 ease-in-out
+                    fixed inset-y-0 left-0 z-50 h-full border-r border-slate-200/80 bg-white/95 backdrop-blur-md flex flex-col
+                    transition-all duration-300 ease-in-out shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)]
                     ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}
                     md:translate-x-0 md:sticky md:top-0 md:h-full md:shrink-0
                     ${isOpen ? 'w-64' : 'w-64 md:w-20'}
@@ -115,7 +115,7 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                 {/* Desktop Toggle Button */}
                 <button
                     onClick={toggleSidebar}
-                    className="hidden md:flex absolute -right-3 top-20 bg-white border border-slate-200 text-slate-500 rounded-full p-1.5 hover:text-primary-600 hover:border-primary-300 shadow-md transition-all z-50 items-center justify-center cursor-pointer"
+                    className="hidden md:flex absolute -right-3 top-20 bg-white border border-slate-200 text-slate-500 rounded-full p-1.5 hover:text-primary-600 hover:border-primary-300 hover:scale-110 active:scale-95 shadow-md transition-all z-50 items-center justify-center cursor-pointer"
                     aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
                 >
                     {isOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
@@ -166,8 +166,8 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                     }}
                                     className={({ isActive }) =>
                                         `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 whitespace-nowrap ${isActive
-                                            ? 'bg-gradient-to-r from-primary-50 to-sky-50/50 text-primary-700 shadow-2xs font-bold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:bg-primary-600 before:rounded-r-full'
-                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-0.5'
+                                            ? 'bg-gradient-to-r from-primary-50 via-sky-50/75 to-transparent text-primary-700 shadow-xs ring-1 ring-primary-100/80 font-bold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:bg-primary-600 before:rounded-r-full'
+                                            : 'text-slate-600 hover:bg-slate-50/90 hover:text-slate-900 hover:translate-x-1 hover:shadow-2xs'
                                         } ${!isOpen && 'md:justify-center md:px-0'}`
                                     }
                                     title={!isOpen ? item.title : ''}
