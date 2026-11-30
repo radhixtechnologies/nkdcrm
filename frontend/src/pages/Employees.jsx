@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import {
     Plus, User, Users, Edit, Trash2, Eye, UploadCloud, Download, FileSpreadsheet,
     Search, X, Building2, UserCheck, CalendarCheck2, LayoutGrid, List, Sparkles,
-    Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Phone, Mail, RotateCcw
+    Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Phone, Mail, RotateCcw,
+    KeyRound, MapPin, Printer
 } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
+import ResetPasswordModal from '../components/employees/ResetPasswordModal';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
@@ -45,12 +47,15 @@ const escapeCsvField = (value) => {
 
 const Employees = () => {
     const navigate = useNavigate();
-    const { hasPermission } = useAuth();
+    const { hasPermission, getRoleCode } = useAuth();
     const canCreate = hasPermission('EMPLOYEES', 'can_create');
     const canUpdate = hasPermission('EMPLOYEES', 'can_update');
     const canDelete = hasPermission('EMPLOYEES', 'can_delete');
+    const roleCode = String(getRoleCode?.() || '').toUpperCase();
+    const canResetPassword = ['SUPER_ADMIN', 'HR_ADMIN', 'ADMIN'].includes(roleCode);
 
     const [showForm, setShowForm] = useState(false);
+    const [showResetModal, setShowResetModal] = useState(false);
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
     const [editingEmployee, setEditingEmployee] = useState(null);
@@ -209,8 +214,9 @@ const Employees = () => {
     const hasActiveFilters = Boolean(searchTerm || statusFilter !== 'ALL' || deptFilter !== 'ALL');
 
     // Derived Workforce Metrics & Filters
-    const { activeCount, inactiveCount, departments, currentYearJoiners } = useMemo(() => {
+    const { activeCount, inactiveCount, departments, deptCounts, currentYearJoiners } = useMemo(() => {
         const deptSet = new Set();
+        const counts = {};
         let act = 0;
         let inact = 0;
         let newJoin = 0;
@@ -220,9 +226,12 @@ const Employees = () => {
             if ((emp.employment_status || 'ACTIVE') === 'ACTIVE') act += 1;
             else inact += 1;
 
-            if (emp.department && String(emp.department).trim()) {
-                deptSet.add(String(emp.department).trim());
-            }
+            const deptName = emp.department && String(emp.department).trim()
+                ? String(emp.department).trim()
+                : 'Operations';
+            deptSet.add(deptName);
+            counts[deptName] = (counts[deptName] || 0) + 1;
+
             if (emp.date_of_joining && String(emp.date_of_joining).startsWith(currYear)) {
                 newJoin += 1;
             }
@@ -232,6 +241,7 @@ const Employees = () => {
             activeCount: act,
             inactiveCount: inact,
             departments: Array.from(deptSet).sort(),
+            deptCounts: counts,
             currentYearJoiners: newJoin
         };
     }, [employees]);
@@ -457,6 +467,26 @@ const Employees = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
+                        {canResetPassword && (
+                            <button
+                                type="button"
+                                onClick={() => setShowResetModal(true)}
+                                className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 backdrop-blur-xs border border-amber-400/35 px-3 sm:px-3.5 py-2 text-xs font-bold text-amber-200 hover:text-white cursor-pointer"
+                                title="Generate or reset temporary CRM login password for an employee"
+                            >
+                                <KeyRound size={14} className="text-amber-300 shrink-0" />
+                                <span>Reset Password</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="action-btn-pop hidden sm:inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 px-3 py-2 text-xs font-semibold text-slate-100 cursor-pointer"
+                            title="Print Employee Directory Roster"
+                        >
+                            <Printer size={14} className="text-sky-300 shrink-0" />
+                            <span>Print</span>
+                        </button>
                         <button
                             type="button"
                             onClick={handleExportCsv}
@@ -609,7 +639,7 @@ const Employees = () => {
             </div>
 
             {/* Glass Filter, Search & View Toggle Bar */}
-            <div className="glass-surface p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs animate-slide-up">
+            <div className="glass-surface p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3 animate-slide-up">
                 <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
                     {/* Search Input */}
                     <div className="relative flex-1 lg:max-w-md group">
@@ -715,6 +745,37 @@ const Employees = () => {
                         </div>
                     </div>
                 </div>
+
+                {/* Department Quick-Filter Pills */}
+                {departments.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-200/60 pb-0.5">
+                        <button
+                            type="button"
+                            onClick={() => setDeptFilter('ALL')}
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                                deptFilter === 'ALL'
+                                    ? 'bg-slate-900 text-white shadow-xs'
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                            }`}
+                        >
+                            All Depts ({employees.length})
+                        </button>
+                        {departments.map((dept) => (
+                            <button
+                                key={dept}
+                                type="button"
+                                onClick={() => setDeptFilter((prev) => (prev === dept ? 'ALL' : dept))}
+                                className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                                    deptFilter === dept
+                                        ? 'bg-primary-600 text-white shadow-xs'
+                                        : 'bg-white hover:bg-primary-50 text-slate-600 border border-slate-200/80'
+                                }`}
+                            >
+                                {dept} ({deptCounts[dept] || 0})
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* Directory Container */}
@@ -844,8 +905,14 @@ const Employees = () => {
                                                 </div>
                                             </div>
 
-                                            {(emp.mobile || emp.email) && (
+                                            {(emp.mobile || emp.email || emp.site_name) && (
                                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 px-0.5">
+                                                    {emp.site_name && (
+                                                        <span className="inline-flex items-center gap-1 truncate text-indigo-600 font-medium">
+                                                            <MapPin size={11} className="shrink-0" />
+                                                            <span className="truncate">{emp.site_name}</span>
+                                                        </span>
+                                                    )}
                                                     {emp.mobile && (
                                                         <span className="inline-flex items-center gap-1 truncate">
                                                             <Phone size={11} className="text-primary-500 shrink-0" />
@@ -930,6 +997,12 @@ const Employees = () => {
                                                                 {emp.father_name && (
                                                                     <span className="truncate font-normal">S/o {emp.father_name}</span>
                                                                 )}
+                                                                {emp.site_name && (
+                                                                    <span className="hidden xl:inline-flex items-center gap-1 text-indigo-600 font-medium">
+                                                                        <MapPin size={10} />
+                                                                        {emp.site_name}
+                                                                    </span>
+                                                                )}
                                                                 {emp.mobile && (
                                                                     <span className="hidden sm:inline-flex items-center gap-1 font-mono text-slate-500">
                                                                         <Phone size={10} className="text-primary-500" />
@@ -983,6 +1056,14 @@ const Employees = () => {
                     onClose={handleCloseForm}
                     onSuccess={fetchEmployees}
                     initialData={editingEmployee}
+                />
+            )}
+
+            {showResetModal && (
+                <ResetPasswordModal
+                    employees={employees}
+                    onClose={() => setShowResetModal(false)}
+                    onSuccess={fetchEmployees}
                 />
             )}
         </div>

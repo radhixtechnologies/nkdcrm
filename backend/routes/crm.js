@@ -5,6 +5,7 @@ const db = require('../config/database');
 const upload = require('../config/multer');
 const {
     authenticate,
+    requireRole,
     requirePermission,
     requireAnyPermission,
     checkUserPermission
@@ -845,6 +846,22 @@ router.put('/employees/:employeeCode', requirePermission('EMPLOYEES', 'can_updat
             if (byId) code = byId.employee_code;
         }
         return sendData(res, await employeeService.updateEmployee(code, req.body));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/employees/:employeeCode/reset-password', requireRole('SUPER_ADMIN', 'HR_ADMIN', 'ADMIN'), async (req, res, next) => {
+    try {
+        let code = req.params.employeeCode;
+        if (/^\d+$/.test(code)) {
+            const byId = await resolveEmployee(code);
+            if (byId) code = byId.employee_code;
+        }
+        const data = await employeeService.resetEmployeePassword(code, req.body || {}, req.user, req);
+        return res.json({
+            success: true,
+            message: 'Temporary password generated and saved successfully',
+            data
+        });
     } catch (error) { return sendError(next, error); }
 });
 

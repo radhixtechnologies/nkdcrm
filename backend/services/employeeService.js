@@ -4,10 +4,20 @@
  * Handles database interactions for employee master data
  */
 
+const crypto = require('crypto');
 const db = require('../config/database');
 const bcrypt = require('bcrypt');
 const auditService = require('./auditService');
 const recycleBinService = require('./recycleBinService');
+
+const TEMP_PASSWORD_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const generateReadableTempPassword = (suffixLen = 6) => {
+    let suffix = '';
+    for (let i = 0; i < suffixLen; i += 1) {
+        suffix += TEMP_PASSWORD_CHARSET[crypto.randomInt(TEMP_PASSWORD_CHARSET.length)];
+    }
+    return `NKD@${suffix}`;
+};
 
 const cleanDate = (val) => {
     if (val === undefined || val === null) return null;
@@ -334,7 +344,29 @@ class EmployeeService {
                 s.site_code,
                 sh.shift_name,
                 sh.start_time,
-                sh.end_time
+                sh.end_time,
+                (
+                    SELECT u.user_id
+                    FROM users u
+                    WHERE u.employee_id = e.employee_id
+                    ORDER BY u.user_id DESC
+                    LIMIT 1
+                ) AS portal_user_id,
+                (
+                    SELECT u.last_login
+                    FROM users u
+                    WHERE u.employee_id = e.employee_id
+                    ORDER BY u.user_id DESC
+                    LIMIT 1
+                ) AS last_login,
+                (
+                    SELECT r.role_name
+                    FROM users u
+                    LEFT JOIN roles r ON r.role_id = u.role_id
+                    WHERE u.employee_id = e.employee_id
+                    ORDER BY u.user_id DESC
+                    LIMIT 1
+                ) AS portal_role_name
             FROM employees e
             LEFT JOIN sites s ON e.site_id = s.site_id
             LEFT JOIN shifts sh ON e.shift_id = sh.shift_id
@@ -526,6 +558,157 @@ class EmployeeService {
         }).catch(() => {});
 
         return updatedEmp;
+    }
+
+    async resetEmployeePassword(employeeCode, options = {}, actor = null, req = null) {
+        const empRes = await db.query(`
+            SELECT e.*, r.role_code AS emp_role_code, r.role_name AS emp_role_name
+            FROM employees e
+            LEFT JOIN roles r ON r.role_id = e.role_id
+            WHERE LOWER(e.employee_code) = LOWER($1)
+            LIMIT 1
+        `, [employeeCode]);
+
+        if (empRes.rows.length === 0) {
+            const err = new Error(`Employee "${employeeCode}" not found`);
+            err.status = 404;
+            throw err;
+        }
+
+        const emp = empRes.rows[0];
+        if (String(emp.employment_status || '').toUpperCase() === 'TERMINATED') {
+            const err = new Error('Cannot generate portal password for a terminated employee');
+            err.status = 400;
+            throw err;
+        }
+
+        const userRes = await db.query(`
+            SELECT u.user_id, u.email, u.role_id, u.is_active, r.role_code, r.role_name
+            FROM users u
+            LEFT JOIN roles r ON r.role_id = u.role_id
+            WHERE u.employee_id = $1
+            ORDER BY u.user_id DESC
+            LIMIT 1
+        `, [emp.employee_id]);
+        const linkedUser = userRes.rows[0] || null;
+
+        const actorRole = String(actor?.roleCode || '').toUpperCase();
+        const targetRole = String(linkedUser?.role_code || emp.emp_role_code || '').toUpperCase();
+        if (!['SUPER_ADMIN', 'HR_ADMIN', 'ADMIN'].includes(actorRole)) {
+            const err = new Error('Only Super Admin or Admin can generate temporary passwords');
+            err.status = 403;
+            throw err;
+        }
+        if (targetRole === 'SUPER_ADMIN' && actorRole !== 'SUPER_ADMIN') {
+            const err = new Error('Only a Super Admin can reset another Super Admin account password');
+            err.status = 403;
+            throw err;
+        }
+
+        const candidateEmail = String(options.email || linkedUser?.email || emp.email || '').trim().toLowerCase();
+        if (!candidateEmail) {
+            const err = new Error('Employee login email is missing. Please provide or set an official email first.');
+            err.status = 400;
+            throw err;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidateEmail)) {
+            const err = new Error('Please enter a valid email address for login credentials.');
+            err.status = 400;
+            throw err;
+        }
+
+        const conflictRes = await db.query(
+            `SELECT user_id FROM users
+             WHERE LOWER(email) = LOWER($1)
+               AND employee_id IS NOT NULL
+               AND employee_id <> $2
+             LIMIT 1`,
+            [candidateEmail, emp.employee_id]
+        );
+        if (conflictRes.rows.length > 0) {
+            const err = new Error('This email address is already linked to another employee account');
+            err.status = 409;
+            throw err;
+        }
+
+        const customInput = options.newPassword ?? options.customPassword ?? '';
+        const hasCustom = String(customInput).trim().length > 0;
+        const plainPassword = hasCustom ? String(customInput) : generateReadableTempPassword();
+
+        if (plainPassword.length < 8) {
+            const err = new Error('Temporary password must be at least 8 characters long');
+            err.status = 400;
+            throw err;
+        }
+
+        const passwordHash = await bcrypt.hash(plainPassword, 10);
+        const requestedRoleId = cleanInt(options.roleId || options.role_id);
+        const assignedRoleId = requestedRoleId || linkedUser?.role_id || emp.role_id || await this.getDefaultEmployeeRoleId();
+
+        await db.query(`
+            UPDATE employees
+            SET password_hash = $1,
+                email = $2,
+                role_id = COALESCE($3, role_id),
+                is_active = TRUE,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE employee_id = $4
+        `, [passwordHash, candidateEmail, assignedRoleId, emp.employee_id]);
+
+        if (linkedUser) {
+            await db.query(`
+                UPDATE users
+                SET password_hash = $1,
+                    email = $2,
+                    role_id = COALESCE($3, role_id),
+                    is_active = TRUE,
+                    is_verified = TRUE,
+                    failed_login_attempts = 0,
+                    locked_until = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = $4
+            `, [passwordHash, candidateEmail, assignedRoleId, linkedUser.user_id]);
+        } else if (assignedRoleId) {
+            await db.query(`
+                INSERT INTO users (employee_id, email, password_hash, role_id, is_active, is_verified)
+                VALUES ($1, $2, $3, $4, TRUE, TRUE)
+                ON CONFLICT (email) DO UPDATE
+                SET employee_id = EXCLUDED.employee_id,
+                    password_hash = EXCLUDED.password_hash,
+                    role_id = COALESCE(EXCLUDED.role_id, users.role_id),
+                    is_active = TRUE,
+                    is_verified = TRUE,
+                    failed_login_attempts = 0,
+                    locked_until = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+            `, [emp.employee_id, candidateEmail, passwordHash, assignedRoleId]);
+        }
+
+        const displayName = `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || emp.full_name || emp.employee_code;
+        auditService.logAction({
+            req,
+            action: 'PASSWORD_RESET',
+            module: 'EMPLOYEES',
+            recordId: emp.employee_code,
+            recordTitle: `${displayName} (${emp.employee_code})`,
+            details: {
+                loginEmail: candidateEmail,
+                mode: hasCustom ? 'CUSTOM_BY_ADMIN' : 'AUTO_GENERATED',
+                provisionedNewAccount: !linkedUser,
+                resetBy: actor?.email || actor?.roleCode || 'ADMIN'
+            }
+        }).catch(() => {});
+
+        return {
+            employee_id: emp.employee_id,
+            employee_code: emp.employee_code,
+            full_name: displayName,
+            mobile: emp.mobile || '',
+            login_email: candidateEmail,
+            temporary_password: plainPassword,
+            account_provisioned: !linkedUser,
+            reset_at: new Date().toISOString()
+        };
     }
 
     async deleteEmployee(employeeCode, user = null, req = null) {

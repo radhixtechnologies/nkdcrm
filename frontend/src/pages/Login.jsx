@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const Login = () => {
@@ -9,6 +9,7 @@ const Login = () => {
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const [showForgotHelp, setShowForgotHelp] = useState(false);
 
     const { login } = useAuth();
     const navigate = useNavigate();
@@ -75,7 +76,7 @@ const Login = () => {
                                 <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Password</label>
                                 <button
                                     type="button"
-                                    onClick={() => toast('Please contact System Administrator or HR Admin to reset your password.', { icon: '🔐' })}
+                                    onClick={() => setShowForgotHelp((prev) => !prev)}
                                     className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline bg-transparent border-0 p-0 cursor-pointer"
                                 >
                                     Forgot password?
@@ -124,6 +125,18 @@ const Login = () => {
                                 )}
                             </button>
                         </div>
+
+                        {showForgotHelp && (
+                            <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1 animate-spring-up">
+                                <p className="font-bold flex items-center gap-1.5 text-amber-950">
+                                    <KeyRound size={14} className="text-amber-600 shrink-0" />
+                                    Password Recovery Assistance
+                                </p>
+                                <p className="leading-relaxed text-amber-800">
+                                    Contact your <strong>Super Admin</strong> or <strong>HR Admin</strong>. They can instantly generate a new temporary password for you from <strong>Employees → Reset Password</strong> or your Employee Profile page.
+                                </p>
+                            </div>
+                        )}
                     </form>
                 </div>
 

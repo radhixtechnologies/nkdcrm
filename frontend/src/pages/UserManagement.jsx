@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import api, { extractApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import ModalPortal from '../components/common/ModalPortal';
+import ResetPasswordModal from '../components/employees/ResetPasswordModal';
 
 const formatLastLoginIST = (val) => {
     if (!val) return 'Never';
@@ -35,6 +36,7 @@ const UserManagement = () => {
     const [searchTerm, setSearchTerm] = useState('');
 
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const [resetTargetUser, setResetTargetUser] = useState(null);
     const [selectedEmployee, setSelectedEmployee] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const [formData, setFormData] = useState({
@@ -298,17 +300,27 @@ const UserManagement = () => {
                                                 <Clock size={12} /> {formatLastLoginIST(u.last_login)}
                                             </span>
                                             {canUpdate && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => toggleUserStatus(u.user_id, u.is_active)}
-                                                    className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                                                        u.is_active
-                                                            ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
-                                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                                                    }`}
-                                                >
-                                                    {u.is_active ? 'Disable' : 'Enable'}
-                                                </button>
+                                                <div className="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setResetTargetUser(u)}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 cursor-pointer"
+                                                        title="Generate Temporary Password"
+                                                    >
+                                                        <KeyRound size={12} /> Reset PW
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleUserStatus(u.user_id, u.is_active)}
+                                                        className={`px-3 py-1 rounded-lg text-xs font-semibold ${
+                                                            u.is_active
+                                                                ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+                                                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                                        }`}
+                                                    >
+                                                        {u.is_active ? 'Disable' : 'Enable'}
+                                                    </button>
+                                                </div>
                                             )}
                                         </div>
                                     </div>
@@ -371,17 +383,27 @@ const UserManagement = () => {
                                                 </td>
                                                 <td className="px-6 py-4 text-right">
                                                     {canUpdate && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => toggleUserStatus(u.user_id, u.is_active)}
-                                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                                                                u.is_active
-                                                                    ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
-                                                                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                                                            }`}
-                                                        >
-                                                            {u.is_active ? 'Disable' : 'Enable'}
-                                                        </button>
+                                                        <div className="inline-flex items-center justify-end gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setResetTargetUser(u)}
+                                                                className="action-btn-pop inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white border border-amber-200 cursor-pointer"
+                                                                title="Generate or Reset Temporary Password"
+                                                            >
+                                                                <KeyRound size={13} /> Reset PW
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => toggleUserStatus(u.user_id, u.is_active)}
+                                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                                                    u.is_active
+                                                                        ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
+                                                                        : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                                                                }`}
+                                                            >
+                                                                {u.is_active ? 'Disable' : 'Enable'}
+                                                            </button>
+                                                        </div>
                                                     )}
                                                 </td>
                                             </tr>
@@ -572,6 +594,14 @@ const UserManagement = () => {
                         </div>
                     </div>
                 </ModalPortal>
+            )}
+
+            {resetTargetUser && (
+                <ResetPasswordModal
+                    userAccount={resetTargetUser}
+                    onClose={() => setResetTargetUser(null)}
+                    onSuccess={fetchData}
+                />
             )}
         </div>
     );

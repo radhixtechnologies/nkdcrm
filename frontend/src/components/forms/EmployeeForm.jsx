@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
-import { X, Save, User, Briefcase, CreditCard, FileText, CheckCircle, Upload, Eye, Trash2, Camera, Plus, Files, Download } from 'lucide-react';
+import { X, Save, User, Briefcase, CreditCard, FileText, CheckCircle, Upload, Eye, EyeOff, Trash2, Camera, Plus, Files, Download, RefreshCw, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getFileUrl, extractApiError } from '../../services/api';
 import shiftService from '../../services/shiftService';
@@ -35,6 +35,7 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
     const [uploading, setUploading] = useState({});
     const [createUserAccount, setCreateUserAccount] = useState(!!initialData?.role_id && initialData?.is_active !== false);
     const [userPassword, setUserPassword] = useState('');
+    const [showUserPassword, setShowUserPassword] = useState(false);
     const [selectedRole, setSelectedRole] = useState(initialData?.role_id ? String(initialData.role_id) : '');
 
     useEffect(() => {
@@ -1066,21 +1067,63 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                                     </div>
 
                                                     <div className="space-y-1">
-                                                        <label className="input-label">
-                                                            {isEdit ? 'Change Password' : 'Temporary Password'}
-                                                            {!isEdit && <span className="text-red-500">*</span>}
-                                                        </label>
-                                                        <input
-                                                            type="password"
-                                                            value={userPassword}
-                                                            onChange={(e) => setUserPassword(e.target.value)}
-                                                            className="input-field"
-                                                            placeholder={isEdit ? "Leave blank to keep current" : "Enter temporary password"}
-                                                            required={createUserAccount && !isEdit}
-                                                            minLength="8"
-                                                        />
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <label className="input-label mb-0">
+                                                                {isEdit ? 'Reset / Change Password' : 'Temporary Password'}
+                                                                {!isEdit && <span className="text-red-500">*</span>}
+                                                            </label>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                                                                        const arr = new Uint32Array(6);
+                                                                        if (window.crypto?.getRandomValues) window.crypto.getRandomValues(arr);
+                                                                        let s = '';
+                                                                        for (let i = 0; i < arr.length; i += 1) s += charset[(arr[i] || Math.floor(Math.random() * 100)) % charset.length];
+                                                                        setUserPassword(`NKD@${s}`);
+                                                                        setShowUserPassword(true);
+                                                                        toast.success('Strong temporary password generated!');
+                                                                    }}
+                                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-50 hover:bg-primary-100 text-primary-700 border border-primary-200 text-[11px] font-bold cursor-pointer transition-colors"
+                                                                >
+                                                                    <RefreshCw size={11} /> Generate
+                                                                </button>
+                                                                {userPassword && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            navigator.clipboard.writeText(userPassword);
+                                                                            toast.success('Password copied!');
+                                                                        }}
+                                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold cursor-pointer transition-colors"
+                                                                    >
+                                                                        <Copy size={11} /> Copy
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="relative">
+                                                            <input
+                                                                type={showUserPassword ? 'text' : 'password'}
+                                                                value={userPassword}
+                                                                onChange={(e) => setUserPassword(e.target.value)}
+                                                                className="input-field pr-10 font-mono"
+                                                                placeholder={isEdit ? "Leave blank to keep current" : "Enter or generate password"}
+                                                                required={createUserAccount && !isEdit}
+                                                                minLength="8"
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setShowUserPassword((p) => !p)}
+                                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                                                                aria-label={showUserPassword ? 'Hide password' : 'Show password'}
+                                                            >
+                                                                {showUserPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                                                            </button>
+                                                        </div>
                                                         <p className="text-xs text-slate-500 mt-1">
-                                                            {isEdit ? 'Only enter if you want to change the password.' : 'Minimum 8 characters. User can change on login.'}
+                                                            {isEdit ? 'Only enter or generate if resetting password.' : 'Minimum 8 characters. Click Generate for instant safe password.'}
                                                         </p>
                                                     </div>
 

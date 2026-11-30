@@ -33,7 +33,7 @@ const formatCurrency = (num) => {
 const StatCard = ({ title, value, badge, icon, color, bg, link, linkText }) => {
     const IconComponent = icon;
     return (
-    <div className="enterprise-card p-5 flex flex-col justify-between group cursor-default">
+    <div className="enterprise-card card-glow-border p-4 sm:p-5 flex flex-col justify-between group cursor-default">
         <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
                 <div className="flex items-center gap-1.5 mb-1.5">
@@ -87,39 +87,47 @@ const ClientDashboard = () => {
     const collectionPct = invoicedTotal > 0 ? Math.min(100, Math.round((receivedTotal / invoicedTotal) * 100)) : 0;
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-12">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2.5">
-                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Client Operations Command Portal</h1>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200/80 shadow-2xs flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
-                            Live Verified
-                        </span>
+        <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                <div className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl" />
+
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-400/35 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Live Verified
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200 text-[10px] font-semibold border border-white/15">
+                                Client Portal
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">Client Operations Command Portal</h1>
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1">NKD Power Solutions Pvt. Ltd. • Daily Progress Reports, GTPL Material Delivery &amp; Billing Realization</p>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">NKD Power Solutions Pvt. Ltd. • Daily Progress Reports, GTPL Material Delivery & Billing Realization</p>
-                </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                    <button
-                        onClick={() => window.print()}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs btn-press"
-                        title="Print / Save Executive PDF Overview"
-                    >
-                        <Printer size={15} /> Print Summary
-                    </button>
-                    <button
-                        onClick={loadData}
-                        title="Refresh Data"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs btn-press"
-                    >
-                        <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
-                    </button>
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                        <button
+                            onClick={() => window.print()}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-semibold text-white cursor-pointer"
+                            title="Print / Save Executive PDF Overview"
+                        >
+                            <Printer size={15} /> Print Summary
+                        </button>
+                        <button
+                            onClick={loadData}
+                            title="Refresh Data"
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-semibold text-white cursor-pointer"
+                        >
+                            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
+                        </button>
+                    </div>
                 </div>
             </div>
 
             {/* Executive Operational Command Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-1 rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/30">
                         <Zap size={20} className="animate-pulse" />
                     </div>
@@ -132,7 +140,7 @@ const ClientDashboard = () => {
                     </div>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-2 rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/30">
                         <ShieldCheck size={20} />
                     </div>
@@ -142,7 +150,7 @@ const ClientDashboard = () => {
                     </div>
                 </div>
 
-                <div className="rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-3 rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/30">
                         <ClipboardList size={20} />
                     </div>
@@ -152,7 +160,7 @@ const ClientDashboard = () => {
                     </div>
                 </div>
 
-                <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-4 rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/30">
                         <Building2 size={20} />
                     </div>
@@ -351,60 +359,73 @@ const AdminDashboard = () => {
     }, []);
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-12">
-            {/* Header with Quick Actions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2.5">
-                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">NKD Power Executive Command Overview</h1>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200/80 shadow-2xs flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
-                            Live Sync
-                        </span>
+        <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
+            {/* Executive Command Hero Banner */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-pulse" />
+                <div className="pointer-events-none absolute -bottom-24 left-1/3 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl" />
+
+                <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-400/35 flex items-center gap-1.5 backdrop-blur-xs">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Live Cloud Sync
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-primary-500/20 text-primary-200 text-[10px] font-semibold border border-primary-400/30">
+                                Executive Control Room
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight">
+                            NKD Power Executive Command Overview
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300">
+                            Real-time electrical project sites, workforce deployment &amp; financial ledger
+                        </p>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Real-time electrical project sites, workforce deployment & financial ledger</p>
-                </div>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-                    <button
-                        onClick={() => window.print()}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs btn-press"
-                        title="Print / Save Executive Summary (PDF)"
-                    >
-                        <Printer size={15} /> Print Summary
-                    </button>
-
-                    <button
-                        onClick={loadData}
-                        title="Refresh Data"
-                        className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all btn-press shadow-xs hover:shadow-sm"
-                    >
-                        <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-                    </button>
-
-                    {hasPermission('EMPLOYEES', 'can_create') && (
-                        <Link
-                            to="/employees"
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-xs hover:shadow-md btn-press btn-shimmer transition-all"
+                    <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
+                        <button
+                            onClick={() => window.print()}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-semibold text-white cursor-pointer"
+                            title="Print / Save Executive Summary (PDF)"
                         >
-                            <Plus size={15} /> Add Employee
-                        </Link>
-                    )}
+                            <Printer size={15} className="text-sky-300" /> Print Summary
+                        </button>
 
-                    {hasPermission('PAYROLL', 'can_create') && (
-                        <Link
-                            to="/payroll"
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl btn-enterprise-primary btn-shimmer text-xs font-bold text-white shadow-xs hover:shadow-md btn-press transition-all"
+                        <button
+                            onClick={loadData}
+                            title="Refresh Data"
+                            className="action-btn-pop p-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-slate-100 cursor-pointer"
                         >
-                            <DollarSign size={15} /> Run Payroll
-                        </Link>
-                    )}
+                            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+                        </button>
+
+                        {hasPermission('EMPLOYEES', 'can_create') && (
+                            <Link
+                                to="/employees"
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-bold text-white transition-all"
+                            >
+                                <Plus size={15} className="text-emerald-300" /> Employees
+                            </Link>
+                        )}
+
+                        {hasPermission('PAYROLL', 'can_create') && (
+                            <Link
+                                to="/payroll"
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-lg cursor-pointer"
+                            >
+                                <DollarSign size={15} /> Run Payroll
+                            </Link>
+                        )}
+                    </div>
                 </div>
             </div>
 
             {/* Executive Operational Command Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-1 rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/30">
                         <Zap size={20} className="animate-pulse" />
                     </div>
@@ -417,7 +438,7 @@ const AdminDashboard = () => {
                     </div>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-2 rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/30">
                         <ShieldCheck size={20} />
                     </div>
@@ -427,7 +448,7 @@ const AdminDashboard = () => {
                     </div>
                 </div>
 
-                <div className="rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-3 rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/30">
                         <ClipboardList size={20} />
                     </div>
@@ -437,7 +458,7 @@ const AdminDashboard = () => {
                     </div>
                 </div>
 
-                <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+                <div className="card-glow-border animate-stagger-4 rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 p-3.5 shadow-2xs flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/30">
                         <Building2 size={20} />
                     </div>

@@ -1,142 +1,330 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileText, ShieldCheck, FileCheck, Laptop } from 'lucide-react';
+import {
+    ArrowLeft, FileText, ShieldCheck, FileCheck, Laptop, KeyRound, Edit,
+    Phone, Mail, MapPin, Clock, Calendar, IndianRupee, Building2, Briefcase
+} from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
+import ResetPasswordModal from '../components/employees/ResetPasswordModal';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
+import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
+const formatJoiningDate = (val) => {
+    if (!val) return 'N/A';
+    const str = String(val).trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    const d = new Date(str);
+    return Number.isNaN(d.getTime()) ? str : d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+};
+
+const computeTenure = (val) => {
+    if (!val) return '';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return '';
+    const now = new Date();
+    let months = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+    if (months < 0) return 'Upcoming';
+    const years = Math.floor(months / 12);
+    const remMonths = months % 12;
+    if (years > 0 && remMonths > 0) return `${years}y ${remMonths}m tenure`;
+    if (years > 0) return `${years} yr${years > 1 ? 's' : ''} tenure`;
+    return `${Math.max(1, remMonths)} mo tenure`;
+};
+
 const EmployeeDetails = () => {
-    const { id } = useParams(); // 'id' matches route param
+    const { id } = useParams();
     const navigate = useNavigate();
+    const { hasPermission, getRoleCode } = useAuth();
+    const canUpdate = hasPermission('EMPLOYEES', 'can_update');
+    const roleCode = String(getRoleCode?.() || '').toUpperCase();
+    const canResetPassword = ['SUPER_ADMIN', 'HR_ADMIN', 'ADMIN'].includes(roleCode);
+
     const [employee, setEmployee] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [photoError, setPhotoError] = useState(false);
+    const [showEditModal, setShowEditModal] = useState(false);
+    const [showResetModal, setShowResetModal] = useState(false);
 
-    useEffect(() => {
-        const fetchEmployee = async () => {
-            try {
-                const res = await api.get(`/employees/${id}`);
-                setEmployee(res.data.data || res.data);
-            } catch (err) {
-                console.error(err);
-                toast.error(extractApiError(err, 'Failed to load employee details'));
-                navigate('/employees');
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        if (id) {
-            fetchEmployee();
+    const fetchEmployee = useCallback(async () => {
+        if (!id) return;
+        try {
+            const res = await api.get(`/employees/${id}`);
+            setEmployee(res.data.data || res.data);
+            setPhotoError(false);
+        } catch (err) {
+            console.error(err);
+            toast.error(extractApiError(err, 'Failed to load employee details'));
+            navigate('/employees');
+        } finally {
+            setLoading(false);
         }
     }, [id, navigate]);
 
+    useEffect(() => {
+        fetchEmployee();
+    }, [fetchEmployee]);
+
     if (loading) {
         return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+            <div className="max-w-7xl mx-auto space-y-5 p-1">
+                <div className="h-44 rounded-2xl shimmer-skeleton" />
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                        <div key={n} className="h-16 rounded-xl shimmer-skeleton" />
+                    ))}
+                </div>
+                <div className="h-72 rounded-2xl shimmer-skeleton" />
             </div>
         );
     }
 
     if (!employee) return null;
 
+    const rawPhoto = employee.documents?.employee_photo || employee.documents?.photo;
+    const photoUrl = typeof rawPhoto === 'string'
+        ? rawPhoto
+        : Array.isArray(rawPhoto)
+            ? (rawPhoto[0]?.url || rawPhoto[0])
+            : rawPhoto?.url;
+    const isActive = (employee.employment_status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+    const tenure = computeTenure(employee.date_of_joining);
+    const empTarget = employee.employee_id || employee.employee_code;
+
     return (
-        <div className="flex flex-col min-h-0 space-y-4 pb-16">
-            <div className="flex flex-wrap items-center gap-3">
-                <button
-                    onClick={() => navigate('/employees')}
-                    className="p-2 hover:bg-slate-100 rounded-full transition-colors shrink-0"
-                    title="Back to Employees"
-                >
-                    <ArrowLeft size={20} className="text-slate-600" />
-                </button>
-                <div className="flex items-center gap-3.5 min-w-0">
-                    {(() => {
-                        const rawPhoto = employee.documents?.employee_photo || employee.documents?.photo;
-                        const photoUrl = typeof rawPhoto === 'string'
-                            ? rawPhoto
-                            : Array.isArray(rawPhoto)
-                                ? (rawPhoto[0]?.url || rawPhoto[0])
-                                : rawPhoto?.url;
-                        return photoUrl ? (
-                            <img
-                                src={getFileUrl(photoUrl)}
-                                alt=""
-                                className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-md ring-2 ring-primary-500/20 shrink-0"
+        <div className="flex flex-col min-h-0 max-w-7xl mx-auto space-y-5 pb-16 animate-fade-in">
+            {/* Executive Employee Dossier Hero Card */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl" />
+
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                    <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => navigate('/employees')}
+                            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 transition-all active:scale-95 shrink-0 cursor-pointer"
+                            title="Back to Employees"
+                            aria-label="Back to Employees"
+                        >
+                            <ArrowLeft size={19} />
+                        </button>
+
+                        <div className="relative shrink-0">
+                            {photoUrl && !photoError ? (
+                                <img
+                                    src={getFileUrl(photoUrl)}
+                                    alt=""
+                                    onError={() => setPhotoError(true)}
+                                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-white/80 shadow-lg"
+                                />
+                            ) : (
+                                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-primary-500 to-indigo-600 text-white font-black text-lg sm:text-xl flex items-center justify-center border-2 border-white/40 shadow-lg">
+                                    {(employee.first_name?.[0] || 'E')}{(employee.last_name?.[0] || '')}
+                                </div>
+                            )}
+                            <span
+                                className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full ring-2 ring-slate-900 ${
+                                    isActive ? 'bg-emerald-400' : 'bg-rose-400'
+                                }`}
                             />
-                        ) : (
-                            <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-primary-600 to-indigo-600 text-white font-bold text-sm flex items-center justify-center shadow-md shrink-0">
-                                {(employee.first_name?.[0] || 'E')}{(employee.last_name?.[0] || '')}
-                            </div>
-                        );
-                    })()}
-                    <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 truncate">
-                                {employee.first_name} {employee.last_name}
-                            </h1>
-                            <span className="font-mono text-xs sm:text-sm text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-lg">
-                                {employee.employee_code}
-                            </span>
                         </div>
-                        <p className="text-xs text-slate-500 truncate mt-0.5">
-                            {employee.designation || 'Staff'} • {employee.department || 'Operations'}
-                            {employee.father_name && ` • S/o ${employee.father_name}`}
-                        </p>
+
+                        <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">
+                                    {employee.first_name} {employee.last_name}
+                                </h1>
+                                <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-primary-500/25 text-sky-200 border border-primary-400/35">
+                                    {employee.employee_code}
+                                </span>
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    isActive
+                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                                        : 'bg-rose-500/20 text-rose-300 border-rose-400/35'
+                                }`}>
+                                    <span className={`status-dot-pulse ${isActive ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                                    {employee.employment_status || 'ACTIVE'}
+                                </span>
+                                {tenure && (
+                                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-200 border border-white/15">
+                                        <Calendar size={10} /> {tenure}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+                                <span className="inline-flex items-center gap-1">
+                                    <Briefcase size={12} className="text-sky-400" />
+                                    {employee.designation || 'Staff'}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                    <Building2 size={12} className="text-indigo-400" />
+                                    {employee.department || 'Operations'}
+                                </span>
+                                {employee.site_name && (
+                                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                                        <MapPin size={12} /> {employee.site_name}
+                                    </span>
+                                )}
+                                {employee.shift_name && (
+                                    <span className="hidden md:inline-flex items-center gap-1">
+                                        <Clock size={12} className="text-amber-300" /> {employee.shift_name}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-300/90">
+                                <span>Joined: <strong className="text-white font-mono">{formatJoiningDate(employee.date_of_joining)}</strong></span>
+                                {employee.mobile && (
+                                    <a href={`tel:${employee.mobile}`} className="inline-flex items-center gap-1 hover:text-white transition-colors">
+                                        <Phone size={11} className="text-emerald-400" /> {employee.mobile}
+                                    </a>
+                                )}
+                                {employee.email && (
+                                    <a href={`mailto:${employee.email}`} className="inline-flex items-center gap-1 hover:text-white transition-colors truncate max-w-xs">
+                                        <Mail size={11} className="text-sky-400" /> {employee.email}
+                                    </a>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                </div>
-                <div className="ml-auto flex flex-wrap items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => employeeService.downloadOshAppointmentLetter(employee.employee_id || employee.employee_code, employee.employee_code)}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
-                        title="Download Official OSH Code 2020 Annexure-I Appointment Letter"
-                    >
-                        <FileText size={15} />
-                        <span>Download OSH Appointment Letter (Annexure-I)</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => employeeService.downloadIntegrityAgreement(employee.employee_id || employee.employee_code, employee.employee_code)}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
-                        title="Download Integrity & Confidentiality Agreement (NDA)"
-                    >
-                        <ShieldCheck size={15} />
-                        <span>Download NDA / Integrity Agreement</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => employeeService.downloadStaffJoiningLetter(employee.employee_id || employee.employee_code, employee.employee_code)}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
-                        title="Download Official Staff Joining Letter (10 Terms + HR Signature)"
-                    >
-                        <FileCheck size={15} />
-                        <span>Download Staff Joining Letter</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => employeeService.downloadAssetHandoverForm(employee.employee_id || employee.employee_code, employee.employee_code)}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
-                        title="Download IT Asset Handover Form (Laptop / Devices)"
-                    >
-                        <Laptop size={15} />
-                        <span>Download Asset Handover Form</span>
-                    </button>
+
+                    {/* Top Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        {canResetPassword && (
+                            <button
+                                type="button"
+                                onClick={() => setShowResetModal(true)}
+                                className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
+                                title="Generate or reset temporary login password for this employee"
+                            >
+                                <KeyRound size={15} className="text-amber-300" />
+                                <span>Generate / Reset Password</span>
+                            </button>
+                        )}
+                        {canUpdate && (
+                            <button
+                                type="button"
+                                onClick={() => setShowEditModal(true)}
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md cursor-pointer"
+                            >
+                                <Edit size={15} />
+                                <span>Edit Profile</span>
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
 
-            <div className="flex-1 min-h-0 border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            {/* Official HR Letters, Statutory Agreements & Salary PDF Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 animate-stagger-1">
+                <button
+                    type="button"
+                    onClick={() => employeeService.downloadOshAppointmentLetter(empTarget, employee.employee_code)}
+                    className="enterprise-card card-glow-border p-3 text-left flex items-center gap-2.5 group cursor-pointer"
+                    title="Download Official OSH Code 2020 Annexure-I Appointment Letter"
+                >
+                    <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center group-hover:bg-sky-600 group-hover:text-white transition-colors shrink-0">
+                        <FileText size={16} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-xs font-bold text-slate-800 block truncate">OSH Appointment</span>
+                        <span className="text-[10px] text-slate-500 block truncate">Annexure-I PDF</span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => employeeService.downloadIntegrityAgreement(empTarget, employee.employee_code)}
+                    className="enterprise-card card-glow-border p-3 text-left flex items-center gap-2.5 group cursor-pointer"
+                    title="Download Integrity & Confidentiality Agreement (NDA)"
+                >
+                    <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0">
+                        <ShieldCheck size={16} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-xs font-bold text-slate-800 block truncate">NDA Agreement</span>
+                        <span className="text-[10px] text-slate-500 block truncate">Confidentiality PDF</span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => employeeService.downloadStaffJoiningLetter(empTarget, employee.employee_code)}
+                    className="enterprise-card card-glow-border p-3 text-left flex items-center gap-2.5 group cursor-pointer"
+                    title="Download Official Staff Joining Letter (10 Terms + HR Signature)"
+                >
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0">
+                        <FileCheck size={16} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-xs font-bold text-slate-800 block truncate">Joining Letter</span>
+                        <span className="text-[10px] text-slate-500 block truncate">Staff Appointment PDF</span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => employeeService.downloadAssetHandoverForm(empTarget, employee.employee_code)}
+                    className="enterprise-card card-glow-border p-3 text-left flex items-center gap-2.5 group cursor-pointer"
+                    title="Download IT Asset Handover Form (Laptop / Devices)"
+                >
+                    <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors shrink-0">
+                        <Laptop size={16} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-xs font-bold text-slate-800 block truncate">Asset Handover</span>
+                        <span className="text-[10px] text-slate-500 block truncate">IT Equipment PDF</span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => employeeService.downloadSalaryStructure(empTarget, employee.employee_code)}
+                    className="enterprise-card card-glow-border p-3 text-left flex items-center gap-2.5 group cursor-pointer col-span-2 sm:col-span-1"
+                    title="Download Employee Compensation & Salary Structure PDF"
+                >
+                    <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center group-hover:bg-violet-600 group-hover:text-white transition-colors shrink-0">
+                        <IndianRupee size={16} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="text-xs font-bold text-slate-800 block truncate">Salary Structure</span>
+                        <span className="text-[10px] text-slate-500 block truncate">CTC Breakup PDF</span>
+                    </div>
+                </button>
+            </div>
+
+            <div className="flex-1 min-h-0 border border-slate-200 rounded-2xl overflow-hidden shadow-sm bg-white animate-spring-up">
                 <EmployeeForm
                     initialData={employee}
                     isModal={false}
                     viewOnly={true}
                     onClose={() => navigate('/employees')}
-                    onSuccess={() => {
-                        toast.success("Changes saved");
-                    }}
+                    onSuccess={fetchEmployee}
                 />
             </div>
+
+            {showEditModal && (
+                <EmployeeForm
+                    initialData={employee}
+                    onClose={() => setShowEditModal(false)}
+                    onSuccess={() => {
+                        setShowEditModal(false);
+                        fetchEmployee();
+                    }}
+                />
+            )}
+
+            {showResetModal && (
+                <ResetPasswordModal
+                    initialEmployee={employee}
+                    onClose={() => setShowResetModal(false)}
+                    onSuccess={fetchEmployee}
+                />
+            )}
         </div>
     );
 };
