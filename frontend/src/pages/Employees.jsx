@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, User, Edit, Trash, Eye, UploadCloud, FileText, ShieldCheck, FileCheck, IndianRupee, Receipt, Download } from 'lucide-react';
+import { Plus, User, Edit, Trash, Eye, UploadCloud, Download } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
@@ -333,57 +333,15 @@ const Employees = () => {
                                         <div className="flex items-center gap-1.5">
                                             <button
                                                 onClick={() => navigate(`/employees/${emp.employee_code}`)}
-                                                className="p-1.5 text-slate-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg border border-slate-200"
-                                                title="View Profile Details"
+                                                className="p-1.5 text-slate-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg border border-slate-200 cursor-pointer"
+                                                title="View Profile"
                                             >
                                                 <Eye size={15} />
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => employeeService.downloadOshAppointmentLetter(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                className="p-1.5 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg border border-slate-200"
-                                                title="Download OSH Code Annexure-I Worker Appointment Letter"
-                                            >
-                                                <FileText size={15} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => employeeService.downloadIntegrityAgreement(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg border border-slate-200"
-                                                title="Download Integrity & Confidentiality Agreement (NDA)"
-                                            >
-                                                <ShieldCheck size={15} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => employeeService.downloadStaffJoiningLetter(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                className="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200"
-                                                title="Download Official Staff Joining Letter (10 Terms + HR Signature)"
-                                            >
-                                                <FileCheck size={15} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => employeeService.downloadSalaryStructure(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg border border-slate-200"
-                                                title="Download Official Salary Structure & CTC Annexure"
-                                            >
-                                                <IndianRupee size={15} />
-                                            </button>
-                                            {(emp.employment_status === 'TERMINATED' || emp.employment_status === 'RESIGNED' || emp.date_of_exit) && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => employeeService.downloadFnfSettlement(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                    className="p-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200"
-                                                    title="Download Official Full & Final (F&F) Settlement Statement"
-                                                >
-                                                    <Receipt size={15} />
-                                                </button>
-                                            )}
                                             {canUpdate && (
                                                 <button
                                                     onClick={() => handleEdit(emp)}
-                                                    className="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200"
+                                                    className="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200 cursor-pointer"
                                                     title="Edit Employee"
                                                 >
                                                     <Edit size={15} />
@@ -392,7 +350,7 @@ const Employees = () => {
                                             {canDelete && (
                                                 <button
                                                     onClick={() => handleDelete(emp.employee_id, emp.employee_code)}
-                                                    className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200"
+                                                    className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200 cursor-pointer"
                                                     title="Delete Employee"
                                                 >
                                                     <Trash size={15} />
@@ -470,57 +428,15 @@ const Employees = () => {
                                                 <div className="flex justify-end gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
                                                     <button
                                                         onClick={() => navigate(`/employees/${emp.employee_code}`)}
-                                                        className="p-1.5 text-slate-500 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors btn-press"
-                                                        title="View Profile Details"
+                                                        className="p-1.5 text-slate-500 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors btn-press cursor-pointer"
+                                                        title="View Profile"
                                                     >
                                                         <Eye size={16} />
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => employeeService.downloadOshAppointmentLetter(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                        className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors btn-press"
-                                                        title="Download OSH Code Annexure-I Worker Appointment Letter"
-                                                    >
-                                                        <FileText size={16} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => employeeService.downloadIntegrityAgreement(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                        className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors btn-press"
-                                                        title="Download Integrity & Confidentiality Agreement (NDA)"
-                                                    >
-                                                        <ShieldCheck size={16} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => employeeService.downloadStaffJoiningLetter(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                        className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors btn-press"
-                                                        title="Download Official Staff Joining Letter (10 Terms + HR Signature)"
-                                                    >
-                                                        <FileCheck size={16} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => employeeService.downloadSalaryStructure(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                        className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors btn-press"
-                                                        title="Download Official Salary Structure & CTC Annexure"
-                                                    >
-                                                        <IndianRupee size={16} />
-                                                    </button>
-                                                    {(emp.employment_status === 'TERMINATED' || emp.employment_status === 'RESIGNED' || emp.date_of_exit) && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => employeeService.downloadFnfSettlement(emp.employee_id || emp.employee_code, emp.employee_code)}
-                                                            className="p-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors btn-press"
-                                                            title="Download Official Full & Final (F&F) Settlement Statement"
-                                                        >
-                                                            <Receipt size={16} />
-                                                        </button>
-                                                    )}
                                                     {canUpdate && (
                                                         <button
                                                             onClick={() => handleEdit(emp)}
-                                                            className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors btn-press"
+                                                            className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors btn-press cursor-pointer"
                                                             title="Edit Employee"
                                                         >
                                                             <Edit size={16} />
@@ -529,7 +445,7 @@ const Employees = () => {
                                                     {canDelete && (
                                                         <button
                                                             onClick={() => handleDelete(emp.employee_id, emp.employee_code)}
-                                                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors btn-press"
+                                                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors btn-press cursor-pointer"
                                                             title="Delete Employee"
                                                         >
                                                             <Trash size={16} />
