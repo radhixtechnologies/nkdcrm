@@ -423,7 +423,7 @@ const Sites = () => {
 
                 {/* Action Buttons Row */}
                 <div className="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-white/10 flex-wrap">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <button
                             type="button"
                             onClick={() => window.print()}
@@ -432,6 +432,13 @@ const Sites = () => {
                         >
                             <Printer size={14} /> Print Summary
                         </button>
+                        <Link
+                            to="/site-shift?tab=shifts"
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 hover:text-white text-xs font-bold border border-amber-400/35 transition-all"
+                            title="Generate or manage employee shifts and assignments"
+                        >
+                            <Clock size={14} className="text-amber-300" /> Generate / Manage Shifts
+                        </Link>
                     </div>
 
                     {canCreate && (

@@ -92,7 +92,7 @@ const Attendance = () => {
                         `}
                         >
                             <Clock size={18} />
-                            Shift Configuration
+                            Shifts &amp; Generator
                         </button>
                     )}
 
