@@ -301,74 +301,103 @@ const invoiceService = {
         let status = data.status !== undefined ? data.status : ex.status;
         if (receivedInBank >= (netReceivable - 10) && receivedInBank > 0) {
             status = 'PAID';
-        } else if (receivedInBank > 0 && status !== 'PAID') {
+        } else if (receivedInBank > 0 && status !== 'PAID' && status !== 'OVERDUE') {
             status = 'PARTIAL';
         }
 
-        const res = await db.query(`
-            UPDATE invoices SET
-                client_id = $1,
-                site_id = $2,
-                billing_month = $3,
-                billing_year = $4,
-                po_number = $5,
-                po_date = $6,
-                ra_number = $7,
-                subtotal = $8,
-                cgst = $9,
-                sgst = $10,
-                igst = $11,
-                tax_amount = $12,
-                tds_rate = $13,
-                tds_amount = $14,
-                total_amount = $15,
-                net_receivable = $16,
-                received_in_bank = $17,
-                bank_received_date = $18,
-                transfer_date = $19,
-                retention_amount = $20,
-                status = $21,
-                issue_date = $22,
-                due_date = $23,
-                paid_date = CASE WHEN $21 = 'PAID' THEN COALESCE($18, paid_date, CURRENT_DATE) ELSE paid_date END,
-                notes = $24,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE invoice_id = $25
-            RETURNING *,
-              TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date,
-              TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date,
-              TO_CHAR(paid_date, 'YYYY-MM-DD') AS paid_date,
-              TO_CHAR(po_date, 'YYYY-MM-DD') AS po_date,
-              TO_CHAR(bank_received_date, 'YYYY-MM-DD') AS bank_received_date,
-              TO_CHAR(transfer_date, 'YYYY-MM-DD') AS transfer_date
-        `, [
-            data.client_id !== undefined ? cleanInt(data.client_id) : ex.client_id,
-            data.site_id !== undefined ? cleanInt(data.site_id) : ex.site_id,
-            data.billing_month !== undefined ? (parseInt(data.billing_month, 10) || ex.billing_month) : ex.billing_month,
-            data.billing_year !== undefined ? (parseInt(data.billing_year, 10) || ex.billing_year) : ex.billing_year,
-            data.po_number !== undefined ? data.po_number : ex.po_number,
-            data.po_date !== undefined ? cleanDate(data.po_date) : cleanDate(ex.po_date),
-            data.ra_number !== undefined ? data.ra_number : ex.ra_number,
-            subtotal,
-            cgst,
-            sgst,
-            igst,
-            taxAmount,
-            tdsRate,
-            tdsAmount,
-            totalAmount,
-            netReceivable,
-            receivedInBank,
-            data.bank_received_date !== undefined ? cleanDate(data.bank_received_date) : cleanDate(ex.bank_received_date),
-            data.transfer_date !== undefined ? cleanDate(data.transfer_date) : cleanDate(ex.transfer_date),
-            retentionAmount,
-            status,
-            data.issue_date !== undefined ? (cleanDate(data.issue_date) || cleanDate(ex.issue_date) || new Date().toISOString().slice(0, 10)) : cleanDate(ex.issue_date),
-            data.due_date !== undefined ? cleanDate(data.due_date) : cleanDate(ex.due_date),
-            data.notes !== undefined ? (data.notes || null) : ex.notes,
-            invoiceId
-        ]);
-        return res.rows[0];
+        const istNowStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const invoiceNumber = (data.invoice_number !== undefined && String(data.invoice_number).trim() !== '')
+            ? String(data.invoice_number).trim()
+            : ex.invoice_number;
+        const bankReceivedDate = data.bank_received_date !== undefined
+            ? cleanDate(data.bank_received_date)
+            : cleanDate(ex.bank_received_date);
+        const existingPaidDate = cleanDate(ex.paid_date);
+        const paidDate = data.paid_date !== undefined
+            ? cleanDate(data.paid_date)
+            : (status === 'PAID'
+                ? (bankReceivedDate || existingPaidDate || istNowStr)
+                : (status === 'PENDING' && receivedInBank <= 0 ? null : existingPaidDate));
+        const issueDate = data.issue_date !== undefined
+            ? (cleanDate(data.issue_date) || cleanDate(ex.issue_date) || istNowStr)
+            : cleanDate(ex.issue_date);
+
+        try {
+            const res = await db.query(`
+                UPDATE invoices SET
+                    invoice_number = $1,
+                    client_id = $2,
+                    site_id = $3,
+                    billing_month = $4,
+                    billing_year = $5,
+                    po_number = $6,
+                    po_date = $7,
+                    ra_number = $8,
+                    subtotal = $9,
+                    cgst = $10,
+                    sgst = $11,
+                    igst = $12,
+                    tax_amount = $13,
+                    tds_rate = $14,
+                    tds_amount = $15,
+                    total_amount = $16,
+                    net_receivable = $17,
+                    received_in_bank = $18,
+                    bank_received_date = $19,
+                    transfer_date = $20,
+                    retention_amount = $21,
+                    status = $22,
+                    issue_date = $23,
+                    due_date = $24,
+                    paid_date = $25,
+                    notes = $26,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE invoice_id = $27
+                RETURNING *,
+                  TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date,
+                  TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date,
+                  TO_CHAR(paid_date, 'YYYY-MM-DD') AS paid_date,
+                  TO_CHAR(po_date, 'YYYY-MM-DD') AS po_date,
+                  TO_CHAR(bank_received_date, 'YYYY-MM-DD') AS bank_received_date,
+                  TO_CHAR(transfer_date, 'YYYY-MM-DD') AS transfer_date
+            `, [
+                invoiceNumber,
+                data.client_id !== undefined ? cleanInt(data.client_id) : ex.client_id,
+                data.site_id !== undefined ? cleanInt(data.site_id) : ex.site_id,
+                data.billing_month !== undefined ? (parseInt(data.billing_month, 10) || ex.billing_month) : ex.billing_month,
+                data.billing_year !== undefined ? (parseInt(data.billing_year, 10) || ex.billing_year) : ex.billing_year,
+                data.po_number !== undefined ? (data.po_number || null) : ex.po_number,
+                data.po_date !== undefined ? cleanDate(data.po_date) : cleanDate(ex.po_date),
+                data.ra_number !== undefined ? (data.ra_number || null) : ex.ra_number,
+                subtotal,
+                cgst,
+                sgst,
+                igst,
+                taxAmount,
+                tdsRate,
+                tdsAmount,
+                totalAmount,
+                netReceivable,
+                receivedInBank,
+                bankReceivedDate,
+                data.transfer_date !== undefined ? cleanDate(data.transfer_date) : cleanDate(ex.transfer_date),
+                retentionAmount,
+                status,
+                issueDate,
+                data.due_date !== undefined ? cleanDate(data.due_date) : cleanDate(ex.due_date),
+                paidDate,
+                data.notes !== undefined ? (data.notes || null) : ex.notes,
+                invoiceId
+            ]);
+            return res.rows[0];
+        } catch (err) {
+            if (err.code === '23505') {
+                const dup = new Error(`Invoice number "${invoiceNumber}" already exists`);
+                dup.status = 409;
+                throw dup;
+            }
+            throw err;
+        }
     },
 
     async deleteInvoice(invoiceId, user = null, req = null) {
@@ -409,6 +438,12 @@ const invoiceService = {
         const netRec = parseFloat(inv.net_receivable) || parseFloat(inv.total_amount) || 0;
         const status = recAmount >= (netRec - 10) && recAmount > 0 ? 'PAID' : (recAmount > 0 ? 'PARTIAL' : inv.status);
 
+        const istNowStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const bankReceivedDate = cleanDate(paymentData.bank_received_date);
+        const paidDate = status === 'PAID'
+            ? (bankReceivedDate || cleanDate(inv.paid_date) || istNowStr)
+            : cleanDate(inv.paid_date);
+
         const query = `
             UPDATE invoices SET
                 received_in_bank = $1,
@@ -416,10 +451,10 @@ const invoiceService = {
                 transfer_date = $3,
                 payment_mode = COALESCE($4, payment_mode),
                 status = $5,
-                paid_date = CASE WHEN $5 = 'PAID' THEN COALESCE($2, CURRENT_DATE) ELSE paid_date END,
-                notes = COALESCE($6, notes),
+                paid_date = $6,
+                notes = COALESCE($7, notes),
                 updated_at = CURRENT_TIMESTAMP
-            WHERE invoice_id = $7
+            WHERE invoice_id = $8
             RETURNING *,
               TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date,
               TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date,
@@ -430,10 +465,11 @@ const invoiceService = {
         `;
         const res = await db.query(query, [
             recAmount,
-            cleanDate(paymentData.bank_received_date),
+            bankReceivedDate,
             cleanDate(paymentData.transfer_date),
             paymentData.payment_mode || 'BANK_TRANSFER',
             status,
+            paidDate,
             paymentData.notes || null,
             invoiceId
         ]);
@@ -441,13 +477,15 @@ const invoiceService = {
     },
 
     async updateInvoiceStatus(invoiceId, status, paymentDetails = {}) {
+        const istNowStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const paidDate = status === 'PAID' ? istNowStr : null;
         const query = `
             UPDATE invoices SET
                 status = $1,
-                paid_date = CASE WHEN $1 = 'PAID' THEN CURRENT_DATE ELSE NULL END,
-                payment_mode = COALESCE($2, payment_mode),
+                paid_date = $2,
+                payment_mode = COALESCE($3, payment_mode),
                 updated_at = CURRENT_TIMESTAMP
-            WHERE invoice_id = $3
+            WHERE invoice_id = $4
             RETURNING *,
               TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date,
               TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date,
@@ -456,7 +494,7 @@ const invoiceService = {
               TO_CHAR(bank_received_date, 'YYYY-MM-DD') AS bank_received_date,
               TO_CHAR(transfer_date, 'YYYY-MM-DD') AS transfer_date
         `;
-        const res = await db.query(query, [status, paymentDetails.payment_mode || null, invoiceId]);
+        const res = await db.query(query, [status, paidDate, paymentDetails.payment_mode || null, invoiceId]);
         if (res.rows.length === 0) {
             const err = new Error('Invoice not found');
             err.status = 404;

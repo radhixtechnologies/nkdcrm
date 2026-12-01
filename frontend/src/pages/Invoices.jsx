@@ -114,6 +114,7 @@ const Invoices = () => {
     // Modals & editing states
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
     const [editingInvoice, setEditingInvoice] = useState(null);
+    const [savingInvoice, setSavingInvoice] = useState(false);
     const [showClientModal, setShowClientModal] = useState(false);
     const [editingClient, setEditingClient] = useState(null);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -237,6 +238,8 @@ const Invoices = () => {
 
     const handleSaveInvoice = async (e) => {
         e.preventDefault();
+        if (savingInvoice) return;
+        setSavingInvoice(true);
         try {
             const payload = {
                 ...invoiceForm,
@@ -249,7 +252,7 @@ const Invoices = () => {
 
             if (editingInvoice) {
                 await invoiceService.updateInvoice(editingInvoice.invoice_id, payload);
-                toast.success(`Invoice ${editingInvoice.invoice_number} updated!`);
+                toast.success(`Invoice ${payload.invoice_number || editingInvoice.invoice_number} updated!`);
             } else {
                 await invoiceService.createInvoice(payload);
                 toast.success('Invoice generated successfully!');
@@ -259,7 +262,9 @@ const Invoices = () => {
             setInvoiceForm(defaultInvoiceForm());
             loadData();
         } catch (err) {
-            toast.error(extractApiError(err, 'Failed to save invoice'));
+            toast.error(extractApiError(err, 'Failed to save invoice'), { id: 'invoice-save-err' });
+        } finally {
+            setSavingInvoice(false);
         }
     };
 
@@ -1245,9 +1250,9 @@ const Invoices = () => {
                                 )}
 
                                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                                    <button type="button" onClick={() => setShowInvoiceModal(false)} className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
-                                    <button type="submit" className="px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
-                                        {editingInvoice ? 'Save Changes' : 'Generate Invoice'}
+                                    <button type="button" onClick={() => setShowInvoiceModal(false)} className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
+                                    <button type="submit" disabled={savingInvoice} className="px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 disabled:opacity-60 cursor-pointer">
+                                        {savingInvoice ? 'Saving...' : editingInvoice ? 'Save Changes' : 'Generate Invoice'}
                                     </button>
                                 </div>
                             </form>
