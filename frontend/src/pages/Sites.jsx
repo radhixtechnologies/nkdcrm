@@ -46,8 +46,8 @@ const SiteFormModal = ({ onClose, onSuccess, initialData = null }) => {
             license_authority: initialData?.license_authority || '',
         },
         validationSchema: Yup.object({
-            site_code: Yup.string().required('Required').max(20, 'Max 20 chars'),
-            site_name: Yup.string().required('Required').max(100, 'Max 100 chars'),
+            site_code: Yup.string().required('Required').max(50, 'Max 50 chars'),
+            site_name: Yup.string().required('Required').max(150, 'Max 150 chars'),
             city: Yup.string().required('Required'),
             state: Yup.string().required('Required'),
             pincode: Yup.string().nullable().test('pincode-format', 'Must be 6 digits', val => !val || /^\d{6}$/.test(String(val).trim())),
@@ -89,12 +89,18 @@ const SiteFormModal = ({ onClose, onSuccess, initialData = null }) => {
                 <form onSubmit={formik.handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                            <label className="text-xs font-semibold text-slate-600 uppercase">Site Code *</label>
+                            <div className="flex items-center justify-between gap-2">
+                                <label className="text-xs font-semibold text-slate-600 uppercase">Site Code *</label>
+                                <span className="text-[10px] font-mono text-slate-400">
+                                    {(formik.values.site_code || '').length}/50
+                                </span>
+                            </div>
                             <input
                                 type="text"
+                                maxLength={50}
                                 {...formik.getFieldProps('site_code')}
                                 className="w-full rounded-lg border-slate-300 px-3 py-2 text-sm focus:ring-primary-500 focus:border-primary-500 border"
-                                placeholder="e.g. PNQ01"
+                                placeholder="e.g. ADANI WATER 62/22 MLD"
                             />
                             {formik.touched.site_code && formik.errors.site_code && <p className="text-xs text-red-500">{formik.errors.site_code}</p>}
                         </div>
