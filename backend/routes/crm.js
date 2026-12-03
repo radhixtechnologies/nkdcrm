@@ -34,6 +34,7 @@ const assetService = require('../services/assetService');
 const aiService = require('../services/aiService');
 const dprService = require('../services/dprService');
 const dprLockService = require('../services/dprLockService');
+const dprNotificationService = require('../services/dprNotificationService');
 const trenchDewateringService = require('../services/trenchDewateringService');
 const procurementService = require('../services/procurementService');
 const siteOperationsService = require('../services/siteOperationsService');
@@ -2529,10 +2530,53 @@ router.get('/ai/compliance-prediction', requireAnyPermission('REPORTS.can_view',
 // ==========================================
 // DPR (DAILY PROGRESS REPORT) ROUTES
 // ==========================================
+const requireDprAdminReviewer = async (req, res, next) => {
+    try {
+        const roleCode = String(req.user?.roleCode || '').toUpperCase();
+        if (roleCode === 'SUPER_ADMIN' || roleCode === 'HR_ADMIN') {
+            return next();
+        }
+        const hasApprove = await checkUserPermission(req.user, 'DPR', 'can_approve');
+        if (hasApprove) return next();
+        return res.status(403).json({
+            success: false,
+            message: 'Only Admin or Super Admin can access DPR Admin Review & Notifications.'
+        });
+    } catch (err) {
+        return next(err);
+    }
+};
+
 router.get('/dpr', requirePermission('DPR', 'can_view'), async (req, res, next) => {
     try {
         const { site_id, search, start_date, end_date, approval_status } = req.query;
         return sendData(res, await dprService.getAllDprs({ site_id, search, start_date, end_date, approval_status, user: req.user }));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.get('/dpr/notifications', requirePermission('DPR', 'can_view'), requireDprAdminReviewer, async (req, res, next) => {
+    try {
+        const { limit, unread_only, site_id } = req.query;
+        const data = await dprNotificationService.getNotificationsForAdmin({
+            userId: req.user?.userId,
+            limit,
+            unreadOnly: String(unread_only) === 'true',
+            siteId: site_id || 'ALL'
+        });
+        return sendData(res, data);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/dpr/notifications/mark-read', requirePermission('DPR', 'can_view'), requireDprAdminReviewer, async (req, res, next) => {
+    try {
+        const { notificationIds, all, dprId } = req.body || {};
+        const result = await dprNotificationService.markRead({
+            userId: req.user?.userId,
+            notificationIds,
+            all: Boolean(all),
+            dprId
+        });
+        return sendData(res, result);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2662,6 +2706,23 @@ router.post('/dpr/:id(\\d+)/reject', requirePermission('DPR', 'can_approve'), as
     try {
         const { remarks } = req.body || {};
         return sendData(res, await dprService.rejectDpr(req.params.id, { remarks }, req.user, req));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.get('/dpr/:id(\\d+)/reviews', requirePermission('DPR', 'can_view'), async (req, res, next) => {
+    try {
+        return sendData(res, await dprNotificationService.getReviewsByDprId(req.params.id));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/dpr/:id(\\d+)/review', requirePermission('DPR', 'can_view'), requireDprAdminReviewer, async (req, res, next) => {
+    try {
+        const { reviewStatus, reviewNote, actionMode } = req.body || {};
+        return sendData(
+            res,
+            await dprNotificationService.addReview(req.params.id, { reviewStatus, reviewNote, actionMode }, req.user, req),
+            201
+        );
     } catch (error) { return sendError(next, error); }
 });
 

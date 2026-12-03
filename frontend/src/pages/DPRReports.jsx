@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     ClipboardList, Plus, Search, Download, Building2, Users,
     AlertTriangle, CheckCircle2, Trash2, Edit2, X, DollarSign, Droplets,
-    FileSpreadsheet, Lock, Eye
+    FileSpreadsheet, Lock, Eye, Bell, MessageSquare
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import dprService from '../services/dprService';
@@ -11,6 +11,8 @@ import trenchDewateringService from '../services/trenchDewateringService';
 import TrenchDewateringRegister from '../components/dpr/TrenchDewateringRegister';
 import DprExcelGrid from '../components/dpr/DprExcelGrid';
 import DprLiveSheetHub from '../components/dpr/DprLiveSheetHub';
+import DprNotificationsDrawer from '../components/dpr/DprNotificationsDrawer';
+import DprReviewModal from '../components/dpr/DprReviewModal';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
@@ -71,6 +73,7 @@ const DPRReports = () => {
         hasPermission('DPR', 'can_approve') &&
         !['SITE_MANAGER', 'SAFETY_INCHARGE', 'EMPLOYEE', 'CLIENT_LOGIN'].includes(roleCode)
     );
+    const isAdminReviewer = roleCode === 'SUPER_ADMIN' || roleCode === 'HR_ADMIN' || canApproveDpr;
     const canExport = hasPermission('DPR', 'can_export') || canCreate || canUpdate;
 
     const [activeMainTab, setActiveMainTab] = useState('dpr');
@@ -80,6 +83,11 @@ const DPRReports = () => {
     const [selectedSiteId, setSelectedSiteId] = useState('ALL');
     const [searchTerm, setSearchTerm] = useState('');
     const [loading, setLoading] = useState(true);
+    const [notifications, setNotifications] = useState([]);
+    const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+    const [loadingNotifications, setLoadingNotifications] = useState(false);
+    const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
+    const [reviewModalDpr, setReviewModalDpr] = useState(null);
 
     // Modal state for creating / editing DPR
     const [showDprModal, setShowDprModal] = useState(false);
@@ -87,6 +95,21 @@ const DPRReports = () => {
     const [saving, setSaving] = useState(false);
     const [selectedDprForView, setSelectedDprForView] = useState(null);
     const [formData, setFormData] = useState(createEmptyForm);
+
+    const loadNotifications = useCallback(async () => {
+        if (!isAdminReviewer) return;
+        setLoadingNotifications(true);
+        try {
+            const res = await dprService.getNotifications({ site_id: selectedSiteId, limit: 50 });
+            const payload = res.data?.data || res.data || {};
+            setNotifications(payload.notifications || []);
+            setUnreadNotifCount(payload.unread_count || 0);
+        } catch {
+            // Silent fail on notification background load
+        } finally {
+            setLoadingNotifications(false);
+        }
+    }, [isAdminReviewer, selectedSiteId]);
 
     const loadData = useCallback(async () => {
         setLoading(true);
@@ -109,13 +132,16 @@ const DPRReports = () => {
                 }
                 return dprList[0] || null;
             });
+            if (isAdminReviewer) {
+                loadNotifications();
+            }
         } catch (err) {
             console.error('Failed to load DPRs:', err);
             toast.error(extractApiError(err, 'Failed to load DPR records'));
         } finally {
             setLoading(false);
         }
-    }, [selectedSiteId]);
+    }, [selectedSiteId, isAdminReviewer, loadNotifications]);
 
     useEffect(() => {
         loadData();
@@ -368,6 +394,25 @@ const DPRReports = () => {
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
+                    {isAdminReviewer && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowNotificationsDrawer(true);
+                                loadNotifications();
+                            }}
+                            className="relative inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 shadow-xs cursor-pointer"
+                            title="View DPR Updates & Activity Notifications"
+                        >
+                            <Bell size={16} className={unreadNotifCount > 0 ? 'text-amber-600 animate-pulse' : 'text-slate-600'} />
+                            <span>DPR Alerts</span>
+                            {unreadNotifCount > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none">
+                                    {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                                </span>
+                            )}
+                        </button>
+                    )}
                     {activeMainTab === 'dpr' && canCreate && (
                         <button
                             type="button"
@@ -674,6 +719,15 @@ const DPRReports = () => {
                                                     ? 'Approved • In Site Folder'
                                                     : (activeDpr.reapproval_required ? `Re-Edit Pending (Rev #${activeDpr.revision_no || 2})` : activeDpr.approval_status)}
                                             </span>
+                                            {isAdminReviewer && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setReviewModalDpr(activeDpr)}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-500/25 hover:bg-teal-500/35 border border-teal-400/40 text-teal-100 text-xs font-bold transition-colors cursor-pointer"
+                                                >
+                                                    <MessageSquare size={14} /> Review{activeDpr.review_count > 0 ? ` (${activeDpr.review_count})` : ''}
+                                                </button>
+                                            )}
                                             {canApproveDpr && String(activeDpr.approval_status || 'APPROVED').toUpperCase() !== 'APPROVED' && (
                                                 <button
                                                     type="button"
@@ -1261,6 +1315,48 @@ const DPRReports = () => {
                     </div>
                 </ModalPortal>
             )}
+            <DprNotificationsDrawer
+                isOpen={showNotificationsDrawer}
+                onClose={() => setShowNotificationsDrawer(false)}
+                notifications={notifications}
+                unreadCount={unreadNotifCount}
+                loading={loadingNotifications}
+                onRefresh={loadNotifications}
+                onMarkAllRead={async () => {
+                    await dprService.markNotificationsRead({ all: true }).catch(() => {});
+                    setNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+                    setUnreadNotifCount(0);
+                    toast.success('All DPR notifications marked as read');
+                }}
+                onSelectNotification={async (n) => {
+                    if (!n.is_read) {
+                        dprService.markNotificationsRead({ notificationIds: [n.notification_id] }).catch(() => {});
+                        setNotifications((prev) => prev.map((x) => (x.notification_id === n.notification_id ? { ...x, is_read: true } : x)));
+                        setUnreadNotifCount((prev) => Math.max(0, prev - 1));
+                    }
+                    if (n.dpr_id && n.current_approval_status !== 'DELETED') {
+                        setShowNotificationsDrawer(false);
+                        setActiveMainTab('dpr');
+                        const match = dprs.find((d) => d.dpr_id === n.dpr_id);
+                        if (match) setSelectedDprForView(match);
+                        else {
+                            const res = await dprService.getDprById(n.dpr_id).catch(() => null);
+                            if (res?.data?.data) setSelectedDprForView(res.data.data);
+                        }
+                    }
+                }}
+            />
+
+            <DprReviewModal
+                isOpen={Boolean(reviewModalDpr)}
+                onClose={() => setReviewModalDpr(null)}
+                dpr={reviewModalDpr}
+                canApprove={canApproveDpr}
+                onReviewed={() => {
+                    loadData();
+                    loadNotifications();
+                }}
+            />
         </div>
     );
 };

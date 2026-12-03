@@ -5,7 +5,7 @@ import {
     Phone, Mail, MapPin, Users, Droplets, Activity, ExternalLink,
     Folder, FolderOpen, Calendar, Image as ImageIcon, FileSpreadsheet,
     ChevronRight, ChevronDown, Sparkles, UploadCloud, Eye, Lock, Unlock,
-    ShieldCheck, Copy, XCircle
+    ShieldCheck, Copy, XCircle, Bell, MessageSquare
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import siteOperationsService from '../services/siteOperationsService';
@@ -17,6 +17,8 @@ import TrenchDewateringRegister from '../components/dpr/TrenchDewateringRegister
 import DprExcelGrid from '../components/dpr/DprExcelGrid';
 import DprLiveSheetHub from '../components/dpr/DprLiveSheetHub';
 import DprLockPolicyModal from '../components/dpr/DprLockPolicyModal';
+import DprNotificationsDrawer from '../components/dpr/DprNotificationsDrawer';
+import DprReviewModal from '../components/dpr/DprReviewModal';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError, getFileUrl } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
@@ -180,6 +182,7 @@ const DPRManagementHub = () => {
         hasPermission('DPR', 'can_approve') &&
         !['SITE_MANAGER', 'SAFETY_INCHARGE', 'EMPLOYEE', 'CLIENT_LOGIN'].includes(roleCode)
     );
+    const isAdminReviewer = isSuperAdmin || roleCode === 'HR_ADMIN' || canApproveDpr;
     const canExport = hasPermission('DPR', 'can_export') || canCreate || canUpdate;
     const canUpdateVendorScope = canUpdate || hasPermission('VENDORS', 'can_update');
     const canDeleteVendor = canDelete || hasPermission('VENDORS', 'can_delete');
@@ -199,6 +202,11 @@ const DPRManagementHub = () => {
     const [processingApprovalId, setProcessingApprovalId] = useState(null);
     const [rejectModalDpr, setRejectModalDpr] = useState(null);
     const [rejectRemarks, setRejectRemarks] = useState('');
+    const [dprNotifications, setDprNotifications] = useState([]);
+    const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+    const [loadingNotifications, setLoadingNotifications] = useState(false);
+    const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
+    const [reviewModalDpr, setReviewModalDpr] = useState(null);
 
     // Module 1: DPR State
     const [dprs, setDprs] = useState([]);
@@ -277,6 +285,21 @@ const DPRManagementHub = () => {
         }
     }, [selectedSiteId]);
 
+    const loadNotifications = useCallback(async () => {
+        if (!isAdminReviewer) return;
+        setLoadingNotifications(true);
+        try {
+            const res = await dprService.getNotifications({ site_id: selectedSiteId, limit: 50 });
+            const payload = res.data?.data || res.data || {};
+            setDprNotifications(payload.notifications || []);
+            setUnreadNotifCount(payload.unread_count || 0);
+        } catch {
+            // Leave silent on background notification poll
+        } finally {
+            setLoadingNotifications(false);
+        }
+    }, [isAdminReviewer, selectedSiteId]);
+
     const loadDprs = useCallback(async () => {
         setLoading(true);
         try {
@@ -289,12 +312,56 @@ const DPRManagementHub = () => {
                 }
                 return list[0] || null;
             });
+            if (isAdminReviewer) {
+                loadNotifications();
+            }
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to load DPR records'));
         } finally {
             setLoading(false);
         }
-    }, [selectedSiteId]);
+    }, [selectedSiteId, isAdminReviewer, loadNotifications]);
+
+    const handleMarkAllNotificationsRead = async () => {
+        try {
+            await dprService.markNotificationsRead({ all: true });
+            setDprNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+            setUnreadNotifCount(0);
+            toast.success('All DPR notifications marked as read');
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to mark notifications read'));
+        }
+    };
+
+    const handleSelectNotification = async (notif) => {
+        if (!notif) return;
+        if (!notif.is_read) {
+            dprService.markNotificationsRead({ notificationIds: [notif.notification_id] }).catch(() => {});
+            setDprNotifications((prev) => prev.map((n) => (
+                n.notification_id === notif.notification_id ? { ...n, is_read: true } : n
+            )));
+            setUnreadNotifCount((prev) => Math.max(0, prev - 1));
+        }
+        if (notif.dpr_id && notif.current_approval_status !== 'DELETED') {
+            setShowNotificationsDrawer(false);
+            setActiveTab('dpr');
+            setDprSubTab('reports');
+            setDprStatusFilter('ALL');
+            setDprDateFilter('');
+            const existing = dprs.find((d) => d.dpr_id === notif.dpr_id);
+            if (existing) {
+                setSelectedDprForView(existing);
+            } else {
+                try {
+                    const res = await dprService.getDprById(notif.dpr_id);
+                    const full = res.data?.data || res.data;
+                    if (full) setSelectedDprForView(full);
+                } catch {
+                    // Ignore missing deleted item
+                }
+            }
+        }
+    };
 
     const loadArchive = useCallback(async () => {
         setLoadingArchive(true);
@@ -1166,6 +1233,27 @@ const DPRManagementHub = () => {
                             <span>Excel Live Sheet</span>
                         </button>
 
+                        {/* Admin & Super Admin DPR Notification Bell */}
+                        {isAdminReviewer && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowNotificationsDrawer(true);
+                                    loadNotifications();
+                                }}
+                                className="relative inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-bold transition-all active:scale-95 cursor-pointer"
+                                title="View DPR Updates & Activity Notifications"
+                            >
+                                <Bell size={16} className={unreadNotifCount > 0 ? 'text-amber-300 animate-pulse' : 'text-slate-200'} />
+                                <span className="hidden sm:inline">Alerts</span>
+                                {unreadNotifCount > 0 && (
+                                    <span className="px-1.5 py-0.5 min-w-[20px] rounded-full bg-rose-500 text-white text-[10px] font-black leading-none text-center shadow-sm">
+                                        {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                                    </span>
+                                )}
+                            </button>
+                        )}
+
                         {/* Lock Policy Control for Super Admin */}
                         {isSuperAdmin && (
                             <button
@@ -1500,6 +1588,37 @@ const DPRManagementHub = () => {
                         </button>
                     </div>
 
+                    {isAdminReviewer && unreadNotifCount > 0 && (
+                        <div className="bg-indigo-50/95 border border-indigo-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+                            <div className="flex items-center gap-2.5 text-xs text-indigo-950 min-w-0">
+                                <div className="relative w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                                    <Bell size={15} className="animate-pulse" />
+                                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                                        {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                                    </span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="font-extrabold">
+                                        {unreadNotifCount} New DPR Update{unreadNotifCount === 1 ? '' : 's'} for Review:
+                                    </span>{' '}
+                                    <span className="text-indigo-900 truncate block sm:inline">
+                                        {(dprNotifications.find((n) => !n.is_read) || dprNotifications[0])?.title || 'Click View Updates to inspect recent site team changes'}
+                                    </span>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowNotificationsDrawer(true);
+                                    loadNotifications();
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs shrink-0 cursor-pointer"
+                            >
+                                <Bell size={13} /> View Updates ({unreadNotifCount})
+                            </button>
+                        </div>
+                    )}
+
                     {lockPolicy?.enabled && (
                         <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
                             <div className="flex items-center gap-2.5 text-xs text-amber-950">
@@ -1654,7 +1773,18 @@ const DPRManagementHub = () => {
                                                         <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-400">
                                                             <span className="text-emerald-600 font-semibold">Manpower: {itemManpower}</span>
                                                             <div className="flex items-center gap-1.5">
-                                                                {canCreate && (
+                                                                {isAdminReviewer && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setReviewModalDpr(selectedDprForView)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer"
+                                                        title="Add or view Admin / Super Admin Review Notes on this DPR"
+                                                    >
+                                                        <MessageSquare size={14} />
+                                                        <span>Review{selectedDprForView.review_count > 0 ? ` (${selectedDprForView.review_count})` : ''}</span>
+                                                    </button>
+                                                )}
+                                                {canCreate && (
                                                                     <button
                                                                         type="button"
                                                                         onClick={(e) => openNextDayDpr(item, e)}
@@ -1767,6 +1897,17 @@ const DPRManagementHub = () => {
                                                         )}
                                                     </>
                                                 )}
+                                                {isAdminReviewer && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setReviewModalDpr(selectedDprForView)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer"
+                                                        title="Add or view Admin / Super Admin Review Notes on this DPR"
+                                                    >
+                                                        <MessageSquare size={14} />
+                                                        <span>Review{selectedDprForView.review_count > 0 ? ` (${selectedDprForView.review_count})` : ''}</span>
+                                                    </button>
+                                                )}
                                                 {canCreate && (
                                                     <button
                                                         type="button"
@@ -1847,6 +1988,55 @@ const DPRManagementHub = () => {
                                                         <p className="text-[11px] opacity-90">Note: {selectedDprForView.approval_remarks}</p>
                                                     )}
                                                 </div>
+                                            </div>
+                                        )}
+
+                                        {/* Admin Review & Latest Change Summary Panel */}
+                                        {(selectedDprForView.last_review_note || selectedDprForView.last_change_summary || isAdminReviewer) && (
+                                            <div className="rounded-xl border border-teal-200/90 bg-teal-50/55 px-4 py-3 text-xs space-y-2">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <span className="font-extrabold text-teal-950 flex items-center gap-1.5">
+                                                            <MessageSquare size={14} className="text-teal-700" />
+                                                            Admin &amp; Super Admin Review:
+                                                        </span>
+                                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                                            String(selectedDprForView.review_status || 'PENDING_REVIEW') === 'APPROVED_REVIEW' || String(selectedDprForView.review_status || '') === 'REVIEWED'
+                                                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                                                : String(selectedDprForView.review_status || '') === 'NEEDS_ATTENTION'
+                                                                    ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                                                    : String(selectedDprForView.review_status || '') === 'OBSERVATION'
+                                                                        ? 'bg-sky-100 text-sky-800 border-sky-200'
+                                                                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                                                        }`}>
+                                                            {String(selectedDprForView.review_status || 'PENDING_REVIEW').replace(/_/g, ' ')}
+                                                        </span>
+                                                    </div>
+                                                    {isAdminReviewer && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setReviewModalDpr(selectedDprForView)}
+                                                            className="text-xs font-bold text-teal-700 hover:text-teal-900 underline cursor-pointer"
+                                                        >
+                                                            + Add / View Review Notes ({selectedDprForView.review_count || 0})
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                {selectedDprForView.last_review_note && (
+                                                    <p className="text-slate-800 bg-white border border-teal-200/70 rounded-lg px-3 py-2">
+                                                        &ldquo;{selectedDprForView.last_review_note}&rdquo;
+                                                        {selectedDprForView.last_reviewed_by_name && (
+                                                            <span className="block text-[10px] text-slate-500 mt-0.5 font-semibold">
+                                                                — {selectedDprForView.last_reviewed_by_name}
+                                                            </span>
+                                                        )}
+                                                    </p>
+                                                )}
+                                                {selectedDprForView.last_change_summary && (
+                                                    <p className="text-[11px] text-indigo-800 font-medium">
+                                                        <strong>Latest Update Diff:</strong> {selectedDprForView.last_change_summary}
+                                                    </p>
+                                                )}
                                             </div>
                                         )}
 
@@ -2085,7 +2275,18 @@ const DPRManagementHub = () => {
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-3">
-                                                        {canCreate && (
+                                                        {isAdminReviewer && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setReviewModalDpr(selectedDprForView)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer"
+                                                        title="Add or view Admin / Super Admin Review Notes on this DPR"
+                                                    >
+                                                        <MessageSquare size={14} />
+                                                        <span>Review{selectedDprForView.review_count > 0 ? ` (${selectedDprForView.review_count})` : ''}</span>
+                                                    </button>
+                                                )}
+                                                {canCreate && (
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => {
@@ -3741,6 +3942,31 @@ const DPRManagementHub = () => {
                     loadDprs();
                     loadArchive();
                     loadSitesAndStats();
+                }}
+            />
+
+            {/* MODAL: DPR ADMIN NOTIFICATIONS DRAWER */}
+            <DprNotificationsDrawer
+                isOpen={showNotificationsDrawer}
+                onClose={() => setShowNotificationsDrawer(false)}
+                notifications={dprNotifications}
+                unreadCount={unreadNotifCount}
+                loading={loadingNotifications}
+                onRefresh={loadNotifications}
+                onMarkAllRead={handleMarkAllNotificationsRead}
+                onSelectNotification={handleSelectNotification}
+            />
+
+            {/* MODAL: ADMIN & SUPER ADMIN REVIEW */}
+            <DprReviewModal
+                isOpen={Boolean(reviewModalDpr)}
+                onClose={() => setReviewModalDpr(null)}
+                dpr={reviewModalDpr}
+                canApprove={canApproveDpr}
+                onReviewed={() => {
+                    loadDprs();
+                    loadArchive();
+                    loadNotifications();
                 }}
             />
 

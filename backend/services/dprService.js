@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { checkUserPermission } = require('../middleware/auth');
 const dprLockService = require('./dprLockService');
+const dprNotificationService = require('./dprNotificationService');
 const auditService = require('./auditService');
 
 const cleanDate = (val) => {
@@ -188,6 +189,12 @@ class DprService {
                 d.submitted_at,
                 d.approved_by,
                 d.approved_at,
+                COALESCE(d.review_status, 'PENDING_REVIEW') AS review_status,
+                d.last_review_note,
+                d.last_reviewed_by,
+                d.last_reviewed_at,
+                d.last_change_summary,
+                (SELECT COUNT(*)::int FROM dpr_reviews rv WHERE rv.dpr_id = d.dpr_id) AS review_count,
                 d.created_by,
                 d.created_at,
                 d.updated_at,
@@ -196,7 +203,8 @@ class DprService {
                 s.city AS site_city,
                 u.email AS created_by_email,
                 COALESCE(NULLIF(TRIM(se.full_name), ''), NULLIF(TRIM(CONCAT(se.first_name, ' ', se.last_name)), ''), su.email, u.email) AS submitted_by_name,
-                COALESCE(NULLIF(TRIM(ae.full_name), ''), NULLIF(TRIM(CONCAT(ae.first_name, ' ', ae.last_name)), ''), au.email) AS approved_by_name
+                COALESCE(NULLIF(TRIM(ae.full_name), ''), NULLIF(TRIM(CONCAT(ae.first_name, ' ', ae.last_name)), ''), au.email) AS approved_by_name,
+                COALESCE(NULLIF(TRIM(re.full_name), ''), NULLIF(TRIM(CONCAT(re.first_name, ' ', re.last_name)), ''), ru.email) AS last_reviewed_by_name
             FROM daily_progress_reports d
             LEFT JOIN sites s ON d.site_id = s.site_id
             LEFT JOIN users u ON d.created_by = u.user_id
@@ -204,6 +212,8 @@ class DprService {
             LEFT JOIN employees se ON su.employee_id = se.employee_id
             LEFT JOIN users au ON d.approved_by = au.user_id
             LEFT JOIN employees ae ON au.employee_id = ae.employee_id
+            LEFT JOIN users ru ON d.last_reviewed_by = ru.user_id
+            LEFT JOIN employees re ON ru.employee_id = re.employee_id
             WHERE 1=1
         `;
         const params = [];
@@ -280,6 +290,12 @@ class DprService {
                 d.submitted_at,
                 d.approved_by,
                 d.approved_at,
+                COALESCE(d.review_status, 'PENDING_REVIEW') AS review_status,
+                d.last_review_note,
+                d.last_reviewed_by,
+                d.last_reviewed_at,
+                d.last_change_summary,
+                (SELECT COUNT(*)::int FROM dpr_reviews rv WHERE rv.dpr_id = d.dpr_id) AS review_count,
                 d.created_by,
                 d.created_at,
                 d.updated_at,
@@ -290,7 +306,8 @@ class DprService {
                 s.state AS site_state,
                 u.email AS created_by_email,
                 COALESCE(NULLIF(TRIM(se.full_name), ''), NULLIF(TRIM(CONCAT(se.first_name, ' ', se.last_name)), ''), su.email, u.email) AS submitted_by_name,
-                COALESCE(NULLIF(TRIM(ae.full_name), ''), NULLIF(TRIM(CONCAT(ae.first_name, ' ', ae.last_name)), ''), au.email) AS approved_by_name
+                COALESCE(NULLIF(TRIM(ae.full_name), ''), NULLIF(TRIM(CONCAT(ae.first_name, ' ', ae.last_name)), ''), au.email) AS approved_by_name,
+                COALESCE(NULLIF(TRIM(re.full_name), ''), NULLIF(TRIM(CONCAT(re.first_name, ' ', re.last_name)), ''), ru.email) AS last_reviewed_by_name
             FROM daily_progress_reports d
             LEFT JOIN sites s ON d.site_id = s.site_id
             LEFT JOIN users u ON d.created_by = u.user_id
@@ -298,6 +315,8 @@ class DprService {
             LEFT JOIN employees se ON su.employee_id = se.employee_id
             LEFT JOIN users au ON d.approved_by = au.user_id
             LEFT JOIN employees ae ON au.employee_id = ae.employee_id
+            LEFT JOIN users ru ON d.last_reviewed_by = ru.user_id
+            LEFT JOIN employees re ON ru.employee_id = re.employee_id
             WHERE d.dpr_id = $1
         `;
         const result = await pool.query(query, [cleanInt(id)]);
@@ -409,6 +428,20 @@ class DprService {
         try {
             const res = await pool.query(query, values);
             const row = res.rows[0];
+            const actCount = Array.isArray(data.today_activities) ? data.today_activities.length : 0;
+            const mpTotal = computeManpowerTotal(data.manpower_data);
+            dprNotificationService.createNotification({
+                dprId: row.dpr_id,
+                siteId: row.site_id,
+                reportNo: row.report_no,
+                reportDate: row.report_date,
+                eventType: 'CREATED',
+                title: `New DPR Filled: ${row.report_no} (${row.report_date})`,
+                summary: `New DPR created with ${actCount} tasks & ${mpTotal} manpower (${approvalStatus === 'APPROVED' ? 'Approved' : 'Pending Approval'})`,
+                changedFields: [`New DPR Created (${actCount} tasks, ${mpTotal} manpower)`],
+                actorUser: user,
+                actorId: actorUserId
+            }).catch(() => {});
             auditService.logAction({
                 req,
                 userId: actorUserId,
@@ -513,6 +546,13 @@ class DprService {
             billingPct = poValue > 0 ? Math.min(100, Math.round((billingVal / poValue) * 10000) / 100) : 0;
         }
 
+        const diff = dprNotificationService.computeDprDiff(ex, {
+            ...data,
+            report_date: nextReportDate,
+            billing_progress_pct: billingPct,
+            po_value: poValue
+        });
+
         const query = `
             UPDATE daily_progress_reports SET
                 report_no = $1,
@@ -540,8 +580,9 @@ class DprService {
                 approved_by = $23,
                 approved_at = $24,
                 approval_remarks = $25,
+                last_change_summary = $26,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE dpr_id = $26
+            WHERE dpr_id = $27
             RETURNING dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, site_id
         `;
 
@@ -571,12 +612,32 @@ class DprService {
             nextApprovedBy,
             nextApprovedAt,
             nextApprovalRemarks,
+            diff.summary,
             dprId
         ];
 
         try {
             const res = await pool.query(query, values);
             const row = res.rows[0];
+            const notifType = (!isApprover && prevStatus === 'APPROVED')
+                ? 'REAPPROVAL_NEEDED'
+                : ((!isApprover && prevStatus === 'REJECTED') ? 'RESUBMITTED' : 'UPDATED');
+            const notifTitle = notifType === 'REAPPROVAL_NEEDED'
+                ? `Approved DPR Edited (Re-Approval Needed): ${row.report_no} Rev #${nextRevisionNo}`
+                : (notifType === 'RESUBMITTED'
+                    ? `DPR Revised & Re-Submitted: ${row.report_no} Rev #${nextRevisionNo}`
+                    : `DPR Updated: ${row.report_no} (${row.report_date})`);
+            dprNotificationService.createNotification({
+                dprId: row.dpr_id,
+                siteId: row.site_id,
+                reportNo: row.report_no,
+                reportDate: row.report_date,
+                eventType: notifType,
+                title: notifTitle,
+                summary: diff.summary,
+                changedFields: diff.changedFields,
+                actorUser: user
+            }).catch(() => {});
             auditService.logAction({
                 req,
                 action: 'UPDATE',
@@ -588,7 +649,8 @@ class DprService {
                     report_date: row.report_date,
                     approval_status: nextApprovalStatus,
                     revision_no: nextRevisionNo,
-                    reapproval_required: nextReapprovalRequired
+                    reapproval_required: nextReapprovalRequired,
+                    changes: diff.changedFields
                 }
             }).catch(() => {});
             return this.getDprById(row.dpr_id, user);
@@ -609,7 +671,7 @@ class DprService {
         await this.ensureDprTable();
         const dprId = cleanInt(id);
         const existingRes = await pool.query(
-            `SELECT dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, submitted_by, created_by, revision_no FROM daily_progress_reports WHERE dpr_id = $1`,
+            `SELECT dpr_id, report_no, site_id, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, submitted_by, created_by, revision_no FROM daily_progress_reports WHERE dpr_id = $1`,
             [dprId]
         );
         if (existingRes.rows.length === 0) {
@@ -645,6 +707,18 @@ class DprService {
             details: { revision_no: ex.revision_no || 1, remarks: remarks || null }
         }).catch(() => {});
 
+        dprNotificationService.createNotification({
+            dprId,
+            siteId: ex.site_id,
+            reportNo: ex.report_no,
+            reportDate: ex.report_date,
+            eventType: 'APPROVED',
+            title: `DPR Approved -> Official Site Folder: ${ex.report_no}`,
+            summary: remarks ? String(remarks).trim() : `Approved Revision #${ex.revision_no || 1}`,
+            changedFields: ['Approved & moved to Site Folders'],
+            actorUser: user
+        }).catch(() => {});
+
         return this.getDprById(dprId, user);
     }
 
@@ -655,7 +729,7 @@ class DprService {
         await this.ensureDprTable();
         const dprId = cleanInt(id);
         const existingRes = await pool.query(
-            `SELECT dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, revision_no FROM daily_progress_reports WHERE dpr_id = $1`,
+            `SELECT dpr_id, report_no, site_id, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, revision_no FROM daily_progress_reports WHERE dpr_id = $1`,
             [dprId]
         );
         if (existingRes.rows.length === 0) {
@@ -685,6 +759,18 @@ class DprService {
             recordId: String(dprId),
             recordTitle: `DPR ${ex.report_no} (${ex.report_date})`,
             details: { revision_no: ex.revision_no || 1, remarks: finalRemark }
+        }).catch(() => {});
+
+        dprNotificationService.createNotification({
+            dprId,
+            siteId: ex.site_id,
+            reportNo: ex.report_no,
+            reportDate: ex.report_date,
+            eventType: 'REJECTED',
+            title: `Changes Requested: ${ex.report_no}`,
+            summary: finalRemark,
+            changedFields: ['Sent back for site revision'],
+            actorUser: user
         }).catch(() => {});
 
         return this.getDprById(dprId, user);
@@ -726,6 +812,19 @@ class DprService {
         }).catch((err) => console.error('DPR recycle bin archive error:', err));
 
         await pool.query('DELETE FROM daily_progress_reports WHERE dpr_id = $1', [cleanInt(id)]);
+
+        dprNotificationService.createNotification({
+            dprId: null,
+            siteId: dpr.site_id,
+            reportNo: dpr.report_no,
+            reportDate: dpr.report_date_str || dpr.report_date,
+            eventType: 'DELETED',
+            title: `DPR Deleted: ${dpr.report_no || id} (${dpr.report_date_str || ''})`,
+            summary: `DPR moved to Recycle Bin`,
+            changedFields: ['Deleted -> Recycle Bin'],
+            actorUser: user
+        }).catch(() => {});
+
         return { success: true, message: 'DPR moved to Recycle Bin' };
     }
 

@@ -53,7 +53,7 @@ const ROLE_PERMISSION_MATRIX = {
         REPORTS: perm('E'),
         ASSETS: perm('CU'),
         VENDORS: perm(''),
-        DPR: perm('E')
+        DPR: perm('AE')
     },
     COMPLIANCE_OFFICER: {
         DASHBOARD: perm(''),
