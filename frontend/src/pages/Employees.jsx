@@ -451,106 +451,142 @@ const Employees = () => {
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-20 animate-fade-in">
             {/* Executive Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 lg:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
-                {/* Architectural dot grid + ambient orbs */}
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-70" />
-                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-pulse" />
-                <div className="pointer-events-none absolute -bottom-28 left-1/3 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl" />
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-6 lg:p-7 shadow-2xl border border-slate-800/80 animate-slide-down">
+                {/* Top specular hairline + architectural grid + soft ambient orbs */}
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-40" />
+                <div className="pointer-events-none absolute -top-28 -right-20 w-80 h-80 rounded-full bg-sky-500/15 blur-3xl animate-pulse" />
+                <div className="pointer-events-none absolute -bottom-28 left-1/4 w-72 h-72 rounded-full bg-indigo-500/15 blur-3xl" />
 
-                <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-                    <div className="space-y-2.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 backdrop-blur-xs">
-                                <span className="status-dot-pulse bg-emerald-400" />
-                                Live Workforce Registry
-                            </span>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-500/20 text-primary-200 border border-primary-400/30 backdrop-blur-xs">
-                                <Sparkles size={11} /> NKD Power EPC
-                            </span>
-                            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200 border border-white/15 backdrop-blur-xs tabular-nums">
-                                {activeRate}% Active • {departments.length || 1} Dept(s)
-                            </span>
+                <div className="relative z-10 space-y-5">
+                    {/* Top Tier: Branded Identity + Primary Spotlight CTAs */}
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
+                            <div className="hidden sm:flex w-12 h-12 lg:w-14 lg:h-14 rounded-2xl bg-gradient-to-br from-sky-500/25 via-primary-500/20 to-indigo-500/25 border border-white/15 backdrop-blur-md items-center justify-center shrink-0 shadow-lg shadow-slate-950/50">
+                                <Users size={24} className="text-sky-300" />
+                            </div>
+                            <div className="min-w-0 space-y-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 backdrop-blur-xs whitespace-nowrap">
+                                        <span className="status-dot-pulse bg-emerald-400" />
+                                        Live Workforce Registry
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-200 border border-sky-400/25 backdrop-blur-xs whitespace-nowrap">
+                                        <Sparkles size={11} className="text-sky-300" /> NKD Power EPC
+                                    </span>
+                                    <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200 border border-white/15 backdrop-blur-xs tabular-nums whitespace-nowrap">
+                                        {activeRate}% Active &bull; {departments.length || 1} Dept(s)
+                                    </span>
+                                </div>
+                                <h1 className="text-xl sm:text-2xl lg:text-[28px] font-black tracking-tight text-white leading-tight">
+                                    Employee Master{' '}
+                                    <span className="bg-gradient-to-r from-sky-300 via-cyan-200 to-indigo-300 bg-clip-text text-transparent">
+                                        Directory
+                                    </span>
+                                </h1>
+                                <p className="text-xs sm:text-sm text-slate-300/90 max-w-2xl leading-relaxed">
+                                    Manage deployed engineers, staff profiles, statutory identifiers &amp; project assignments across NKD sites in real time.
+                                </p>
+                            </div>
                         </div>
-                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white">
-                            Employee Master Directory
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                            Manage deployed engineers, staff profiles, statutory identifiers & project assignments across NKD sites in real time.
-                        </p>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
-                        {canResetPassword && (
-                            <button
-                                type="button"
-                                onClick={() => setShowResetModal(true)}
-                                className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 backdrop-blur-xs border border-amber-400/35 px-3 sm:px-3.5 py-2 text-xs font-bold text-amber-200 hover:text-white cursor-pointer"
-                                title="Generate or reset temporary CRM login password for an employee"
-                            >
-                                <KeyRound size={14} className="text-amber-300 shrink-0" />
-                                <span>Reset Password</span>
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            onClick={() => window.print()}
-                            className="action-btn-pop hidden sm:inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 px-3 py-2 text-xs font-semibold text-slate-100 cursor-pointer"
-                            title="Print Employee Directory Roster"
-                        >
-                            <Printer size={14} className="text-sky-300 shrink-0" />
-                            <span>Print</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleExportCsv}
-                            className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-100 cursor-pointer"
-                            title="Export filtered employee directory to CSV"
-                        >
-                            <FileSpreadsheet size={14} className="text-amber-300 shrink-0" />
-                            <span>Export CSV</span>
-                        </button>
-
-                        {canCreate && (
-                            <>
-                                <input
-                                    type="file"
-                                    ref={importInputRef}
-                                    className="hidden"
-                                    accept=".xlsx, .xls, .csv"
-                                    onChange={handleImportRegister}
-                                />
+                        {/* Primary Actions (Clean & Balanced — Never Crushes Title) */}
+                        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                            {canResetPassword && (
                                 <button
                                     type="button"
-                                    onClick={handleDownloadTemplate}
-                                    className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-100 cursor-pointer"
-                                    title="Download Excel format with all employee & salary fields"
+                                    onClick={() => setShowResetModal(true)}
+                                    className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 backdrop-blur-xs border border-amber-400/35 hover:border-amber-300/60 px-3.5 py-2.5 text-xs font-bold text-amber-200 hover:text-white shadow-sm cursor-pointer whitespace-nowrap"
+                                    title="Generate or reset temporary CRM login password for an employee"
                                 >
-                                    <Download size={14} className="text-emerald-400 shrink-0" />
-                                    <span className="hidden sm:inline">Template</span>
-                                    <span className="sm:hidden">Tpl</span>
+                                    <KeyRound size={14} className="text-amber-300 shrink-0" />
+                                    <span>Reset Password</span>
                                 </button>
-                                <button
-                                    type="button"
-                                    onClick={() => importInputRef.current?.click()}
-                                    disabled={importing}
-                                    className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-100 cursor-pointer disabled:opacity-50"
-                                >
-                                    <UploadCloud size={15} className="text-sky-400 shrink-0" />
-                                    <span>{importing ? 'Importing...' : 'Import'}</span>
-                                </button>
+                            )}
+                            {canCreate && (
                                 <button
                                     type="button"
                                     onClick={() => {
                                         setEditingEmployee(null);
                                         setShowForm(true);
                                     }}
-                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg shadow-primary-900/40 cursor-pointer"
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center justify-center gap-2 rounded-xl px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-sky-900/40 cursor-pointer whitespace-nowrap"
                                 >
                                     <Plus size={16} />
                                     <span>Add Employee</span>
                                 </button>
-                            </>
-                        )}
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Bottom Tier: Live Roster Snapshot & Frosted Utility Control Bar */}
+                    <div className="pt-3.5 border-t border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] text-slate-300">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 font-medium tabular-nums">
+                                <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+                                <strong className="text-white font-bold">{employees.length}</strong> Registered
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 font-medium tabular-nums">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                <strong className="text-emerald-300 font-bold">{activeCount}</strong> Deployed
+                            </span>
+                            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 font-medium tabular-nums">
+                                <Building2 size={12} className="text-indigo-300" />
+                                <strong className="text-white font-bold">{departments.length || 1}</strong> Departments
+                            </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => window.print()}
+                                className="action-btn-pop hidden sm:inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.16] backdrop-blur-xs border border-white/12 hover:border-white/25 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white cursor-pointer"
+                                title="Print Employee Directory Roster"
+                            >
+                                <Printer size={13} className="text-sky-300 shrink-0" />
+                                <span>Print</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleExportCsv}
+                                className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.16] backdrop-blur-xs border border-white/12 hover:border-white/25 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white cursor-pointer"
+                                title="Export filtered employee directory to CSV"
+                            >
+                                <FileSpreadsheet size={13} className="text-amber-300 shrink-0" />
+                                <span>Export CSV</span>
+                            </button>
+
+                            {canCreate && (
+                                <>
+                                    <input
+                                        type="file"
+                                        ref={importInputRef}
+                                        className="hidden"
+                                        accept=".xlsx, .xls, .csv"
+                                        onChange={handleImportRegister}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleDownloadTemplate}
+                                        className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.16] backdrop-blur-xs border border-white/12 hover:border-white/25 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white cursor-pointer"
+                                        title="Download Excel format with all employee & salary fields"
+                                    >
+                                        <Download size={13} className="text-emerald-400 shrink-0" />
+                                        <span className="hidden sm:inline">Template</span>
+                                        <span className="sm:hidden">Tpl</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => importInputRef.current?.click()}
+                                        disabled={importing}
+                                        className="action-btn-pop inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.16] backdrop-blur-xs border border-white/12 hover:border-white/25 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white cursor-pointer disabled:opacity-50"
+                                    >
+                                        <UploadCloud size={14} className="text-sky-400 shrink-0" />
+                                        <span>{importing ? 'Importing...' : 'Import'}</span>
+                                    </button>
+                                </>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
