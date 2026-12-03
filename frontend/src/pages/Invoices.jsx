@@ -337,126 +337,147 @@ const Invoices = () => {
     const previewNet = Math.max(0, previewGross - previewTds);
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                        <Receipt className="text-primary-600" /> Sales Bill Register
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-0.5">Manage Client RA Bills, Basic, GST, TDS & Bank Realization Register</p>
-                </div>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Dark Glass Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-                    <button
-                        onClick={() => invoiceService.downloadExcel({ status: statusFilter })}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-xs font-semibold text-white shadow-xs transition-colors"
-                        title="Download Sales Billing Register (Excel)"
-                    >
-                        <Download size={14} /> Export Excel
-                    </button>
+                <div className="relative z-10 space-y-4">
+                    <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 mb-2">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                    GST • 194C TDS • Realization Ledger
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[11px] font-semibold tabular-nums">
+                                    {invoices.length} Bills Registered
+                                </span>
+                            </div>
+                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                                <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-sky-300 shrink-0">
+                                    <Receipt size={20} />
+                                </span>
+                                Sales Bill Register
+                            </h1>
+                            <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                                Manage Client RA Bills, Basic Value, GST, Section 194C TDS &amp; Bank Realization Tracker
+                            </p>
+                        </div>
 
-                    {canCreate && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                            {canCreate && (
+                                <button
+                                    onClick={openCreateInvoiceModal}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl btn-enterprise-primary btn-shimmer text-xs sm:text-sm font-bold text-white cursor-pointer"
+                                >
+                                    <Plus size={15} /> New Bill Entry
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-3.5 border-t border-white/10">
                         <button
-                            onClick={() => setShowPdfExtractModal(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-primary-600 hover:from-indigo-700 hover:to-primary-700 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer"
-                            title="Upload PDF Invoice & Auto-Extract Details with Split Preview"
+                            onClick={() => invoiceService.downloadExcel({ status: statusFilter })}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white cursor-pointer"
+                            title="Download Sales Billing Register (Excel)"
                         >
-                            <Sparkles size={14} /> Import PDF (Auto-Extract)
+                            <Download size={14} className="text-sky-300" /> Export Excel
                         </button>
-                    )}
 
-                    {canCreate && (
-                        <button
-                            onClick={() => setShowBillsImportModal(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-colors"
-                            title="Bulk Import Sales Bills from Excel"
-                        >
-                            <Upload size={14} /> Import Bills (Excel)
-                        </button>
-                    )}
-
-                    {canCreate && (
-                        <>
-                            <button
-                                onClick={openAddClientModal}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-xs btn-press btn-shimmer transition-all"
-                            >
-                                <Building2 size={14} /> Add Client
-                            </button>
-                            <button
-                                onClick={openCreateInvoiceModal}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl btn-enterprise-primary btn-shimmer text-xs font-semibold text-white shadow-xs btn-press transition-all"
-                            >
-                                <Plus size={14} /> + New Bill Entry
-                            </button>
-                        </>
-                    )}
+                        {canCreate && (
+                            <>
+                                <button
+                                    onClick={() => setShowPdfExtractModal(true)}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/35 text-xs font-bold text-indigo-100 cursor-pointer"
+                                    title="Upload PDF Invoice & Auto-Extract Details with Split Preview"
+                                >
+                                    <Sparkles size={14} className="text-indigo-200" /> Import PDF (Auto-Extract)
+                                </button>
+                                <button
+                                    onClick={() => setShowBillsImportModal(true)}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/35 text-xs font-bold text-emerald-100 cursor-pointer"
+                                    title="Bulk Import Sales Bills from Excel"
+                                >
+                                    <Upload size={14} className="text-emerald-200" /> Import Bills (Excel)
+                                </button>
+                                <button
+                                    onClick={openAddClientModal}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white cursor-pointer"
+                                >
+                                    <Building2 size={14} className="text-amber-300" /> Add Client
+                                </button>
+                            </>
+                        )}
+                    </div>
                 </div>
             </div>
 
             {/* Financial Overview Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="enterprise-card p-5 group cursor-default">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Billed (Gross)</p>
-                            <p className="mt-1 text-2xl font-bold text-slate-900 group-hover:text-primary-700 transition-colors">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                <div className="enterprise-card card-glow-border animate-stagger-1 p-5 group cursor-default">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Billed (Gross)</p>
+                            <p className="mt-1 text-xl sm:text-2xl font-black text-slate-900 group-hover:text-primary-700 transition-colors tabular-nums truncate">
                                 {formatINR(stats.total_invoiced)}
                             </p>
                         </div>
-                        <div className="rounded-xl p-2.5 bg-blue-50 text-blue-600 group-hover:scale-110 transition-transform">
-                            <Receipt size={22} />
+                        <div className="rounded-xl p-2.5 bg-blue-50 text-blue-600 group-hover:scale-110 transition-transform shrink-0">
+                            <Receipt size={20} />
                         </div>
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">
+                    <p className="mt-3 text-[11px] text-slate-500 tabular-nums truncate">
                         Basic: {formatINR(stats.total_basic)} | GST: {formatINR(stats.total_gst)}
                     </p>
                 </div>
 
-                <div className="enterprise-card p-5 group cursor-default">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Received in Bank</p>
-                            <p className="mt-1 text-2xl font-bold text-emerald-600 group-hover:text-emerald-700 transition-colors">
+                <div className="enterprise-card card-glow-border animate-stagger-2 p-5 group cursor-default">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Received in Bank</p>
+                            <p className="mt-1 text-xl sm:text-2xl font-black text-emerald-600 group-hover:text-emerald-700 transition-colors tabular-nums truncate">
                                 {formatINR(stats.total_received)}
                             </p>
                         </div>
-                        <div className="rounded-xl p-2.5 bg-emerald-50 text-emerald-600 group-hover:scale-110 transition-transform">
-                            <CheckCircle size={22} />
+                        <div className="rounded-xl p-2.5 bg-emerald-50 text-emerald-600 group-hover:scale-110 transition-transform shrink-0">
+                            <CheckCircle size={20} />
                         </div>
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">{stats.paid_count || 0} Invoices 100% Realized</p>
+                    <p className="mt-3 text-[11px] text-slate-500 tabular-nums">{stats.paid_count || 0} Invoices 100% Realized</p>
                 </div>
 
-                <div className="enterprise-card p-5 group cursor-default">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Client TDS (194C)</p>
-                            <p className="mt-1 text-2xl font-bold text-indigo-600 group-hover:text-indigo-700 transition-colors">
+                <div className="enterprise-card card-glow-border animate-stagger-3 p-5 group cursor-default">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Client TDS (194C)</p>
+                            <p className="mt-1 text-xl sm:text-2xl font-black text-indigo-600 group-hover:text-indigo-700 transition-colors tabular-nums truncate">
                                 {formatINR(stats.total_tds)}
                             </p>
                         </div>
-                        <div className="rounded-xl p-2.5 bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform">
-                            <CreditCard size={22} />
+                        <div className="rounded-xl p-2.5 bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform shrink-0">
+                            <CreditCard size={20} />
                         </div>
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">Form 26AS Input Tax Credit Asset</p>
+                    <p className="mt-3 text-[11px] text-slate-500 truncate">Form 26AS Input Tax Credit Asset</p>
                 </div>
 
-                <div className="enterprise-card p-5 group cursor-default">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Collections</p>
-                            <p className="mt-1 text-2xl font-bold text-amber-600 group-hover:text-amber-700 transition-colors">
+                <div className="enterprise-card card-glow-border animate-stagger-4 p-5 group cursor-default">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Pending Collections</p>
+                            <p className="mt-1 text-xl sm:text-2xl font-black text-amber-600 group-hover:text-amber-700 transition-colors tabular-nums truncate">
                                 {formatINR(stats.pending_amount)}
                             </p>
                         </div>
-                        <div className="rounded-xl p-2.5 bg-amber-50 text-amber-600 group-hover:scale-110 transition-transform">
-                            <Clock size={22} />
+                        <div className="rounded-xl p-2.5 bg-amber-50 text-amber-600 group-hover:scale-110 transition-transform shrink-0">
+                            <Clock size={20} />
                         </div>
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">Retention Held: {formatINR(stats.total_retention)}</p>
+                    <p className="mt-3 text-[11px] text-slate-500 tabular-nums truncate">Retention Held: {formatINR(stats.total_retention)}</p>
                 </div>
             </div>
 
@@ -578,25 +599,25 @@ const Invoices = () => {
                                                     <td className="px-3 py-3 text-slate-600 font-mono">
                                                         {inv.billing_month}/{inv.billing_year}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono text-slate-700 font-medium">
+                                                    <td className="px-3 py-3 text-right font-mono text-slate-700 font-medium whitespace-nowrap tabular-nums">
                                                         {formatINR(inv.subtotal)}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono text-slate-500">
+                                                    <td className="px-3 py-3 text-right font-mono text-slate-500 whitespace-nowrap tabular-nums">
                                                         {formatINR(inv.tax_amount)}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono font-semibold text-slate-800">
+                                                    <td className="px-3 py-3 text-right font-mono font-semibold text-slate-800 whitespace-nowrap tabular-nums">
                                                         {formatINR(inv.total_amount)}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono text-rose-600 font-medium">
+                                                    <td className="px-3 py-3 text-right font-mono text-rose-600 font-medium whitespace-nowrap tabular-nums">
                                                         {Number(inv.tds_amount) > 0 ? `-${formatINR(inv.tds_amount)}` : '₹0'}
                                                     </td>
-                                                    <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap">
+                                                    <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap tabular-nums">
                                                         {formatIstDate(inv.due_date)}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700">
+                                                    <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap tabular-nums">
                                                         {formatINR(inv.received_in_bank)}
                                                     </td>
-                                                    <td className="px-3 py-3 text-right font-mono font-bold text-amber-700 bg-amber-50/40">
+                                                    <td className="px-3 py-3 text-right font-mono font-bold text-amber-700 bg-amber-50/40 whitespace-nowrap tabular-nums">
                                                         {formatINR(balanceDue)}
                                                     </td>
                                                     <td className="px-3 py-3 text-center">
@@ -666,46 +687,57 @@ const Invoices = () => {
                         ) : (
                             filteredInvoices.map((inv) => {
                                 const netVal = inv.net_receivable ?? (Number(inv.total_amount) - (Number(inv.tds_amount) || 0));
+                                const receivedVal = Number(inv.received_in_bank) || 0;
+                                const balanceDue = Math.max(0, netVal - receivedVal);
+                                let billStatus = 'Raised';
+                                if (receivedVal >= netVal && netVal > 0) billStatus = 'Paid';
+                                else if (receivedVal > 0) billStatus = 'Part Paid';
+                                else if (inv.status === 'OVERDUE') billStatus = 'Overdue';
+
                                 return (
-                                    <div key={inv.invoice_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5 text-xs">
+                                    <div key={inv.invoice_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
                                         <div className="flex items-start justify-between gap-2">
                                             <div>
                                                 <div className="font-mono font-bold text-slate-900">{inv.invoice_number}</div>
                                                 <div className="font-semibold text-slate-800 mt-0.5">{inv.client_name || 'Client Unassigned'}</div>
                                                 <div className="text-[11px] text-slate-500">{inv.site_name || 'All Sites'} • {inv.ra_number || ''}</div>
                                             </div>
-                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                                                inv.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' :
-                                                inv.status === 'PARTIAL' ? 'bg-blue-100 text-blue-700' :
-                                                inv.status === 'OVERDUE' ? 'bg-rose-100 text-rose-700' :
-                                                'bg-amber-100 text-amber-700'
+                                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                                billStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                                                billStatus === 'Part Paid' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                                                billStatus === 'Overdue' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                                                'bg-amber-50 text-amber-700 border border-amber-200'
                                             }`}>
-                                                {inv.status}
+                                                {billStatus}
                                             </span>
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-xl">
+                                        <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-xl tabular-nums">
                                             <div>
                                                 <div className="text-[10px] text-slate-400">Basic Value</div>
                                                 <div className="font-semibold text-slate-700">{formatINR(inv.subtotal)}</div>
                                             </div>
                                             <div className="text-right">
-                                                <div className="text-[10px] text-slate-400">Total Gross (incl. GST)</div>
+                                                <div className="text-[10px] text-slate-400">Gross (incl. GST)</div>
                                                 <div className="font-semibold text-slate-900">{formatINR(inv.total_amount)}</div>
                                             </div>
                                             <div>
-                                                <div className="text-[10px] text-slate-400">TDS (2%)</div>
+                                                <div className="text-[10px] text-slate-400">TDS (194C)</div>
                                                 <div className="text-rose-600 font-medium">
                                                     {Number(inv.tds_amount) > 0 ? `-${formatINR(inv.tds_amount)}` : '₹0'}
                                                 </div>
                                             </div>
-                                            <div>
+                                            <div className="text-right">
                                                 <div className="text-[10px] text-slate-400">Net Receivable</div>
                                                 <div className="font-semibold text-slate-700">{formatINR(netVal)}</div>
                                             </div>
-                                            <div className="text-right">
+                                            <div>
                                                 <div className="text-[10px] text-slate-400">Bank Received</div>
                                                 <div className="font-bold text-emerald-700">{formatINR(inv.received_in_bank)}</div>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="text-[10px] text-slate-400">Balance Due</div>
+                                                <div className="font-bold text-amber-700">{formatINR(balanceDue)}</div>
                                             </div>
                                         </div>
 
@@ -783,7 +815,7 @@ const Invoices = () => {
                             </div>
                         ) : (
                             clients.map((cli) => (
-                                <div key={cli.client_id} className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+                                <div key={cli.client_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between">
                                     <div>
                                         <div className="flex items-start justify-between gap-2">
                                             <div>

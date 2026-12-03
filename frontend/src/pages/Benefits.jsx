@@ -243,94 +243,120 @@ const Benefits = () => {
         policies.find(p => p.policy_number === selectedCardBenefit.policy_number)) || gmcPolicy;
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                        <HeartPulse className="text-primary-600 shrink-0" size={26} />
-                        Insurance, Benefits & Reimbursements
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-0.5">
-                        Group Medical (GMC), GPA, Term Life, Perks, Expense Claims & Dependent Management
-                    </p>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                    {canAssign && (
-                        <>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Dark Glass Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/15 blur-3xl animate-orb-float" />
+
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Corporate Welfare &amp; Cashless Cover
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[11px] font-semibold">
+                                GMC • GPA • GTL • Claims
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-sky-300 shrink-0">
+                                <HeartPulse size={20} />
+                            </span>
+                            <span className="truncate">Insurance, Benefits &amp; Reimbursements</span>
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                            Group Medical (GMC), GPA, Term Life, Perks, Expense Claims &amp; Dependent Management
+                        </p>
+                    </div>
+                    <div className="flex gap-2 flex-wrap shrink-0">
+                        {canAssign && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAssignForm(true)}
+                                    className="flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-2 text-xs font-bold text-white shadow-xs action-btn-pop cursor-pointer"
+                                >
+                                    <ShieldCheck size={15} className="text-sky-300" />
+                                    Assign Insurance
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPerkForm(true)}
+                                    className="flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-2 text-xs font-bold text-white shadow-xs action-btn-pop cursor-pointer"
+                                >
+                                    <Gift size={15} className="text-emerald-300" />
+                                    Assign Perk
+                                </button>
+                            </>
+                        )}
+                        {canCreateClaim && (
                             <button
-                                onClick={() => setShowAssignForm(true)}
-                                className="flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition-colors"
+                                type="button"
+                                onClick={() => setShowClaimForm(true)}
+                                className="flex items-center gap-1.5 rounded-xl btn-enterprise-primary btn-shimmer px-4 py-2 text-xs font-bold cursor-pointer"
                             >
-                                <ShieldCheck size={15} />
-                                Assign Insurance
+                                <Plus size={15} />
+                                Submit Expense Claim
                             </button>
-                            <button
-                                onClick={() => setShowPerkForm(true)}
-                                className="flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition-colors"
-                            >
-                                <Gift size={15} />
-                                Assign Perk
-                            </button>
-                        </>
-                    )}
-                    {canCreateClaim && (
-                        <button
-                            onClick={() => setShowClaimForm(true)}
-                            className="flex items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-primary-700 transition-colors"
-                        >
-                            <Plus size={15} />
-                            Submit Expense Claim
-                        </button>
-                    )}
+                        )}
+                    </div>
                 </div>
             </div>
 
-            {/* Navigation Tabs */}
-            <div className="border-b border-slate-200 overflow-x-auto no-scrollbar">
-                <nav className="-mb-px flex space-x-6 min-w-max">
+            {/* Responsive Wrapping Pill Tabs (Prevents Offscreen Tab Clipping) */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-1.5 shadow-2xs">
+                <nav className="flex flex-wrap gap-1.5">
                     <button
+                        type="button"
                         onClick={() => setActiveTab('insurance-policies')}
-                        className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'insurance-policies' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'insurance-policies' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                     >
-                        <Shield size={16} /> Corporate Policies (GMC / GPA / GTL)
+                        <Shield size={15} /> Corporate Policies (GMC / GPA / GTL)
                     </button>
                     {(currentEmployeeCode || !canAssign) && (
                         <>
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('my-benefits')}
-                                className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'my-benefits' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'my-benefits' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                             >
-                                <CreditCard size={16} /> My Enrolled Benefits
+                                <CreditCard size={15} /> My Enrolled Benefits
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('my-claims')}
-                                className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'my-claims' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'my-claims' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                             >
-                                <Receipt size={16} /> Reimbursements
+                                <Receipt size={15} /> Reimbursements
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('dependents')}
-                                className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'dependents' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'dependents' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                             >
-                                <Users size={16} /> Family Dependents
+                                <Users size={15} /> Family Dependents
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('my-perks')}
-                                className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'my-perks' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'my-perks' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                             >
-                                <Gift size={16} /> Perks & Allowances
+                                <Gift size={15} /> Perks &amp; Allowances
                             </button>
                         </>
                     )}
                     {canApprove && (
                         <button
+                            type="button"
                             onClick={() => setActiveTab('pending-claims')}
-                            className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'pending-claims' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'pending-claims' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                         >
-                            <Clock size={16} /> Pending Approvals
+                            <Clock size={15} /> Pending Approvals
                             {pendingClaims.length > 0 && (
-                                <span className="ml-1 px-1.5 py-0.5 text-[10px] bg-rose-100 text-rose-700 font-black rounded-full">
+                                <span className={`ml-0.5 px-1.5 py-0.5 text-[10px] font-black rounded-full tabular-nums ${activeTab === 'pending-claims' ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700'}`}>
                                     {pendingClaims.length}
                                 </span>
                             )}
@@ -339,30 +365,34 @@ const Benefits = () => {
                     {canAssign && (
                         <>
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('all-claims')}
-                                className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'all-claims' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'all-claims' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                             >
-                                <History size={16} /> Claims History
+                                <History size={15} /> Claims History
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('enrolled-directory')}
-                                className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'enrolled-directory' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'enrolled-directory' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                             >
-                                <ShieldCheck size={16} /> Enrolled Directory
+                                <ShieldCheck size={15} /> Enrolled Directory
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('mis-reports')}
-                                className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'mis-reports' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'mis-reports' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                             >
-                                <BarChart3 size={16} /> MIS Reports & Analytics
+                                <BarChart3 size={15} /> MIS Reports &amp; Analytics
                             </button>
                         </>
                     )}
                     <button
+                        type="button"
                         onClick={() => setActiveTab('flowchart')}
-                        className={`flex items-center gap-2 py-3 px-1 border-b-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${activeTab === 'flowchart' ? 'border-primary-600 text-primary-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'flowchart' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                     >
-                        <GitBranch size={16} /> Process Flowchart
+                        <GitBranch size={15} /> Process Flowchart
                     </button>
                 </nav>
             </div>
@@ -386,7 +416,7 @@ const Benefits = () => {
                                     {policies.map((p) => {
                                         const isRenewalDue = Number(p.days_to_expiry) <= 60;
                                         return (
-                                            <div key={p.policy_id} className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between relative overflow-hidden hover:shadow-md transition-shadow">
+                                            <div key={p.policy_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between relative overflow-hidden">
                                                 <div className="space-y-3">
                                                     <div className="flex items-start justify-between gap-2">
                                                         <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${
@@ -476,7 +506,7 @@ const Benefits = () => {
                                     </div>
                                 ) : (
                                     benefits.map(b => (
-                                        <div key={b.emp_benefit_id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+                                        <div key={b.emp_benefit_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between">
                                             <div>
                                                 <div className="flex items-center justify-between mb-3">
                                                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${b.category === 'INSURANCE' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>
@@ -566,7 +596,7 @@ const Benefits = () => {
                                                 </tr>
                                             ) : (
                                                 myClaims.map(c => (
-                                                    <tr key={c.claim_id} className="hover:bg-slate-50/80 transition-colors">
+                                                    <tr key={c.claim_id} className="table-row-luxury">
                                                         <td className="px-5 py-3.5 font-bold text-slate-900">{c.benefit_name}</td>
                                                         <td className="px-5 py-3.5 text-slate-600 max-w-xs truncate">{c.description}</td>
                                                         <td className="px-5 py-3.5 font-bold text-slate-900 font-mono">{formatCurrency(c.amount)}</td>
@@ -648,7 +678,7 @@ const Benefits = () => {
                                     </div>
                                 ) : (
                                     dependents.map(d => (
-                                        <div key={d.dependent_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                                        <div key={d.dependent_id} className="enterprise-card card-glow-border p-4">
                                             <div className="flex items-start justify-between">
                                                 <div>
                                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 uppercase">
@@ -683,7 +713,7 @@ const Benefits = () => {
                                 </div>
                             ) : (
                                 perks.map(p => (
-                                    <div key={p.emp_perk_id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-shadow">
+                                    <div key={p.emp_perk_id} className="enterprise-card card-glow-border p-5">
                                         <div className="flex justify-between items-start mb-3">
                                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${p.is_monetary ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}`}>
                                                 {p.is_monetary ? 'Monetary Allowance' : 'In-Kind Benefit'}
@@ -740,7 +770,7 @@ const Benefits = () => {
                                                 </tr>
                                             ) : (
                                                 pendingClaims.map(c => (
-                                                    <tr key={c.claim_id} className="hover:bg-slate-50/80 transition-colors">
+                                                    <tr key={c.claim_id} className="table-row-luxury">
                                                         <td className="px-5 py-3.5">
                                                             <div className="font-bold text-slate-900">{c.first_name} {c.last_name}</div>
                                                             <div className="text-[10px] text-slate-400 font-mono">{c.employee_code}</div>
@@ -807,19 +837,43 @@ const Benefits = () => {
                                     </div>
                                 ) : (
                                     pendingClaims.map(c => (
-                                        <div key={c.claim_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5 text-xs">
+                                        <div key={c.claim_id} className="enterprise-card p-4 space-y-2.5 text-xs">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div>
                                                     <div className="font-bold text-slate-900">{c.first_name} {c.last_name}</div>
                                                     <div className="text-[11px] font-mono text-slate-400">{c.employee_code}</div>
                                                 </div>
-                                                <span className="font-black text-slate-900 font-mono text-sm">{formatCurrency(c.amount)}</span>
+                                                <span className="font-black text-slate-900 font-mono text-sm tabular-nums">{formatCurrency(c.amount)}</span>
                                             </div>
                                             <div className="flex justify-between text-[11px] text-slate-600">
                                                 <span className="font-semibold text-slate-800">{c.benefit_name}</span>
                                                 <span>{formatIstDate(c.claim_date)}</span>
                                             </div>
                                             {c.description && <p className="text-slate-600">{c.description}</p>}
+                                            {c.without_supporting_documents ? (
+                                                <div>
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+                                                        ⚠️ No Receipts: {c.no_doc_reason || 'Missing Bill Exception'}
+                                                    </span>
+                                                </div>
+                                            ) : (() => {
+                                                const docs = typeof c.documents === 'string' ? JSON.parse(c.documents || '[]') : (c.documents || []);
+                                                return docs.length > 0 ? (
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {docs.map((doc, dIdx) => (
+                                                            <a
+                                                                key={dIdx}
+                                                                href={getFileUrl(doc.url)}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 px-2 py-0.5 rounded-md border border-primary-100"
+                                                            >
+                                                                <FileText size={10} /> {doc.name || `Receipt ${dIdx + 1}`}
+                                                            </a>
+                                                        ))}
+                                                    </div>
+                                                ) : null;
+                                            })()}
                                             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                                                 <button
                                                     onClick={() => { setRejectClaimId(c.claim_id); setRejectReason(''); }}
@@ -870,7 +924,7 @@ const Benefits = () => {
                                                 </tr>
                                             ) : (
                                                 allClaims.map(c => (
-                                                    <tr key={c.claim_id} className="hover:bg-slate-50/80 transition-colors">
+                                                    <tr key={c.claim_id} className="table-row-luxury">
                                                         <td className="px-5 py-3.5">
                                                             <div className="font-bold text-slate-900">{c.first_name} {c.last_name}</div>
                                                             <div className="text-[10px] text-slate-400 font-mono">{c.employee_code}</div>
@@ -981,7 +1035,7 @@ const Benefits = () => {
                                                 </tr>
                                             ) : (
                                                 enrolledDirectory.map(row => (
-                                                    <tr key={row.emp_benefit_id} className="hover:bg-slate-50/80 transition-colors">
+                                                    <tr key={row.emp_benefit_id} className="table-row-luxury">
                                                         <td className="px-5 py-3.5">
                                                             <div className="font-bold text-slate-900">{row.first_name} {row.last_name}</div>
                                                             <div className="text-[10px] text-slate-400 font-mono">{row.employee_code}</div>
@@ -1015,20 +1069,23 @@ const Benefits = () => {
                                     </div>
                                 ) : (
                                     enrolledDirectory.map(row => (
-                                        <div key={row.emp_benefit_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2 text-xs">
+                                        <div key={row.emp_benefit_id} className="enterprise-card p-4 space-y-2 text-xs">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div>
                                                     <div className="font-bold text-slate-900">{row.first_name} {row.last_name}</div>
                                                     <div className="text-[11px] font-mono text-slate-400">{row.employee_code}</div>
                                                 </div>
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                     {row.status}
                                                 </span>
                                             </div>
-                                            <div className="font-bold text-slate-800">{row.name}</div>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-bold text-slate-800">{row.name}</span>
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">{row.category}</span>
+                                            </div>
                                             <div className="flex justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100">
                                                 <span className="font-mono">{row.policy_number || '—'}</span>
-                                                <span>From {formatIstDate(row.start_date)}</span>
+                                                <span>{formatIstDate(row.start_date)}{row.end_date ? ` → ${formatIstDate(row.end_date)}` : ''}</span>
                                             </div>
                                         </div>
                                     ))
@@ -1042,33 +1099,33 @@ const Benefits = () => {
                         <div className="space-y-6">
                             {/* Top Stat Cards */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                                    <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Insurance Pool Sum Insured</div>
-                                    <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
+                                <div className="enterprise-card card-glow-border p-5 animate-stagger-1">
+                                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Insurance Pool Sum Insured</div>
+                                    <div className="text-2xl font-black text-slate-900 mt-2 font-mono tabular-nums">
                                         {formatCurrency(misReports?.coverage?.total_insurance_pool ?? 0)}
                                     </div>
                                     <div className="text-[11px] text-emerald-600 font-semibold mt-1">Across active corporate policies</div>
                                 </div>
 
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                                    <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Enrolled Employees</div>
-                                    <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
+                                <div className="enterprise-card card-glow-border p-5 animate-stagger-2">
+                                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Enrolled Employees</div>
+                                    <div className="text-2xl font-black text-slate-900 mt-2 font-mono tabular-nums">
                                         {misReports?.coverage?.total_enrolled_employees ?? 0}
                                     </div>
                                     <div className="text-[11px] text-slate-500 mt-1">Active staff with benefit policies</div>
                                 </div>
 
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                                    <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Dependents Covered</div>
-                                    <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
+                                <div className="enterprise-card card-glow-border p-5 animate-stagger-3">
+                                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Dependents Covered</div>
+                                    <div className="text-2xl font-black text-slate-900 mt-2 font-mono tabular-nums">
                                         {misReports?.coverage?.total_dependents_covered ?? 0}
                                     </div>
                                     <div className="text-[11px] text-slate-500 mt-1">Family members on floater policy</div>
                                 </div>
 
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                                    <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pending Claims Amount</div>
-                                    <div className="text-2xl font-black text-amber-600 mt-2 font-mono">
+                                <div className="enterprise-card card-glow-border p-5 animate-stagger-4">
+                                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pending Claims Amount</div>
+                                    <div className="text-2xl font-black text-amber-600 mt-2 font-mono tabular-nums">
                                         {formatCurrency(misReports?.pendingClaims?.pending_amount ?? 0)}
                                     </div>
                                     <div className="text-[11px] text-amber-700 font-semibold mt-1">
@@ -1078,7 +1135,7 @@ const Benefits = () => {
                             </div>
 
                             {/* Category Utilization Register */}
-                            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+                            <div className="enterprise-card overflow-hidden">
                                 <div className="p-4 border-b border-slate-100 bg-slate-50/50">
                                     <h3 className="text-sm font-bold text-slate-800">Benefit Category Utilization Register</h3>
                                     <p className="text-xs text-slate-500">Utilization breakdown by Travel, Mobile, Fuel, Medical OPD & Training</p>
@@ -1099,7 +1156,7 @@ const Benefits = () => {
                                         <tbody className="divide-y divide-slate-100 font-medium">
                                             {misReports?.utilization && misReports.utilization.length > 0 ? (
                                                 misReports.utilization.map((u, i) => (
-                                                    <tr key={i} className="hover:bg-slate-50/80 transition-colors">
+                                                    <tr key={i} className="table-row-luxury">
                                                         <td className="px-5 py-3.5 font-bold text-slate-900">{u.benefit_name}</td>
                                                         <td className="px-5 py-3.5">
                                                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">

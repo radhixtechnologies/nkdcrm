@@ -7,6 +7,7 @@ import employeeService from '../../services/employeeService';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
+import ModalPortal from '../common/ModalPortal';
 
 const getTodayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 const getDaysAgoStr = (days) =>
@@ -35,7 +36,7 @@ const formatLogDateDisplay = (log) => {
     return raw || '-';
 };
 
-const DailyAttendance = ({ openPastTrigger = 0 }) => {
+const DailyAttendance = ({ openPastTrigger = 0, hideAddPastButton = false }) => {
     const { hasPermission } = useAuth();
     const canManagePast = hasPermission('ATTENDANCE', 'can_create') || hasPermission('ATTENDANCE', 'can_update');
     const canDeleteLog = hasPermission('ATTENDANCE', 'can_delete') || hasPermission('ATTENDANCE', 'can_update');
@@ -409,7 +410,7 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
                     </div>
 
                     <div className="flex items-center gap-2 ml-auto">
-                        {canManagePast && (
+                        {canManagePast && !hideAddPastButton && (
                             <button
                                 onClick={handleOpenNewPastModal}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-600 hover:bg-primary-700 text-white shadow-xs transition-colors btn-press cursor-pointer"
@@ -432,8 +433,8 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
                 </div>
 
                 {/* Date Inputs, Month Picker & Search */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1 border-t border-slate-100">
-                    <div className="sm:col-span-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-100">
+                    <div className="lg:col-span-2">
                         <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Month</label>
                         <input
                             type="month"
@@ -442,7 +443,7 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
                             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-primary-500 focus:bg-white outline-none"
                         />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="lg:col-span-2">
                         <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">From Date</label>
                         <input
                             type="date"
@@ -451,7 +452,7 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
                             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-primary-500 focus:bg-white outline-none"
                         />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="lg:col-span-2">
                         <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">To Date</label>
                         <input
                             type="date"
@@ -460,7 +461,7 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
                             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-primary-500 focus:bg-white outline-none"
                         />
                     </div>
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-2 lg:col-span-4">
                         <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Search Employee</label>
                         <div className="relative">
                             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -473,7 +474,7 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
                             />
                         </div>
                     </div>
-                    <div className="sm:col-span-2 flex items-end">
+                    <div className="sm:col-span-2 lg:col-span-2 flex items-end">
                         <button
                             onClick={() => fetchLogs()}
                             disabled={loading}
@@ -715,29 +716,36 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
 
             {/* Modal for Add / Edit Old Attendance (Single Date OR Bulk Date Range) */}
             {showManualModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-                    <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60 shrink-0">
-                            <div className="flex items-center gap-2.5">
-                                <div className="p-2 bg-primary-50 text-primary-600 rounded-xl">
-                                    <Calendar size={18} />
+                <ModalPortal>
+                    <div
+                        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+                        onClick={() => { setShowManualModal(false); setEditingLogId(null); }}
+                    >
+                        <div
+                            className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 animate-scale-in"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white shrink-0">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="p-2 bg-white/10 border border-white/15 text-sky-300 rounded-xl">
+                                        <Calendar size={18} />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-bold text-white text-base">
+                                            {editingLogId ? 'Edit Attendance Record' : 'Add Old / Past Attendance'}
+                                        </h3>
+                                        <p className="text-xs text-slate-300">
+                                            {editingLogId ? 'Modify attendance status or timing for this date' : 'Record single day or full date range for past months (auto-syncs Payroll)'}
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 className="font-bold text-slate-800 text-base">
-                                        {editingLogId ? 'Edit Attendance Record' : 'Add Old / Past Attendance'}
-                                    </h3>
-                                    <p className="text-xs text-slate-500">
-                                        {editingLogId ? 'Modify attendance status or timing for this date' : 'Record single day or full date range for past months (auto-syncs Payroll)'}
-                                    </p>
-                                </div>
+                                <button
+                                    onClick={() => { setShowManualModal(false); setEditingLogId(null); }}
+                                    className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                                >
+                                    <X size={18} />
+                                </button>
                             </div>
-                            <button
-                                onClick={() => { setShowManualModal(false); setEditingLogId(null); }}
-                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                            >
-                                <X size={18} />
-                            </button>
-                        </div>
 
                         {!editingLogId && (
                             <div className="px-6 pt-3 border-b border-slate-100 flex gap-2 bg-slate-50/30 shrink-0">
@@ -1025,6 +1033,7 @@ const DailyAttendance = ({ openPastTrigger = 0 }) => {
                         </form>
                     </div>
                 </div>
+                </ModalPortal>
             )}
         </div>
     );

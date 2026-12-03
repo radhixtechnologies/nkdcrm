@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -28,6 +28,28 @@ import {
 
 const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
     const { user, hasPermission } = useAuth();
+    const [clickEffect, setClickEffect] = useState(null);
+    const clickTimerRef = useRef(null);
+    const clickSeqRef = useRef(0);
+
+    useEffect(() => {
+        return () => {
+            if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+        };
+    }, []);
+
+    const handleNavClick = (event, path) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = event.clientX ? event.clientX - rect.left : rect.width / 2;
+        const y = event.clientY ? event.clientY - rect.top : rect.height / 2;
+        clickSeqRef.current += 1;
+        setClickEffect({ path, x, y, key: clickSeqRef.current });
+        if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+        clickTimerRef.current = setTimeout(() => {
+            setClickEffect(null);
+        }, 560);
+        if (closeMobileSidebar) closeMobileSidebar();
+    };
 
     const roleCode = (user?.roleCode || user?.role?.roleCode || (typeof user?.role === 'string' ? user.role : '') || '').toUpperCase();
     const isSuperAdmin = roleCode === 'SUPER_ADMIN';
@@ -147,54 +169,83 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                     </button>
                 </div>
 
-                <nav className="flex-1 flex flex-col gap-3 p-3 overflow-y-auto min-h-0">
+                <nav className="sidebar-scroll flex-1 flex flex-col gap-3 p-3 overflow-y-auto min-h-0">
                     {filteredSections.map((sec, sIdx) => (
-                        <div key={sec.label || sIdx} className="space-y-0.5">
+                        <div key={sec.label || sIdx} className="space-y-1">
                             {isOpen ? (
-                                <p className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400 select-none">
+                                <p className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400/90 select-none flex items-center gap-1.5">
+                                    <span className="w-1 h-1 rounded-full bg-slate-300" />
                                     {sec.label}
                                 </p>
                             ) : (
                                 sIdx > 0 && <div className="my-1.5 border-t border-slate-100 mx-2" />
                             )}
-                            {sec.items.map((item) => (
-                                <NavLink
-                                    key={item.path}
-                                    to={item.path}
-                                    onClick={() => {
-                                        if (closeMobileSidebar) closeMobileSidebar();
-                                    }}
-                                    className={({ isActive }) =>
-                                        `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 whitespace-nowrap ${isActive
-                                            ? 'bg-gradient-to-r from-primary-50 via-sky-50/75 to-transparent text-primary-700 shadow-xs ring-1 ring-primary-100/80 font-bold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:bg-primary-600 before:rounded-r-full'
-                                            : 'text-slate-600 hover:bg-slate-50/90 hover:text-slate-900 hover:translate-x-1 hover:shadow-2xs'
-                                        } ${!isOpen && 'md:justify-center md:px-0'}`
-                                    }
-                                    title={!isOpen ? item.title : ''}
-                                >
-                                    <div className="min-w-[20px] shrink-0 transition-transform duration-200 group-hover:scale-110">{item.icon}</div>
-                                    <span className={`transition-opacity duration-200 truncate flex-1 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
-                                        {item.title}
-                                    </span>
-                                    {item.badge && isOpen && (
-                                        <span className={`ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide border shrink-0 flex items-center gap-1 ${
-                                            item.badge === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 shadow-2xs' :
-                                            item.badge === 'Hub' ? 'bg-sky-50 text-sky-700 border-sky-200' :
-                                            item.badge === 'GTPL' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
-                                            'bg-slate-100 text-slate-700 border-slate-200'
-                                        }`}>
-                                            {item.badge === 'Live' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />}
-                                            {item.badge}
-                                        </span>
-                                    )}
-                                </NavLink>
-                            ))}
+                            {sec.items.map((item) => {
+                                const isJustClicked = clickEffect?.path === item.path;
+                                return (
+                                    <NavLink
+                                        key={item.path}
+                                        to={item.path}
+                                        onClick={(e) => handleNavClick(e, item.path)}
+                                        className={({ isActive }) =>
+                                            `group relative overflow-hidden flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 whitespace-nowrap select-none active:scale-[0.96] ${isActive
+                                                ? 'bg-gradient-to-r from-primary-50 via-sky-50/85 to-indigo-50/35 text-primary-700 sidebar-active-glow ring-1 ring-primary-200/80 font-bold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:bg-gradient-to-b before:from-primary-500 before:to-indigo-600 before:rounded-r-full'
+                                                : 'text-slate-600 hover:bg-slate-50/95 hover:text-slate-900 hover:translate-x-1 hover:shadow-2xs'
+                                            } ${isJustClicked ? 'sidebar-clicked' : ''} ${!isOpen && 'md:justify-center md:px-0 md:hover:translate-x-0 md:hover:scale-105'}`
+                                        }
+                                        title={!isOpen ? item.title : ''}
+                                    >
+                                        {({ isActive }) => (
+                                            <>
+                                                {isJustClicked && (
+                                                    <>
+                                                        <span
+                                                            key={`ripple-${clickEffect.key}`}
+                                                            className="sidebar-click-ripple"
+                                                            style={{ left: `${clickEffect.x}px`, top: `${clickEffect.y}px` }}
+                                                        />
+                                                        <span
+                                                            key={`sheen-${clickEffect.key}`}
+                                                            className="sidebar-click-sheen"
+                                                        />
+                                                    </>
+                                                )}
+                                                <div className={`sidebar-icon-box min-w-[20px] shrink-0 transition-transform duration-200 group-hover:scale-110 relative z-10 ${isActive ? 'text-primary-600' : 'text-slate-400 group-hover:text-primary-600'}`}>
+                                                    {item.icon}
+                                                </div>
+                                                <span className={`relative z-10 transition-opacity duration-200 truncate flex-1 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
+                                                    {item.title}
+                                                </span>
+                                                {item.badge && isOpen ? (
+                                                    <span className={`relative z-10 ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide border shrink-0 flex items-center gap-1 ${
+                                                        item.badge === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 shadow-2xs' :
+                                                        item.badge === 'Hub' ? 'bg-sky-50 text-sky-700 border-sky-200' :
+                                                        item.badge === 'GTPL' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
+                                                        'bg-slate-100 text-slate-700 border-slate-200'
+                                                    }`}>
+                                                        {item.badge === 'Live' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />}
+                                                        {item.badge}
+                                                    </span>
+                                                ) : isActive && isOpen ? (
+                                                    <span className="relative z-10 ml-auto w-1.5 h-1.5 rounded-full bg-primary-500 shadow-[0_0_8px_rgba(2,132,199,0.75)] shrink-0" />
+                                                ) : null}
+                                            </>
+                                        )}
+                                    </NavLink>
+                                );
+                            })}
                         </div>
                     ))}
                 </nav>
 
-                <div className={`shrink-0 border-t border-slate-100 px-4 py-3 text-xs text-slate-400 transition-all duration-300 ${isOpen ? 'opacity-100' : 'md:hidden opacity-100'}`}>
-                    <p className="truncate text-[11px] font-medium text-slate-400">&copy; 2026 NKD Group • v2.0</p>
+                <div className={`shrink-0 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-400 transition-all duration-300 ${isOpen ? 'opacity-100' : 'md:hidden opacity-100'}`}>
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-[11px] font-semibold text-slate-500">&copy; 2026 NKD Group</p>
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white border border-slate-200/80 text-[10px] font-bold text-slate-500 shadow-2xs">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            v2.0
+                        </span>
+                    </div>
                 </div>
             </aside>
         </>

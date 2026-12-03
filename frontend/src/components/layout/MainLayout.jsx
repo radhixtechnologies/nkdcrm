@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import AIChatbotWidget from '../ai/AIChatbotWidget';
@@ -7,6 +7,8 @@ import MobileBottomNav from './MobileBottomNav';
 import GlobalSearchModal from '../search/GlobalSearchModal';
 
 const MainLayout = () => {
+    const location = useLocation();
+    const routeKey = location.pathname.split('/')[1] || 'root';
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
@@ -36,8 +38,10 @@ const MainLayout = () => {
                     toggleMobileSidebar={() => setMobileOpen(!mobileOpen)}
                     onOpenSearch={() => setSearchOpen(true)}
                 />
-                <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-7 lg:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg animate-fade-in">
-                    <Outlet />
+                <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-7 lg:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg">
+                    <div key={routeKey} className="animate-fade-in">
+                        <Outlet />
+                    </div>
                 </main>
             </div>
             {/* Global Search & Command Palette Modal */}

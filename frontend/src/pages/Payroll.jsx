@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     DollarSign, CheckCircle, FileText,
-    Download, CheckSquare, Square, RefreshCw, GitBranch
+    Download, CheckSquare, Square, RefreshCw, GitBranch, Search, X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import payrollService from '../services/payrollService';
@@ -43,12 +43,28 @@ const Payroll = () => {
     const [viewPayroll, setViewPayroll] = useState(null);
     const [showDetailModal, setShowDetailModal] = useState(false);
     const [showFlowchart, setShowFlowchart] = useState(false);
+    const [rosterSearch, setRosterSearch] = useState('');
+    const [rosterStatusFilter, setRosterStatusFilter] = useState('ALL');
 
     // Month Names
     const months = [
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
     ];
+
+    const filteredPayrollList = useMemo(() => {
+        const q = rosterSearch.trim().toLowerCase();
+        return payrollList.filter((row) => {
+            if (rosterStatusFilter !== 'ALL' && row.payment_status !== rosterStatusFilter) return false;
+            if (!q) return true;
+            return (
+                row.full_name?.toLowerCase().includes(q) ||
+                row.employee_code?.toLowerCase().includes(q) ||
+                row.site_name?.toLowerCase().includes(q) ||
+                row.designation?.toLowerCase().includes(q)
+            );
+        });
+    }, [payrollList, rosterSearch, rosterStatusFilter]);
 
     // Load available sites for admin filter
     useEffect(() => {
@@ -145,24 +161,35 @@ const Payroll = () => {
     // Render Employee View
     if (isEmployee) {
         return (
-            <div className="space-y-6 max-w-5xl mx-auto pb-20">
-                <div className="flex flex-wrap justify-between items-center gap-3">
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-800 flex items-center gap-2">
-                            <DollarSign className="text-green-600" /> My Payslips
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-500">View and download your salary slips</p>
+            <div className="space-y-6 max-w-6xl mx-auto pb-20 pt-1 animate-fade-in">
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                    <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                    <div className="relative z-10 flex flex-wrap justify-between items-center gap-4">
+                        <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold mb-2">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Official Compensation Statements
+                            </span>
+                            <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2.5 tracking-tight">
+                                <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-emerald-300 shrink-0">
+                                    <DollarSign size={19} />
+                                </span>
+                                My Payslips
+                            </h1>
+                            <p className="text-xs sm:text-sm text-slate-300 mt-1">View and download your finalized monthly salary slips</p>
+                        </div>
+                        <select
+                            value={year}
+                            onChange={(e) => setYear(parseInt(e.target.value, 10))}
+                            className="bg-slate-900/75 border border-white/20 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white outline-none cursor-pointer"
+                        >
+                            {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y} className="text-slate-900 bg-white">{y}</option>)}
+                        </select>
                     </div>
-                    <select
-                        value={year}
-                        onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                        className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm font-medium shadow-sm outline-none cursor-pointer"
-                    >
-                        {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
-                    </select>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="enterprise-card overflow-hidden">
                     {loading ? (
                         <div className="p-8 text-center text-slate-400 text-sm">Loading...</div>
                     ) : myHistory.length === 0 ? (
@@ -209,29 +236,29 @@ const Payroll = () => {
                             {/* Desktop Table View */}
                             <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-sm">
-                                    <thead className="bg-slate-50 text-slate-500 font-medium">
+                                    <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider font-bold">
                                         <tr>
-                                            <th className="px-6 py-4">Period</th>
-                                            <th className="px-6 py-4 text-right">Gross Earnings</th>
-                                            <th className="px-6 py-4 text-right text-red-500">Deductions</th>
-                                            <th className="px-6 py-4 text-right font-bold text-slate-800">Net Salary</th>
-                                            <th className="px-6 py-4 text-center">Status</th>
-                                            <th className="px-6 py-4 text-right">Download</th>
+                                            <th className="px-6 py-3.5">Period</th>
+                                            <th className="px-6 py-3.5 text-right">Gross Earnings</th>
+                                            <th className="px-6 py-3.5 text-right text-red-500">Deductions</th>
+                                            <th className="px-6 py-3.5 text-right font-bold text-slate-800">Net Salary</th>
+                                            <th className="px-6 py-3.5 text-center">Status</th>
+                                            <th className="px-6 py-3.5 text-right">Download</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
                                         {myHistory.map((p) => (
-                                            <tr key={p.payroll_id} className="hover:bg-slate-50 transition-colors">
-                                                <td className="px-6 py-4 font-medium text-slate-900">
+                                            <tr key={p.payroll_id} className="table-row-luxury">
+                                                <td className="px-6 py-4 font-bold text-slate-900 whitespace-nowrap">
                                                     {months[(p.month || 1) - 1]} {p.year}
                                                 </td>
-                                                <td className="px-6 py-4 text-right font-mono text-slate-600">
+                                                <td className="px-6 py-4 text-right font-mono text-slate-600 whitespace-nowrap tabular-nums">
                                                     ₹ {fmtINR(p.gross_earnings)}
                                                 </td>
-                                                <td className="px-6 py-4 text-right font-mono text-red-500">
+                                                <td className="px-6 py-4 text-right font-mono text-red-500 whitespace-nowrap tabular-nums">
                                                     - ₹ {fmtINR(p.total_deductions)}
                                                 </td>
-                                                <td className="px-6 py-4 text-right font-mono font-bold text-green-700 bg-green-50/50">
+                                                <td className="px-6 py-4 text-right font-mono font-bold text-green-700 bg-green-50/50 whitespace-nowrap tabular-nums">
                                                     ₹ {fmtINR(p.net_salary)}
                                                 </td>
                                                 <td className="px-6 py-4 text-center">
@@ -268,101 +295,91 @@ const Payroll = () => {
     const totalAdvance = payrollList.reduce((sum, p) => sum + numVal(p.advance_deduction), 0);
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-800 flex items-center gap-2">
-                        <DollarSign className="text-green-600" /> Payroll Management
-                    </h1>
-                    <p className="text-xs sm:text-sm text-slate-500">Calculate, Review, and Process Employee Salaries</p>
-                </div>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Payroll Hero Banner */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-emerald-500/15 blur-3xl animate-orb-float" />
 
-                {/* Controls */}
-                <div className="w-full md:w-auto flex flex-wrap gap-2 items-center bg-white p-2.5 rounded-2xl shadow-xs border border-slate-200/80">
-                    <select
-                        value={month}
-                        onChange={(e) => setMonth(parseInt(e.target.value, 10))}
-                        className="bg-slate-50 font-semibold text-slate-700 outline-none cursor-pointer text-xs rounded-xl px-3 py-2 border border-slate-200 hover:border-slate-300 transition-colors"
-                    >
-                        {months.map((m, i) => (
-                            <option key={i} value={i}>{m}</option>
-                        ))}
-                    </select>
+                <div className="relative z-10 space-y-4">
+                    <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 mb-2">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                    {months[month]} {year} Batch
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[11px] font-semibold">
+                                    EPFO • ESIC • PT • Form XVII
+                                </span>
+                            </div>
+                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white flex items-center gap-2.5 tracking-tight">
+                                <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-emerald-300 shrink-0">
+                                    <DollarSign size={20} />
+                                </span>
+                                Payroll Management
+                            </h1>
+                            <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                                Calculate attendance-prorated wages, statutory deductions, site advances &amp; bank NEFT disbursals
+                            </p>
+                        </div>
 
-                    <select
-                        value={year}
-                        onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                        className="bg-slate-50 font-semibold text-slate-700 outline-none cursor-pointer text-xs rounded-xl px-3 py-2 border border-slate-200 hover:border-slate-300 transition-colors"
-                    >
-                        {[2024, 2025, 2026, 2027].map(y => (
-                            <option key={y} value={y}>{y}</option>
-                        ))}
-                    </select>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                            {canGenerate && (
+                                <button
+                                    onClick={handleGenerate}
+                                    className="btn-enterprise-primary btn-shimmer text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Generate Batch
+                                </button>
+                            )}
+                            {canFinalize && selectedRows.length > 0 && (
+                                <button
+                                    onClick={handleFinalize}
+                                    className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg action-btn-pop cursor-pointer"
+                                    title={`Finalize payroll for ${selectedRows.length} selected employee(s)`}
+                                >
+                                    <CheckSquare size={15} /> Finalize ({selectedRows.length})
+                                </button>
+                            )}
+                        </div>
+                    </div>
 
-                    <select
-                        value={selectedSite}
-                        onChange={(e) => setSelectedSite(e.target.value)}
-                        className="bg-slate-50 font-semibold text-slate-700 outline-none cursor-pointer text-xs rounded-xl px-3 py-2 border border-slate-200 hover:border-slate-300 transition-colors"
-                    >
-                        <option value="">All Sites</option>
-                        {sites.map(s => (
-                            <option key={s.site_id} value={s.site_id}>{s.site_name}</option>
-                        ))}
-                    </select>
-
-                    {canGenerate && (
+                    <div className="flex flex-wrap items-center gap-2 pt-3.5 border-t border-white/10">
+                        {canExport && (
+                            <>
+                                <button
+                                    onClick={() => payrollService.downloadExcel(month + 1, year, selectedSite || null)}
+                                    className="action-btn-pop bg-white/10 hover:bg-white/20 border border-white/15 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                                    title="Export Standard Payroll Summary"
+                                >
+                                    <Download size={13} className="text-sky-300" /> Summary
+                                </button>
+                                <button
+                                    onClick={() => payrollService.downloadClientWageSheet(month + 1, year, selectedSite || null)}
+                                    className="action-btn-pop bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/35 text-indigo-100 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                                    title="Export Client Wage Register (Form XVII / Client Format)"
+                                >
+                                    <FileText size={13} className="text-indigo-200" /> Client Wage Sheet (Form XVII)
+                                </button>
+                                <button
+                                    onClick={() => payrollService.downloadBankNeft(month + 1, year, selectedSite || null)}
+                                    className="action-btn-pop bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/35 text-emerald-100 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                                    title="Export Bank NEFT Disbursal Sheet"
+                                >
+                                    <Download size={13} className="text-emerald-200" /> Bank NEFT
+                                </button>
+                            </>
+                        )}
                         <button
-                            onClick={handleGenerate}
-                            className="btn-enterprise-primary btn-shimmer text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md btn-press cursor-pointer"
+                            onClick={() => setShowFlowchart(!showFlowchart)}
+                            className={`action-btn-pop px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer sm:ml-auto ${showFlowchart ? 'bg-sky-500/25 text-sky-100 border-sky-400/40' : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'}`}
+                            title="Toggle Process Flowchart"
                         >
-                            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Generate
+                            <GitBranch size={13} /> Flowchart
                         </button>
-                    )}
-
-                    {canFinalize && selectedRows.length > 0 && (
-                        <button
-                            onClick={handleFinalize}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md hover:shadow-emerald-500/20 btn-press"
-                            title={`Finalize payroll for ${selectedRows.length} selected employee(s)`}
-                        >
-                            <CheckSquare size={14} /> Finalize ({selectedRows.length})
-                        </button>
-                    )}
-
-                    {canExport && (
-                        <>
-                            <button
-                                onClick={() => payrollService.downloadExcel(month + 1, year, selectedSite || null)}
-                                className="bg-slate-700 hover:bg-slate-800 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs btn-press"
-                                title="Export Standard Payroll Summary"
-                            >
-                                <Download size={13} /> Summary
-                            </button>
-                            <button
-                                onClick={() => payrollService.downloadClientWageSheet(month + 1, year, selectedSite || null)}
-                                className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md hover:shadow-indigo-500/20 btn-press"
-                                title="Export Client Wage Register (Form XVII / Client Format)"
-                            >
-                                <FileText size={13} /> Client Wage Sheet (Form XVII)
-                            </button>
-                            <button
-                                onClick={() => payrollService.downloadBankNeft(month + 1, year, selectedSite || null)}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs hover:shadow-md hover:shadow-emerald-500/20 btn-press"
-                                title="Export Bank NEFT Disbursal Sheet"
-                            >
-                                <Download size={13} /> Bank NEFT
-                            </button>
-                        </>
-                    )}
-
-                    <button
-                        onClick={() => setShowFlowchart(!showFlowchart)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all border shadow-xs btn-press ${showFlowchart ? 'bg-primary-50 text-primary-700 border-primary-200' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}
-                        title="Toggle Process Flowchart"
-                    >
-                        <GitBranch size={14} /> Flowchart
-                    </button>
+                    </div>
                 </div>
             </div>
 
@@ -375,42 +392,95 @@ const Payroll = () => {
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="card-hover-effect bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Total Gross Earnings</div>
-                    <div className="text-2xl font-bold text-slate-900 mt-1">₹ {totalGross.toLocaleString('en-IN')}</div>
+                <div className="enterprise-card card-glow-border animate-stagger-1 p-5">
+                    <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Total Gross Earnings</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">₹ {totalGross.toLocaleString('en-IN')}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Earned Basic + Allowances + OT</div>
                 </div>
-                <div className="card-hover-effect bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Statutory Pool (PF + ESI)</div>
-                    <div className="text-2xl font-bold text-indigo-700 mt-1">₹ {(totalPF + totalESI).toLocaleString('en-IN')}</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">PF ₹{totalPF.toLocaleString('en-IN')} | ESI ₹{totalESI.toLocaleString('en-IN')}</div>
+                <div className="enterprise-card card-glow-border animate-stagger-2 p-5">
+                    <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Statutory Pool (PF + ESI)</div>
+                    <div className="text-2xl font-black text-indigo-700 mt-1.5 tabular-nums">₹ {(totalPF + totalESI).toLocaleString('en-IN')}</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">PF ₹{totalPF.toLocaleString('en-IN')} | ESI ₹{totalESI.toLocaleString('en-IN')}</div>
                 </div>
-                <div className="card-hover-effect bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Site Advances Deducted</div>
-                    <div className="text-2xl font-bold text-amber-600 mt-1">₹ {totalAdvance.toLocaleString('en-IN')}</div>
+                <div className="enterprise-card card-glow-border animate-stagger-3 p-5">
+                    <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Site Advances Deducted</div>
+                    <div className="text-2xl font-black text-amber-600 mt-1.5 tabular-nums">₹ {totalAdvance.toLocaleString('en-IN')}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Cash / mid-month site advances</div>
                 </div>
-                <div className="card-hover-effect bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Final Bank Disbursal</div>
-                    <div className="text-2xl font-bold text-emerald-600 mt-1">₹ {totalPayout.toLocaleString('en-IN')}</div>
+                <div className="enterprise-card card-glow-border animate-stagger-4 p-5">
+                    <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Final Bank Disbursal</div>
+                    <div className="text-2xl font-black text-emerald-600 mt-1.5 tabular-nums">₹ {totalPayout.toLocaleString('en-IN')}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Net transferable to bank accounts</div>
                 </div>
             </div>
 
+            {/* Dedicated Period & Search Bar */}
+            <div className="glass-surface p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    <select
+                        value={month}
+                        onChange={(e) => setMonth(parseInt(e.target.value, 10))}
+                        className="bg-white font-semibold text-slate-700 outline-none cursor-pointer text-xs rounded-xl px-3 py-2 border border-slate-200 hover:border-slate-300"
+                    >
+                        {months.map((m, i) => (
+                            <option key={i} value={i}>{m}</option>
+                        ))}
+                    </select>
+                    <select
+                        value={year}
+                        onChange={(e) => setYear(parseInt(e.target.value, 10))}
+                        className="bg-white font-semibold text-slate-700 outline-none cursor-pointer text-xs rounded-xl px-3 py-2 border border-slate-200 hover:border-slate-300"
+                    >
+                        {[2024, 2025, 2026, 2027].map(y => (
+                            <option key={y} value={y}>{y}</option>
+                        ))}
+                    </select>
+                    <select
+                        value={selectedSite}
+                        onChange={(e) => setSelectedSite(e.target.value)}
+                        className="bg-white font-semibold text-slate-700 outline-none cursor-pointer text-xs rounded-xl px-3 py-2 border border-slate-200 hover:border-slate-300"
+                    >
+                        <option value="">All Sites</option>
+                        {sites.map(s => (
+                            <option key={s.site_id} value={s.site_id}>{s.site_name}</option>
+                        ))}
+                    </select>
+                    <select
+                        value={rosterStatusFilter}
+                        onChange={(e) => setRosterStatusFilter(e.target.value)}
+                        className="bg-white font-semibold text-slate-700 outline-none cursor-pointer text-xs rounded-xl px-3 py-2 border border-slate-200 hover:border-slate-300"
+                    >
+                        <option value="ALL">All Statuses</option>
+                        <option value="PAID">Paid</option>
+                        <option value="PENDING">Pending</option>
+                    </select>
+                </div>
+
+                <div className="relative flex-1 sm:flex-none sm:w-64 min-w-[200px]">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                        type="text"
+                        value={rosterSearch}
+                        onChange={(e) => setRosterSearch(e.target.value)}
+                        placeholder="Search employee or site..."
+                        className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-primary-500"
+                    />
+                </div>
+            </div>
+
             {/* Payroll List / Table */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="enterprise-card overflow-hidden">
                 {loading ? (
                     <div className="p-8 text-center text-slate-500 text-sm">Loading payroll data...</div>
-                ) : payrollList.length === 0 ? (
+                ) : filteredPayrollList.length === 0 ? (
                     <div className="p-10 text-center text-slate-400 text-sm">
                         No payroll records found for {months[month]} {year}.
-                        {canGenerate && <><br />Click &quot;Generate&quot; to calculate.</>}
                     </div>
                 ) : (
                     <>
                         {/* Mobile Cards View */}
                         <div className="block md:hidden divide-y divide-slate-100">
-                            {payrollList.map((row) => (
+                            {filteredPayrollList.map((row) => (
                                 <div key={row.payroll_id} className="p-4 space-y-2.5">
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-start gap-2.5 min-w-0">
@@ -473,7 +543,7 @@ const Payroll = () => {
                         {/* Desktop Table View */}
                         <div className="hidden md:block overflow-x-auto">
                             <table className="w-full text-left text-sm">
-                                <thead className="bg-slate-50 text-slate-500 font-medium">
+                                <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider font-bold">
                                     <tr>
                                         {canFinalize && (
                                             <th className="px-4 py-3 w-10">
@@ -495,7 +565,7 @@ const Payroll = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {payrollList.map((row) => (
+                                    {filteredPayrollList.map((row) => (
                                         <tr key={row.payroll_id} className="table-row-luxury">
                                             {canFinalize && (
                                                 <td className="px-4 py-3">
@@ -508,25 +578,25 @@ const Payroll = () => {
                                                 </td>
                                             )}
                                             <td className="px-4 py-3">
-                                                <div className="font-medium text-slate-900">{row.full_name}</div>
+                                                <div className="font-bold text-slate-900">{row.full_name}</div>
                                                 <div className="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">{row.employee_code} • {row.designation} {row.site_name && <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">{row.site_name}</span>}</div>
                                             </td>
-                                            <td className="px-4 py-3 text-right font-mono text-slate-600">
+                                            <td className="px-4 py-3 text-right font-mono text-slate-600 whitespace-nowrap tabular-nums">
                                                 ₹ {fmtINR(row.basic_earned)}
                                             </td>
-                                            <td className="px-4 py-3 text-right font-mono text-slate-600">
+                                            <td className="px-4 py-3 text-right font-mono text-slate-600 whitespace-nowrap tabular-nums">
                                                 ₹ {(numVal(row.hra_earned) + numVal(row.conveyance_earned) + numVal(row.special_allowance_earned) + numVal(row.other_allowance_earned)).toLocaleString('en-IN')}
                                             </td>
-                                            <td className="px-4 py-3 text-right font-mono font-medium text-slate-800">
+                                            <td className="px-4 py-3 text-right font-mono font-medium text-slate-800 whitespace-nowrap tabular-nums">
                                                 ₹ {fmtINR(row.gross_earnings)}
                                             </td>
-                                            <td className="px-4 py-3 text-right font-mono text-red-600">
+                                            <td className="px-4 py-3 text-right font-mono text-red-600 whitespace-nowrap tabular-nums">
                                                 - ₹ {fmtINR(numVal(row.pf_employee) + numVal(row.esi_employee) + numVal(row.professional_tax))}
                                             </td>
-                                            <td className="px-4 py-3 text-right font-mono text-amber-600">
+                                            <td className="px-4 py-3 text-right font-mono text-amber-600 whitespace-nowrap tabular-nums">
                                                 {numVal(row.advance_deduction) > 0 ? `- ₹ ${fmtINR(row.advance_deduction)}` : '₹ 0'}
                                             </td>
-                                            <td className="px-4 py-3 text-right font-mono font-bold text-green-700 bg-green-50/50">
+                                            <td className="px-4 py-3 text-right font-mono font-bold text-green-700 bg-green-50/50 whitespace-nowrap tabular-nums">
                                                 ₹ {fmtINR(row.net_salary)}
                                             </td>
                                             <td className="px-4 py-3 text-center">
@@ -565,20 +635,26 @@ const Payroll = () => {
             {/* View Detail Modal */}
             {showDetailModal && viewPayroll && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
-                        <div className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
-                            <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-center gap-3 bg-white shrink-0">
+                    <div
+                        className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+                        onClick={() => setShowDetailModal(false)}
+                    >
+                        <div
+                            className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden animate-scale-in border border-slate-200"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex justify-between items-center gap-3 shrink-0">
                                 <div className="min-w-0">
-                                    <h2 className="text-lg sm:text-xl font-bold text-slate-800">Payroll Detail View</h2>
-                                    <p className="text-xs sm:text-sm text-slate-500 truncate">
+                                    <h2 className="text-base sm:text-lg font-bold text-white">Payroll Detail View</h2>
+                                    <p className="text-xs sm:text-sm text-slate-300 truncate">
                                         {months[(viewPayroll.month || 1) - 1]} {viewPayroll.year} • {viewPayroll.full_name} ({viewPayroll.employee_code})
                                     </p>
                                 </div>
                                 <button
                                     onClick={() => setShowDetailModal(false)}
-                                    className="text-slate-400 hover:text-slate-600 p-2 rounded-full hover:bg-slate-100 shrink-0"
+                                    className="text-slate-300 hover:text-white p-1.5 rounded-xl hover:bg-white/10 shrink-0 cursor-pointer"
                                 >
-                                    ✕
+                                    <X size={20} />
                                 </button>
                             </div>
 

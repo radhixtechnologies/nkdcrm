@@ -264,59 +264,70 @@ const Vendors = () => {
 
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-20 animate-fade-in">
-            {/* Executive Vendor Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+            {/* Executive Two-Tier Vendor Hero Banner */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
                 <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
-                <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
-                    <div className="space-y-1.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
-                            <span className="status-dot-pulse bg-emerald-400" />
-                            Subcontractor &amp; Supply Registry
-                        </span>
-                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
-                            <Briefcase className="text-sky-400 shrink-0" size={24} />
-                            <span>Vendor Management</span>
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-                            Subcontractor compliance, agreements, performance SLA &amp; FY 26-27 payment ledgers
-                        </p>
+                <div className="relative z-10 space-y-4">
+                    {/* Top Tier: Title & Primary CTAs */}
+                    <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+                        <div className="space-y-1.5 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                                <span className="status-dot-pulse bg-emerald-400" />
+                                Subcontractor &amp; Supply Registry
+                            </span>
+                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                                <Briefcase className="text-sky-400 shrink-0" size={24} />
+                                <span>Vendor Management</span>
+                            </h1>
+                            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                                Subcontractor compliance, agreements, performance SLA &amp; FY 26-27 payment ledgers
+                            </p>
+                        </div>
+
+                        {canCreate && (
+                            <div className="flex items-center gap-2 flex-wrap shrink-0 self-start">
+                                <Link
+                                    to="/vendor-payments"
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md"
+                                >
+                                    <IndianRupee size={15} />
+                                    <span>Vendor Payments</span>
+                                </Link>
+                                <button
+                                    onClick={() => {
+                                        setEditingVendor(null);
+                                        setVendorForm(emptyVendorForm());
+                                        setShowVendorModal(true);
+                                    }}
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+                                >
+                                    <Plus size={16} />
+                                    <span>Add Vendor</span>
+                                </button>
+                            </div>
+                        )}
                     </div>
+
+                    {/* Bottom Tier: Secondary Utilities */}
                     {canCreate && (
-                        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
-                            <Link
-                                to="/vendor-payments"
-                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md"
-                            >
-                                <IndianRupee size={15} />
-                                <span>Vendor Payments (FY 26-27)</span>
-                            </Link>
+                        <div className="flex flex-wrap items-center gap-2 pt-3.5 border-t border-white/10">
                             <button
                                 onClick={() => setShowImportVendorsModal(true)}
-                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-white rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-white rounded-xl text-xs font-semibold cursor-pointer"
                                 title="Bulk Import Vendors from Excel"
                             >
-                                <Upload size={15} className="text-emerald-300" />
+                                <Upload size={14} className="text-emerald-300" />
                                 <span>Import Excel</span>
                             </button>
                             <button
                                 onClick={() => openAddAgreementModal()}
-                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-white rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-white rounded-xl text-xs font-semibold cursor-pointer"
                             >
-                                <Calendar size={15} className="text-sky-300" />
-                                <span>New Agreement</span>
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setEditingVendor(null);
-                                    setVendorForm(emptyVendorForm());
-                                    setShowVendorModal(true);
-                                }}
-                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
-                            >
-                                <Plus size={16} />
-                                <span>Add Vendor</span>
+                                <Calendar size={14} className="text-sky-300" />
+                                <span>New Agreement / SLA</span>
                             </button>
                         </div>
                     )}
@@ -393,7 +404,7 @@ const Vendors = () => {
             {activeTab === 'vendors' && (
                 <div className="space-y-4">
                     {/* Filters & Search */}
-                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                    <div className="glass-surface p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
                         <div className="relative w-full sm:w-80">
                             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                             <input
@@ -401,7 +412,7 @@ const Vendors = () => {
                                 placeholder="Search by name, GSTIN, code, city..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-9 pr-4 py-2 w-full text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+                                className="pl-9 pr-4 py-2 w-full text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                             />
                         </div>
 
@@ -409,7 +420,7 @@ const Vendors = () => {
                             <select
                                 value={categoryFilter}
                                 onChange={(e) => setCategoryFilter(e.target.value)}
-                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 cursor-pointer"
                             >
                                 {CATEGORIES.map(c => (
                                     <option key={c.value} value={c.value}>{c.label}</option>
@@ -419,7 +430,7 @@ const Vendors = () => {
                             <select
                                 value={complianceFilter}
                                 onChange={(e) => setComplianceFilter(e.target.value)}
-                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 cursor-pointer"
                             >
                                 {COMPLIANCE_STATUSES.map(s => (
                                     <option key={s.value} value={s.value}>{s.label}</option>
@@ -429,18 +440,18 @@ const Vendors = () => {
                     </div>
 
                     {/* Desktop Table */}
-                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div className="hidden md:block enterprise-card overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm text-slate-600">
-                                <thead className="bg-slate-50 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
+                                <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-bold border-b border-slate-200">
                                     <tr>
-                                        <th className="py-3 px-4">Vendor Info</th>
-                                        <th className="py-3 px-4">Category</th>
-                                        <th className="py-3 px-4">Contact Person</th>
-                                        <th className="py-3 px-4">Statutory Identifiers</th>
-                                        <th className="py-3 px-4">Compliance Status</th>
-                                        <th className="py-3 px-4">Rating</th>
-                                        {(canCreate || canUpdate || canDelete) && <th className="py-3 px-4 text-right">Actions</th>}
+                                        <th className="py-3.5 px-4">Vendor Info</th>
+                                        <th className="py-3.5 px-4">Category</th>
+                                        <th className="py-3.5 px-4">Contact Person</th>
+                                        <th className="py-3.5 px-4">Statutory Identifiers</th>
+                                        <th className="py-3.5 px-4">Compliance Status</th>
+                                        <th className="py-3.5 px-4">Rating</th>
+                                        {(canCreate || canUpdate || canDelete) && <th className="py-3.5 px-4 text-right">Actions</th>}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -456,7 +467,7 @@ const Vendors = () => {
                                         </tr>
                                     ) : (
                                         filteredVendors.map((v) => (
-                                            <tr key={v.vendor_id} className="hover:bg-slate-50/70 transition-colors">
+                                            <tr key={v.vendor_id} className="table-row-luxury">
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900">{v.vendor_name}</div>
                                                     <div className="text-xs text-slate-400 font-mono mt-0.5">{v.vendor_code}</div>
@@ -537,10 +548,9 @@ const Vendors = () => {
                                                                 <button
                                                                     onClick={() => handleDeleteVendor(v.vendor_id, v.vendor_name)}
                                                                     title="Delete Vendor"
-                                                                    className="inline-flex items-center gap-1 px-2 py-1 text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md text-xs font-semibold transition-colors cursor-pointer"
+                                                                    className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
                                                                 >
-                                                                    <Trash2 size={13} />
-                                                                    <span>Delete</span>
+                                                                    <Trash2 size={15} />
                                                                 </button>
                                                             )}
                                                         </div>
@@ -562,7 +572,7 @@ const Vendors = () => {
                             <div className="text-center py-8 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">No vendors found.</div>
                         ) : (
                             filteredVendors.map((v) => (
-                                <div key={v.vendor_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5 text-xs">
+                                <div key={v.vendor_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="font-bold text-slate-900 text-sm">{v.vendor_name}</div>
@@ -579,10 +589,13 @@ const Vendors = () => {
                                     <div className="space-y-1 text-slate-600">
                                         <div className="font-medium text-slate-800">{v.contact_person || '—'}</div>
                                         {v.phone && <div className="flex items-center gap-1.5"><Phone size={11} /> {v.phone}</div>}
+                                        {v.email && <div className="text-[11px] text-slate-500 truncate">{v.email}</div>}
                                         {v.city && <div className="flex items-center gap-1.5"><MapPin size={11} /> {v.city}, {v.state}</div>}
                                     </div>
-                                    <div className="flex justify-between items-center p-2 bg-slate-50 rounded-lg text-[11px]">
-                                        <span className="font-mono text-slate-600">GST: {v.gstin || '—'}</span>
+                                    <div className="flex flex-wrap justify-between items-center gap-2 p-2 bg-slate-50 rounded-lg text-[11px]">
+                                        <span className="font-mono text-slate-600">
+                                            GST: {v.gstin || '—'}{v.pf_code ? ` • PF: ${v.pf_code}` : ''}
+                                        </span>
                                         <span className="flex items-center gap-1 text-amber-500 font-bold">
                                             <Star size={12} fill="currentColor" /> {v.rating || '4.0'}
                                         </span>
@@ -617,10 +630,10 @@ const Vendors = () => {
             {activeTab === 'agreements' && (
                 <>
                     {/* Desktop Table */}
-                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div className="hidden md:block enterprise-card overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm text-slate-600">
-                                <thead className="bg-slate-50 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
+                                <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-bold border-b border-slate-200">
                                     <tr>
                                         <th className="py-3 px-4">Agreement Code</th>
                                         <th className="py-3 px-4">Vendor</th>
@@ -641,7 +654,7 @@ const Vendors = () => {
                                         </tr>
                                     ) : (
                                         agreements.map((a) => (
-                                            <tr key={a.agreement_id} className="hover:bg-slate-50/70 transition-colors">
+                                            <tr key={a.agreement_id} className="table-row-luxury">
                                                 <td className="py-3 px-4 font-mono font-medium text-xs text-slate-800">{a.agreement_code}</td>
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900">{a.vendor_name}</div>
@@ -714,22 +727,29 @@ const Vendors = () => {
                             </div>
                         ) : (
                             agreements.map((a) => (
-                                <div key={a.agreement_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2 text-xs">
+                                <div key={a.agreement_id} className="enterprise-card card-glow-border p-4 space-y-2 text-xs">
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="font-mono text-[11px] text-slate-400">{a.agreement_code}</div>
                                             <div className="font-bold text-slate-900">{a.title}</div>
                                             <div className="text-slate-600">{a.vendor_name}</div>
                                         </div>
-                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                                            a.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                                        }`}>
-                                            {a.status}
-                                        </span>
+                                        <div className="flex flex-col items-end gap-1 shrink-0">
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                                a.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                                            }`}>
+                                                {a.status}
+                                            </span>
+                                            {a.days_to_expiry !== undefined && a.days_to_expiry !== null && (
+                                                <span className={`text-[10px] font-bold tabular-nums ${Number(a.days_to_expiry) <= 30 ? 'text-amber-600' : 'text-slate-500'}`}>
+                                                    {a.days_to_expiry}d left
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="flex justify-between p-2 bg-slate-50 rounded-lg">
                                         <span>{formatIstDate(a.start_date)} – {formatIstDate(a.expiry_date)}</span>
-                                        <span className="font-bold text-slate-900">₹{parseFloat(a.contract_value || 0).toLocaleString('en-IN')}</span>
+                                        <span className="font-bold text-slate-900 tabular-nums">₹{parseFloat(a.contract_value || 0).toLocaleString('en-IN')}</span>
                                     </div>
                                     {(canUpdate || canDelete) && (
                                         <div className="flex justify-end gap-2 pt-1 border-t border-slate-100">

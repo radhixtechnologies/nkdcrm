@@ -504,79 +504,91 @@ const VendorPaymentTracker = () => {
     }, [sitesList, invoices]);
 
     return (
-        <div className="space-y-6">
-            {/* Top Corporate Banner */}
-            <div className="bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white rounded-2xl p-6 shadow-xl border border-slate-800">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+        <div className="max-w-7xl mx-auto space-y-6 pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Corporate Banner */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/15 blur-3xl animate-orb-float" />
+                <div className="relative z-10 flex flex-col gap-4">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
                                 Live Financial Tracker
                             </span>
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-500/20 text-primary-300 border border-primary-500/30">
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-500/20 text-primary-200 border border-primary-500/30">
                                 FY 2026-27
                             </span>
                         </div>
-                        <h1 className="text-2xl lg:text-3xl font-black tracking-tight text-white">
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
                             VENDOR PAYMENT DASHBOARD
                         </h1>
-                        <p className="text-sm text-slate-300 mt-1 flex items-center gap-2">
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1 flex flex-wrap items-center gap-2">
                             <span>N.K.D Power Solutions Pvt Ltd</span>
                             <span>•</span>
-                            <span>Updates automatically from the Vendor Payment Tracker</span>
+                            <span>Updates automatically from Vendor Payment Tracker</span>
                             <span>•</span>
-                            <span className="text-slate-400">As of Nov 2026</span>
+                            <span className="text-sky-300 font-semibold">
+                                As of {new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}
+                            </span>
                         </p>
                     </div>
 
-                    {/* Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-3">
-                        <button
-                            onClick={loadData}
-                            disabled={loading}
-                            className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition border border-slate-700 flex items-center justify-center cursor-pointer"
-                            title="Refresh Data"
-                        >
-                            <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-                        </button>
-
-                        <button
-                            onClick={handleExportExcel}
-                            disabled={exporting}
-                            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold shadow-md transition flex items-center gap-2 cursor-pointer"
-                        >
-                            <FileSpreadsheet size={18} />
-                            <span>{exporting ? 'Generating...' : 'Export Excel'}</span>
-                        </button>
-
-                        {canCreate && (
+                    {/* Action Buttons Row */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-4 border-t border-white/10">
+                        <div className="flex flex-wrap items-center gap-2">
                             <button
-                                onClick={() => setShowPdfExtractModal(true)}
-                                className="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-primary-600 hover:from-indigo-500 hover:to-primary-500 text-white rounded-xl font-semibold shadow-md transition flex items-center gap-2 cursor-pointer"
-                                title="Upload Vendor Invoice PDF & Auto-Extract Details with Split Preview"
+                                type="button"
+                                onClick={loadData}
+                                disabled={loading}
+                                className="action-btn-pop p-2.5 bg-white/10 hover:bg-white/20 text-slate-100 rounded-xl border border-white/15 flex items-center justify-center cursor-pointer"
+                                title="Refresh Data"
                             >
-                                <Sparkles size={18} />
-                                <span>Import PDF (Auto-Extract)</span>
+                                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
                             </button>
-                        )}
 
-                        {canCreate && (
                             <button
-                                onClick={() => setShowImportVendorBillsModal(true)}
-                                className="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-semibold shadow-md transition flex items-center gap-2 cursor-pointer"
-                                title="Bulk Import Vendor Bills from Excel"
+                                type="button"
+                                onClick={handleExportExcel}
+                                disabled={exporting}
+                                className="action-btn-pop px-3.5 py-2 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
                             >
-                                <Upload size={18} />
-                                <span>Import Bills (Excel)</span>
+                                <FileSpreadsheet size={15} />
+                                <span>{exporting ? 'Generating...' : 'Export Excel'}</span>
                             </button>
-                        )}
+
+                            {canCreate && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPdfExtractModal(true)}
+                                        className="action-btn-pop px-3.5 py-2 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
+                                        title="Upload Vendor Invoice PDF & Auto-Extract Details with Split Preview"
+                                    >
+                                        <Sparkles size={15} />
+                                        <span>Import PDF (Auto-Extract)</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowImportVendorBillsModal(true)}
+                                        className="action-btn-pop px-3.5 py-2 bg-teal-600/90 hover:bg-teal-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
+                                        title="Bulk Import Vendor Bills from Excel"
+                                    >
+                                        <Upload size={15} />
+                                        <span>Import Bills (Excel)</span>
+                                    </button>
+                                </>
+                            )}
+                        </div>
 
                         {canCreate && (
                             <button
+                                type="button"
                                 onClick={handleOpenAddInvoice}
-                                className="px-4 py-2.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl font-semibold shadow-md transition flex items-center gap-2 cursor-pointer"
+                                className="btn-enterprise-primary btn-shimmer px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                             >
-                                <Plus size={18} />
+                                <Plus size={16} />
                                 <span>New Invoice</span>
                             </button>
                         )}
@@ -584,75 +596,75 @@ const VendorPaymentTracker = () => {
                 </div>
             </div>
 
-            {/* 6 Top Metric Cards (Exact layout from client sheet) */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            {/* 6 Top Metric Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
                 {/* 1. Total Payable */}
-                <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between hover:border-slate-300 transition">
+                <div className="enterprise-card card-glow-border p-4 flex flex-col justify-between animate-stagger-1">
                     <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                             Total Payable (Net of TDS)
                         </div>
-                        <div className="text-xl lg:text-2xl font-black text-slate-900 mt-1">
+                        <div className="text-lg sm:text-xl font-black text-slate-900 mt-1 tabular-nums truncate">
                             {formatINR(stats?.kpi?.total_payable)}
                         </div>
                     </div>
-                    <div className="text-[11px] text-slate-500 font-medium mt-2 pt-2 border-t border-slate-100 truncate">
+                    <div className="text-[11px] text-slate-500 font-medium mt-2 pt-2 border-t border-slate-100 truncate tabular-nums">
                         Invoice value {formatINR(stats?.kpi?.invoice_value)}
                     </div>
                 </div>
 
                 {/* 2. Paid */}
-                <div className="bg-white rounded-xl p-4 border border-emerald-200 shadow-xs flex flex-col justify-between bg-gradient-to-b from-white to-emerald-50/30">
+                <div className="enterprise-card card-glow-border p-4 flex flex-col justify-between bg-gradient-to-b from-white to-emerald-50/30 animate-stagger-2">
                     <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                             Paid
                         </div>
-                        <div className="text-xl lg:text-2xl font-black text-emerald-600 mt-1">
+                        <div className="text-lg sm:text-xl font-black text-emerald-600 mt-1 tabular-nums truncate">
                             {formatINR(stats?.kpi?.total_paid)}
                         </div>
                     </div>
-                    <div className="text-[11px] text-emerald-700 font-semibold mt-2 pt-2 border-t border-emerald-100">
-                        {stats?.kpi?.paid_percent || '68.7%'} of payable
+                    <div className="text-[11px] text-emerald-700 font-semibold mt-2 pt-2 border-t border-emerald-100 tabular-nums">
+                        {stats?.kpi?.paid_percent || '0%'} of payable
                     </div>
                 </div>
 
                 {/* 3. Outstanding */}
-                <div className="bg-white rounded-xl p-4 border border-rose-200 shadow-xs flex flex-col justify-between bg-gradient-to-b from-white to-rose-50/30">
+                <div className="enterprise-card card-glow-border p-4 flex flex-col justify-between bg-gradient-to-b from-white to-rose-50/30 animate-stagger-3">
                     <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
                             Outstanding
                         </div>
-                        <div className="text-xl lg:text-2xl font-black text-rose-600 mt-1">
+                        <div className="text-lg sm:text-xl font-black text-rose-600 mt-1 tabular-nums truncate">
                             {formatINR(stats?.kpi?.total_outstanding)}
                         </div>
                     </div>
-                    <div className="text-[11px] text-rose-700 font-semibold mt-2 pt-2 border-t border-rose-100">
-                        {stats?.kpi?.outstanding_percent || '36.4%'} of payable
+                    <div className="text-[11px] text-rose-700 font-semibold mt-2 pt-2 border-t border-rose-100 tabular-nums">
+                        {stats?.kpi?.outstanding_percent || '0%'} of payable
                     </div>
                 </div>
 
                 {/* 4. Open Invoices */}
-                <div className="bg-white rounded-xl p-4 border border-amber-200 shadow-xs flex flex-col justify-between bg-gradient-to-b from-white to-amber-50/30">
+                <div className="enterprise-card card-glow-border p-4 flex flex-col justify-between bg-gradient-to-b from-white to-amber-50/30 animate-stagger-4">
                     <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
                             Open Invoices
                         </div>
-                        <div className="text-xl lg:text-2xl font-black text-amber-600 mt-1">
-                            {stats?.kpi?.open_invoices ?? 22}
+                        <div className="text-lg sm:text-xl font-black text-amber-600 mt-1 tabular-nums">
+                            {stats?.kpi?.open_invoices ?? 0}
                         </div>
                     </div>
-                    <div className="text-[11px] text-amber-700 font-medium mt-2 pt-2 border-t border-amber-100">
-                        {stats?.kpi?.awaiting_invoice_count ?? 6} awaiting invoice
+                    <div className="text-[11px] text-amber-700 font-medium mt-2 pt-2 border-t border-amber-100 tabular-nums">
+                        {stats?.kpi?.awaiting_invoice_count ?? 0} awaiting invoice
                     </div>
                 </div>
 
                 {/* 5. GST On Invoices */}
-                <div className="bg-white rounded-xl p-4 border border-indigo-200 shadow-xs flex flex-col justify-between bg-gradient-to-b from-white to-indigo-50/30">
+                <div className="enterprise-card card-glow-border p-4 flex flex-col justify-between bg-gradient-to-b from-white to-indigo-50/30 animate-stagger-1">
                     <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
                             GST on Invoices
                         </div>
-                        <div className="text-xl lg:text-2xl font-black text-indigo-700 mt-1">
+                        <div className="text-lg sm:text-xl font-black text-indigo-700 mt-1 tabular-nums truncate">
                             {formatINR(stats?.kpi?.total_gst)}
                         </div>
                     </div>
@@ -662,12 +674,12 @@ const VendorPaymentTracker = () => {
                 </div>
 
                 {/* 6. TDS To Deposit */}
-                <div className="bg-white rounded-xl p-4 border border-purple-200 shadow-xs flex flex-col justify-between bg-gradient-to-b from-white to-purple-50/30">
+                <div className="enterprise-card card-glow-border p-4 flex flex-col justify-between bg-gradient-to-b from-white to-purple-50/30 animate-stagger-2">
                     <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
                             TDS to Deposit
                         </div>
-                        <div className="text-xl lg:text-2xl font-black text-purple-700 mt-1">
+                        <div className="text-lg sm:text-xl font-black text-purple-700 mt-1 tabular-nums truncate">
                             {formatINR(stats?.kpi?.total_tds)}
                         </div>
                     </div>
@@ -701,8 +713,8 @@ const VendorPaymentTracker = () => {
                 >
                     <Building2 size={18} />
                     <span>Site-Wise Dashboard</span>
-                    <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary-100 text-primary-800">
-                        10 Sites
+                    <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary-100 text-primary-800 tabular-nums">
+                        {stats?.site_wise?.length ?? 0} Sites
                     </span>
                 </button>
 
@@ -753,7 +765,24 @@ const VendorPaymentTracker = () => {
                                 </h3>
                                         <span className="text-xs text-slate-400">{stats?.kpi?.total_items ?? invoices.length} Total Line Items</span>
                             </div>
-                            <div className="overflow-x-auto">
+                            <div className="md:hidden divide-y divide-slate-100">
+                                {stats?.status_breakdown?.map((s, idx) => (
+                                    <div key={idx} className="p-4 text-xs space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-bold text-slate-900">
+                                                {s.status === 'PART_PAID' ? 'Part Paid' : s.status === 'AWAITING_INVOICE' ? 'Awaiting Invoice' : s.status === 'OUTSTANDING' ? 'Outstanding' : 'Paid'}
+                                            </span>
+                                            <span className="font-mono font-bold text-slate-500">{s.invoices} inv ({s.percent_outst || '0.0%'})</span>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
+                                            <div><span className="text-[10px] text-slate-400 block">Payable</span><strong className="text-slate-800">{formatINR(s.payable)}</strong></div>
+                                            <div><span className="text-[10px] text-emerald-600 block">Paid</span><strong className="text-emerald-700">{formatINR(s.paid)}</strong></div>
+                                            <div><span className="text-[10px] text-rose-600 block">Outst.</span><strong className="text-rose-700">{formatINR(s.outstanding)}</strong></div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-sm">
                                     <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider border-b border-slate-200">
                                         <tr>
@@ -921,7 +950,22 @@ const VendorPaymentTracker = () => {
                                     </h3>
                                     <span className="text-xs text-slate-400">{sitePositions.length} Active Client Sites</span>
                                 </div>
-                                <div className="overflow-x-auto">
+                                <div className="md:hidden divide-y divide-slate-100">
+                                    {sitePositions.map((site, idx) => (
+                                        <div key={idx} className="p-4 text-xs space-y-2">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-bold text-slate-900 truncate">{site.site_name}</span>
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 shrink-0">{site.percent_paid} paid</span>
+                                            </div>
+                                            <div className="grid grid-cols-3 gap-2 tabular-nums">
+                                                <div><span className="text-[10px] text-slate-400 block">Payable</span><strong>{formatINR(site.payable)}</strong></div>
+                                                <div><span className="text-[10px] text-emerald-600 block">Paid</span><strong className="text-emerald-700">{formatINR(site.paid)}</strong></div>
+                                                <div><span className="text-[10px] text-rose-600 block">Outst.</span><strong className="text-rose-700">{formatINR(site.outstanding)}</strong></div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="hidden md:block overflow-x-auto">
                                     <table className="w-full text-left text-sm">
                                         <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider border-b border-slate-200">
                                             <tr>
@@ -941,9 +985,11 @@ const VendorPaymentTracker = () => {
 
                                                 return (
                                                     <tr key={idx} className="table-row-luxury">
-                                                        <td className="py-3 px-4 font-bold text-slate-800 flex items-center gap-2">
-                                                            <Building2 size={15} className="text-slate-400" />
-                                                            <span>{site.site_name}</span>
+                                                        <td className="py-3 px-4 font-bold text-slate-800">
+                                                            <div className="flex items-center gap-2">
+                                                                <Building2 size={15} className="text-slate-400 shrink-0" />
+                                                                <span>{site.site_name}</span>
+                                                            </div>
                                                         </td>
                                                         <td className="py-3 px-4 text-center font-semibold text-slate-600">
                                                             {site.invoices}
@@ -1108,7 +1154,23 @@ const VendorPaymentTracker = () => {
                                 <span className="text-xs text-slate-400 font-mono">{siteRows.length} Project Sites</span>
                             </div>
 
-                            <div className="overflow-x-auto">
+                            <div className="md:hidden divide-y divide-slate-100">
+                                {siteRows.map((row, idx) => (
+                                    <div key={idx} className="p-4 text-xs space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-bold text-slate-900 truncate">{row.site_name}</span>
+                                            <span className="text-[11px] font-mono text-slate-500">{row.invoices} inv</span>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2 tabular-nums">
+                                            <div><span className="text-[10px] text-slate-400 block">Payable</span><strong>{formatINR(row.payable)}</strong></div>
+                                            <div><span className="text-[10px] text-emerald-600 block">Paid</span><strong className="text-emerald-700">{formatINR(row.paid)}</strong></div>
+                                            <div><span className="text-[10px] text-rose-600 block">Outst.</span><strong className="text-rose-700">{formatINR(row.outstanding)}</strong></div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-slate-50 text-slate-700 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
                                         <tr>

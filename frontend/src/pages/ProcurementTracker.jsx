@@ -225,78 +225,82 @@ const ProcurementTracker = () => {
     const deliveredPct = totalCount > 0 ? Math.round(((stats.delivered_at_site || 0) / totalCount) * 100) : 0;
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20 sm:pb-16 pt-1 sm:pt-2">
-            {/* Header Box */}
-            <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-primary-950 rounded-2xl p-5 sm:p-6 text-white shadow-md relative overflow-hidden">
-                <div className="absolute right-0 top-0 bottom-0 w-80 bg-gradient-to-l from-primary-500/10 to-transparent pointer-events-none" />
-                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                            <span className="px-2.5 py-0.5 rounded-full bg-primary-500/20 border border-primary-400/40 text-primary-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                                <Truck size={13} className="text-primary-400" /> Supply Chain & Material Milestone Tracker
-                            </span>
-                            <span className="text-slate-400 text-xs">•</span>
-                            <span className="text-slate-300 text-xs font-medium">
-                                {activeSite ? `${activeSite.site_name}${activeSite.site_code ? ` (${activeSite.site_code})` : ''}` : 'All Project Sites'}
-                            </span>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 sm:pb-16 pt-1 animate-fade-in">
+            {/* Two-Tier Executive Dark Glass Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 rounded-3xl p-5 sm:p-7 text-white shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-primary-500/15 blur-3xl pointer-events-none animate-orb-float" />
+                <div className="relative z-10 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 mb-2">
+                                <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-300 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                                    <Truck size={13} className="text-sky-300" /> Supply Chain &amp; Milestone Tracker
+                                </span>
+                                <span className="text-slate-300 text-xs font-medium px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15">
+                                    {activeSite ? `${activeSite.site_name}${activeSite.site_code ? ` (${activeSite.site_code})` : ''}` : 'All Project Sites'}
+                                </span>
+                            </div>
+                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
+                                Project Procurement Tracker
+                            </h1>
+                            <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-3xl">
+                                10-Stage Procurement Pipeline tracking PO Placement, TDS/Drawing Submission, Client Approval, Factory Inspection &amp; Site Delivery.
+                            </p>
                         </div>
-                        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-                            Project Procurement Tracker
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-3xl">
-                            10-Stage Procurement Pipeline tracking PO Placement, TDS/Drawing Submission, Client Approval, Factory Inspection, and Site Delivery.
-                        </p>
-                    </div>
 
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        {canExport && (
-                            <>
-                                <button
-                                    type="button"
-                                    onClick={handleExportPdf}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-all btn-press shadow-xs backdrop-blur-xs"
-                                    title="Download Landscape Procurement Tracking Sheet PDF"
-                                >
-                                    <Download size={15} />
-                                    <span>Client Landscape PDF</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleExportCsv}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 text-white border border-emerald-400/30 text-xs font-bold transition-all btn-press shadow-xs"
-                                    title="Export CSV"
-                                >
-                                    <FileSpreadsheet size={15} />
-                                    <span>Export CSV</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowImportProcModal(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white border border-teal-400/30 text-xs font-bold transition-all btn-press shadow-xs"
-                                    title="Bulk Import Procurement Items from Excel"
-                                >
-                                    <Upload size={15} />
-                                    <span>Import Excel</span>
-                                </button>
-                            </>
-                        )}
                         {canCreate && (
                             <button
                                 type="button"
                                 onClick={handleOpenCreateModal}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-xs font-bold transition-all btn-press shadow-md shadow-primary-500/20"
+                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl btn-enterprise-primary btn-shimmer text-xs sm:text-sm font-bold shrink-0 cursor-pointer self-start sm:self-auto"
                             >
                                 <Plus size={16} />
                                 <span>Add Material Item</span>
                             </button>
                         )}
                     </div>
+
+                    <div className="flex items-center gap-2.5 flex-wrap pt-3.5 border-t border-white/10">
+                        {canExport && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={handleExportPdf}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-bold shadow-xs backdrop-blur-xs cursor-pointer"
+                                    title="Download Landscape Procurement Tracking Sheet PDF"
+                                >
+                                    <Download size={14} className="text-sky-300" />
+                                    <span>Client Landscape PDF</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleExportCsv}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 border border-emerald-400/35 text-xs font-bold shadow-xs cursor-pointer"
+                                    title="Export CSV"
+                                >
+                                    <FileSpreadsheet size={14} className="text-emerald-200" />
+                                    <span>Export CSV</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowImportProcModal(true)}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-500/25 hover:bg-teal-500/40 text-teal-100 border border-teal-400/35 text-xs font-bold shadow-xs cursor-pointer"
+                                    title="Bulk Import Procurement Items from Excel"
+                                >
+                                    <Upload size={14} className="text-teal-200" />
+                                    <span>Import Excel</span>
+                                </button>
+                            </>
+                        )}
+                    </div>
                 </div>
             </div>
 
             {/* KPI Cards Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-                <div className="enterprise-card p-4 group cursor-default">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+                <div className="enterprise-card card-glow-border animate-stagger-1 p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                         <Layers size={13} className="text-slate-400 group-hover:text-primary-600 transition-colors" /> Package Items
                     </p>
@@ -304,7 +308,7 @@ const ProcurementTracker = () => {
                     <p className="text-[10px] text-slate-400 mt-0.5">Tracked materials</p>
                 </div>
 
-                <div className="enterprise-card p-4 group cursor-default">
+                <div className="enterprise-card card-glow-border animate-stagger-2 p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
                         <CheckCircle2 size={13} className="text-emerald-500" /> PO Completed
                     </p>
@@ -312,7 +316,7 @@ const ProcurementTracker = () => {
                     <p className="text-[10px] text-slate-400 mt-0.5">Orders confirmed</p>
                 </div>
 
-                <div className="enterprise-card p-4 group cursor-default">
+                <div className="enterprise-card card-glow-border animate-stagger-3 p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-sky-600 uppercase tracking-wider flex items-center gap-1">
                         <Truck size={13} className="text-sky-500" /> Delivered at Site
                     </p>
@@ -320,7 +324,7 @@ const ProcurementTracker = () => {
                     <p className="text-[10px] text-slate-400 mt-0.5">{deliveredPct}% site handover</p>
                 </div>
 
-                <div className="enterprise-card p-4 group cursor-default">
+                <div className="enterprise-card card-glow-border animate-stagger-4 p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-amber-600 uppercase tracking-wider flex items-center gap-1">
                         <Clock size={13} className="text-amber-500" /> In Manufacturing
                     </p>
@@ -328,7 +332,7 @@ const ProcurementTracker = () => {
                     <p className="text-[10px] text-slate-400 mt-0.5">Active factory orders</p>
                 </div>
 
-                <div className="enterprise-card p-4 group cursor-default col-span-2 sm:col-span-1">
+                <div className="enterprise-card card-glow-border p-4 group cursor-default col-span-2 sm:col-span-2 lg:col-span-1">
                     <p className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider flex items-center gap-1">
                         <ShieldCheck size={13} className="text-indigo-500" /> Client Free-Issue
                     </p>
@@ -337,113 +341,115 @@ const ProcurementTracker = () => {
                 </div>
             </div>
 
-            {/* Stage Selector Pills */}
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-2 overflow-x-auto no-scrollbar">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider px-2 shrink-0">
-                    Filter Stage:
-                </span>
-                <button
-                    type="button"
-                    onClick={() => setSelectedStage('ALL')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press ${
-                        selectedStage === 'ALL'
-                            ? 'bg-primary-600 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
-                >
-                    All Items ({totalCount})
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setSelectedStage('DELIVERED_AT_SITE')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press ${
-                        selectedStage === 'DELIVERED_AT_SITE'
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
-                >
-                    Delivered at Site ({stats.delivered_at_site || 0})
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setSelectedStage('MANUFACTURING')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press ${
-                        selectedStage === 'MANUFACTURING'
-                            ? 'bg-amber-600 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
-                >
-                    In Manufacturing ({stats.in_manufacturing || 0})
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setSelectedStage('PO_ISSUED')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press ${
-                        selectedStage === 'PO_ISSUED'
-                            ? 'bg-sky-600 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
-                >
-                    PO Issued ({stats.po_pending || 0})
-                </button>
-            </div>
-
-            {/* Filter & Search Bar */}
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                <div className="relative flex-1 max-w-md">
-                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                        type="text"
-                        placeholder="Search item, vendor, PO number..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:bg-white"
-                    />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                    {sites.length > 0 && (
-                        <div className="flex items-center gap-1.5">
-                            <Building2 size={14} className="text-slate-400" />
-                            <select
-                                value={selectedSiteId}
-                                onChange={(e) => setSelectedSiteId(e.target.value)}
-                                className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                            >
-                                <option value="ALL">All Sites ({sites.length})</option>
-                                {sites.map((s) => (
-                                    <option key={s.site_id} value={s.site_id}>
-                                        {s.site_name} {s.site_code ? `(${s.site_code})` : ''}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    )}
-
-                    <select
-                        value={selectedStatus}
-                        onChange={(e) => setSelectedStatus(e.target.value)}
-                        className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                    >
-                        <option value="ALL">All PO Statuses</option>
-                        <option value="Complete">Complete</option>
-                        <option value="Pending">Pending</option>
-                    </select>
-
+            {/* Unified Stage & Filter Toolbar */}
+            <div className="enterprise-card p-3.5 sm:p-4 space-y-3">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider px-2 shrink-0">
+                        Filter Stage:
+                    </span>
                     <button
                         type="button"
-                        onClick={loadData}
-                        disabled={loading}
-                        className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors btn-press"
-                        title="Reload"
+                        onClick={() => setSelectedStage('ALL')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press cursor-pointer ${
+                            selectedStage === 'ALL'
+                                ? 'bg-slate-900 text-white shadow-xs'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
                     >
-                        <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+                        All Items ({totalCount})
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => setSelectedStage('DELIVERED_AT_SITE')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press cursor-pointer ${
+                            selectedStage === 'DELIVERED_AT_SITE'
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                    >
+                        Delivered at Site ({stats.delivered_at_site || 0})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setSelectedStage('MANUFACTURING')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press cursor-pointer ${
+                            selectedStage === 'MANUFACTURING'
+                                ? 'bg-amber-600 text-white shadow-xs'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                    >
+                        In Manufacturing ({stats.in_manufacturing || 0})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setSelectedStage('PO_ISSUED')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 shrink-0 btn-press cursor-pointer ${
+                            selectedStage === 'PO_ISSUED'
+                                ? 'bg-sky-600 text-white shadow-xs'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                    >
+                        PO Issued ({stats.po_pending || 0})
+                    </button>
+                </div>
+
+                {/* Filter & Search Bar */}
+                <div className="pt-2.5 border-t border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                    <div className="relative flex-1 max-w-md">
+                        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="text"
+                            placeholder="Search item, vendor, PO number..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:bg-white"
+                        />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        {sites.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                                <Building2 size={14} className="text-slate-400" />
+                                <select
+                                    value={selectedSiteId}
+                                    onChange={(e) => setSelectedSiteId(e.target.value)}
+                                    className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                >
+                                    <option value="ALL">All Sites ({sites.length})</option>
+                                    {sites.map((s) => (
+                                        <option key={s.site_id} value={s.site_id}>
+                                            {s.site_name} {s.site_code ? `(${s.site_code})` : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <select
+                            value={selectedStatus}
+                            onChange={(e) => setSelectedStatus(e.target.value)}
+                            className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                        >
+                            <option value="ALL">All PO Statuses</option>
+                            <option value="Complete">Complete</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+
+                        <button
+                            type="button"
+                            onClick={loadData}
+                            disabled={loading}
+                            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors btn-press cursor-pointer"
+                            title="Reload"
+                        >
+                            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* Mobile View: High Polish Responsive Cards */}
-            <div className="block sm:hidden space-y-3">
+            {/* Responsive Cards below lg (prevents 11-col squeeze on tablets/laptops) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 lg:hidden">
                 {loading ? (
                     <div className="p-8 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
                         <div className="inline-block h-6 w-6 animate-spin rounded-full border-3 border-primary-500 border-t-transparent mb-2" />
@@ -456,7 +462,7 @@ const ProcurementTracker = () => {
                     </div>
                 ) : (
                     items.map((it, idx) => (
-                        <div key={it.item_id || idx} className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+                        <div key={it.item_id || idx} className="enterprise-card card-glow-border p-4 space-y-3">
                             <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                     <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold font-mono">
@@ -536,22 +542,22 @@ const ProcurementTracker = () => {
             </div>
 
             {/* Desktop Table View */}
-            <div className="hidden sm:block bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="hidden lg:block enterprise-card overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-50/90 text-slate-600 border-b border-slate-200 text-xs uppercase tracking-wider font-bold">
+                    <table className="w-full text-left text-xs xl:text-sm">
+                        <thead className="bg-slate-50/90 text-slate-600 border-b border-slate-200 text-[11px] uppercase tracking-wider font-bold">
                             <tr>
-                                <th className="px-4 py-3.5 text-center w-12">#</th>
-                                <th className="px-4 py-3.5">Item Description</th>
-                                <th className="px-4 py-3.5 text-center">Qty / UOM</th>
-                                <th className="px-4 py-3.5">Vendor & PO Number</th>
-                                <th className="px-4 py-3.5 text-center">PO Status</th>
-                                <th className="px-4 py-3.5 text-center">PO Date</th>
-                                <th className="px-4 py-3.5 text-center">Drawing Approved</th>
-                                <th className="px-4 py-3.5 text-center">Site Receipt</th>
-                                <th className="px-4 py-3.5">Location</th>
-                                <th className="px-4 py-3.5">Remarks / Scope</th>
-                                {(canUpdate || canDelete) && <th className="px-4 py-3.5 text-right">Actions</th>}
+                                <th className="px-2.5 xl:px-3.5 py-3.5 text-center w-10">#</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5">Item Description</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5 text-center">Qty / UOM</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5">Vendor &amp; PO</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5 text-center">PO Status</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5 text-center">PO Date</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5 text-center">Drawing</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5 text-center">Site Receipt</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5">Location</th>
+                                <th className="px-2.5 xl:px-3.5 py-3.5">Remarks</th>
+                                {(canUpdate || canDelete) && <th className="px-2.5 xl:px-3.5 py-3.5 text-right">Actions</th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
     CheckCircle, XCircle, Plus,
     FileText, User, RefreshCw,
-    GitBranch
+    GitBranch, Calendar, X
 } from 'lucide-react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
@@ -113,10 +113,7 @@ const ApplyLeaveForm = ({ employeeCode, onSuccess }) => {
     }, [formik.values.employee_code, employeeCode]);
 
     return (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <h3 className="font-semibold text-slate-800 mb-4 flex items-center gap-2">
-                <Plus size={18} className="text-primary-600" /> {isHR ? 'Grant / Apply Leave for Employee' : 'Apply for Leave'}
-            </h3>
+        <div className="space-y-4">
             <form onSubmit={formik.handleSubmit} className="space-y-4">
                 {/* Employee Selector for HR/Admin */}
                 {(isHR || !employeeCode) ? (
@@ -287,24 +284,33 @@ const LeaveBalances = ({ employeeCode }) => {
     }, [fetchBalances]);
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            {balances.map(b => {
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            {balances.map((b, idx) => {
                 const isUnpaid = b.is_paid === false || b.leave_code === 'LWP';
+                const totalAlloc = Number(b.total_allocated || 0);
+                const pctUsed = totalAlloc > 0 ? Math.min(100, Math.round((Number(b.taken || 0) / totalAlloc) * 100)) : 0;
                 return (
-                    <div key={b.leave_type_id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+                    <div key={b.leave_type_id} className={`enterprise-card card-glow-border p-4 flex flex-col justify-between animate-stagger-${(idx % 4) + 1}`}>
                         <div>
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-slate-500 text-xs uppercase font-semibold">{b.leave_name}</span>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isUnpaid ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'}`}>
+                                <span className="text-slate-500 text-[11px] uppercase tracking-wider font-bold truncate">{b.leave_name}</span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 border ${isUnpaid ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
                                     {isUnpaid ? 'Unpaid' : 'Paid'}
                                 </span>
                             </div>
-                            <div className="text-2xl font-bold text-slate-800 mt-1">{isUnpaid ? b.taken : b.remaining}</div>
+                            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{isUnpaid ? b.taken : b.remaining}</div>
                             {isUnpaid && <div className="text-[10px] text-slate-400">Days taken (Unpaid)</div>}
                         </div>
-                        <div className="mt-3 text-xs text-slate-400 flex justify-between">
-                            <span>Used: {b.taken}</span>
-                            <span>{isUnpaid ? 'Allowance: LWP' : `Total: ${b.total_allocated}`}</span>
+                        <div className="mt-3 space-y-1.5">
+                            {!isUnpaid && totalAlloc > 0 && (
+                                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                    <div className="h-full bg-emerald-500 rounded-full progress-bar-fill" style={{ width: `${Math.max(4, 100 - pctUsed)}%` }} />
+                                </div>
+                            )}
+                            <div className="text-[11px] text-slate-400 flex justify-between font-medium tabular-nums">
+                                <span>Used: {b.taken}</span>
+                                <span>{isUnpaid ? 'Allowance: LWP' : `Total: ${b.total_allocated}`}</span>
+                            </div>
                         </div>
                     </div>
                 );
@@ -391,64 +397,87 @@ const Leaves = () => {
     };
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-16 relative">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-800">Leave Management</h1>
-                    <p className="text-xs sm:text-sm text-slate-500">Apply, approve, track leave balances & attendance integration</p>
-                </div>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 relative animate-fade-in">
+            {/* Executive Dark Glass Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
-                {canCreate && (
-                    <div className="flex items-center gap-3">
+                <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Attendance &amp; Payroll Synced
+                            </span>
+                            {isHR && statusFilter === 'PENDING' && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-[11px] font-bold tabular-nums">
+                                    {hrRequestList.length} Pending Review
+                                </span>
+                            )}
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-sky-300 shrink-0">
+                                <Calendar size={20} />
+                            </span>
+                            Leave Management
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                            Apply, approve, monitor leave balances &amp; sync paid leaves automatically with monthly payroll
+                        </p>
+                    </div>
+
+                    {canCreate && (
                         <button
                             onClick={() => setShowApplyModal(true)}
-                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium shadow-sm transition-colors text-xs sm:text-sm"
+                            className="btn-enterprise-primary btn-shimmer px-4 py-2.5 rounded-xl flex items-center gap-2 font-bold text-xs sm:text-sm shrink-0 cursor-pointer self-start sm:self-auto"
                         >
-                            <Plus size={18} /> Apply Leave
+                            <Plus size={17} /> Apply Leave
                         </button>
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
 
-            {/* Tabs */}
-            <div className="border-b border-slate-200">
-                <nav className="-mb-px flex space-x-4 sm:space-x-8 overflow-x-auto no-scrollbar">
+            {/* Segmented Pill Tabs */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-1.5 shadow-2xs overflow-x-auto no-scrollbar">
+                <nav className="flex items-center gap-1.5 min-w-max">
                     {isHR && (
                         <button
                             onClick={() => setActiveTab('hr_dashboard')}
-                            className={`py-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2 whitespace-nowrap ${activeTab === 'hr_dashboard' ? 'border-primary-500 text-primary-600 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+                            className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer transition-all action-btn-pop ${activeTab === 'hr_dashboard' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                         >
-                            <FileText size={18} /> HR Approval Dashboard
+                            <FileText size={16} className={activeTab === 'hr_dashboard' ? 'text-sky-300' : 'text-slate-400'} /> HR Approval Dashboard
                         </button>
                     )}
 
                     <button
                         onClick={() => setActiveTab('my_leaves')}
-                        className={`py-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2 whitespace-nowrap ${activeTab === 'my_leaves' ? 'border-primary-500 text-primary-600 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+                        className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer transition-all action-btn-pop ${activeTab === 'my_leaves' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                     >
-                        <User size={18} /> My Leaves
+                        <User size={16} className={activeTab === 'my_leaves' ? 'text-sky-300' : 'text-slate-400'} /> My Leaves
                     </button>
 
                     <button
                         onClick={() => setActiveTab('flowchart')}
-                        className={`py-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2 whitespace-nowrap ${activeTab === 'flowchart' ? 'border-primary-500 text-primary-600 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+                        className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer transition-all action-btn-pop ${activeTab === 'flowchart' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
                     >
-                        <GitBranch size={18} /> Approval Process Flowchart
+                        <GitBranch size={16} className={activeTab === 'flowchart' ? 'text-sky-300' : 'text-slate-400'} /> Approval Process Flowchart
                     </button>
                 </nav>
             </div>
 
             {/* Content: HR Dashboard */}
             {activeTab === 'hr_dashboard' && isHR && (
-                <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
-                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50">
+                <div className="space-y-6 animate-slide-up">
+                    <div className="enterprise-card overflow-hidden">
+                        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
                             <div className="flex items-center gap-3 flex-wrap">
-                                <h3 className="font-semibold text-slate-800">Leave Requests</h3>
+                                <h3 className="font-bold text-slate-900">Leave Requests</h3>
                                 <select
                                     value={statusFilter}
                                     onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="text-sm border-slate-300 rounded-lg py-1 px-2.5 focus:ring-primary-500 focus:border-primary-500 bg-white border"
+                                    className="text-xs sm:text-sm border-slate-300 rounded-xl py-1.5 px-3 focus:ring-primary-500 focus:border-primary-500 bg-white border font-semibold cursor-pointer"
                                 >
                                     <option value="PENDING">Pending</option>
                                     <option value="APPROVED">Approved</option>
@@ -456,7 +485,7 @@ const Leaves = () => {
                                     <option value="ALL">All Requests</option>
                                 </select>
                             </div>
-                            <span className="bg-blue-100 text-blue-700 px-2.5 py-1 rounded text-xs font-bold">{hrRequestList.length} Requests</span>
+                            <span className="bg-primary-50 text-primary-700 border border-primary-200 px-3 py-1 rounded-full text-xs font-bold tabular-nums">{hrRequestList.length} Requests</span>
                         </div>
                         {hrRequestList.length === 0 ? (
                             <div className="p-12 text-center text-slate-500">
@@ -528,17 +557,20 @@ const Leaves = () => {
                         </div>
 
                         {/* Mobile Cards View */}
-                        <div className="block sm:hidden divide-y divide-slate-100">
+                        <div className="block md:hidden divide-y divide-slate-100">
                             {myHistory.length === 0 ? (
                                 <div className="p-8 text-center text-sm text-slate-500">No personal leave records found</div>
                             ) : myHistory.map(req => (
                                 <div key={req.request_id} className="p-4 space-y-2">
                                     <div className="flex items-start justify-between gap-2">
-                                        <div>
+                                        <div className="min-w-0">
                                             <p className="font-bold text-slate-900 text-sm">{req.leave_name || req.leave_code}</p>
-                                            <p className="text-xs text-slate-500 font-mono">
+                                            <p className="text-xs text-slate-500 font-mono tabular-nums">
                                                 {formatDateSafe(req.from_date)} – {formatDateSafe(req.to_date)} ({req.total_days}d)
                                             </p>
+                                            {req.reason && (
+                                                <p className="text-xs text-slate-600 mt-1 line-clamp-2">{req.reason}</p>
+                                            )}
                                         </div>
                                         <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0
                                             ${req.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
@@ -552,7 +584,7 @@ const Leaves = () => {
                                         <div className="pt-1 flex justify-end">
                                             <button
                                                 onClick={() => handleCancel(req.request_id)}
-                                                className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200"
+                                                className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer"
                                             >
                                                 Cancel Application
                                             </button>
@@ -563,27 +595,31 @@ const Leaves = () => {
                         </div>
 
                         {/* Desktop Table View */}
-                        <div className="hidden sm:block overflow-x-auto">
+                        <div className="hidden md:block overflow-x-auto">
                             <table className="w-full text-left text-sm">
-                                <thead className="bg-slate-50 text-slate-500">
+                                <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider font-bold">
                                     <tr>
-                                        <th className="px-6 py-3 font-semibold">Type</th>
-                                        <th className="px-6 py-3 font-semibold">Dates</th>
-                                        <th className="px-6 py-3 font-semibold">Days</th>
-                                        <th className="px-6 py-3 font-semibold">Status</th>
-                                        <th className="px-6 py-3 font-semibold text-right">Action</th>
+                                        <th className="px-6 py-3">Type</th>
+                                        <th className="px-6 py-3">Dates</th>
+                                        <th className="px-6 py-3">Days</th>
+                                        <th className="px-6 py-3">Reason</th>
+                                        <th className="px-6 py-3">Status</th>
+                                        <th className="px-6 py-3 text-right">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {myHistory.length === 0 ? (
-                                        <tr><td colSpan="5" className="px-6 py-8 text-center text-slate-500">No personal leave records found</td></tr>
+                                        <tr><td colSpan="6" className="px-6 py-8 text-center text-slate-500">No personal leave records found</td></tr>
                                     ) : myHistory.map(req => (
-                                        <tr key={req.request_id} className="hover:bg-slate-50">
-                                            <td className="px-6 py-4 font-medium text-slate-900">{req.leave_code}</td>
-                                            <td className="px-6 py-4 text-slate-500">
+                                        <tr key={req.request_id} className="table-row-luxury">
+                                            <td className="px-6 py-4 font-bold text-slate-900">{req.leave_code}</td>
+                                            <td className="px-6 py-4 text-slate-600 tabular-nums">
                                                 {formatDateSafe(req.from_date)} - {formatDateSafe(req.to_date)}
                                             </td>
-                                            <td className="px-6 py-4 text-slate-600 font-mono">{req.total_days}</td>
+                                            <td className="px-6 py-4 text-slate-700 font-mono tabular-nums">{req.total_days}</td>
+                                            <td className="px-6 py-4 text-slate-600 text-xs max-w-[240px] truncate" title={req.reason || ''}>
+                                                {req.reason || '—'}
+                                            </td>
                                             <td className="px-6 py-4">
                                                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold 
                                                     ${req.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
@@ -597,7 +633,7 @@ const Leaves = () => {
                                                 {req.status === 'PENDING' && (
                                                     <button
                                                         onClick={() => handleCancel(req.request_id)}
-                                                        className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200"
+                                                        className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer"
                                                     >
                                                         Cancel
                                                     </button>
@@ -614,7 +650,7 @@ const Leaves = () => {
 
             {/* Content: Workflow Flowchart */}
             {activeTab === 'flowchart' && (
-                <div className="animate-in fade-in duration-300">
+                <div className="animate-slide-up">
                     <WorkflowFlowchart defaultWorkflow="leave" allowSwitch={false} />
                 </div>
             )}
@@ -622,16 +658,29 @@ const Leaves = () => {
             {/* Apply Leave Modal */}
             {showApplyModal && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-                        <div className="w-full max-w-md max-h-[90vh] bg-white rounded-xl shadow-2xl relative animate-in zoom-in-95 duration-200 overflow-y-auto">
-                            <button
-                                onClick={() => setShowApplyModal(false)}
-                                className="absolute top-4 right-4 z-10 text-slate-400 hover:text-slate-600 transition-colors"
-                            >
-                                <XCircle size={22} />
-                            </button>
+                    <div
+                        className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+                        onClick={() => setShowApplyModal(false)}
+                    >
+                        <div
+                            className="w-full max-w-md max-h-[90vh] bg-white rounded-2xl shadow-2xl relative animate-scale-in overflow-hidden flex flex-col border border-slate-200"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex items-center justify-between shrink-0">
+                                <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
+                                    <Plus size={17} className="text-sky-300" />
+                                    {isHR ? 'Grant / Apply Leave for Employee' : 'Apply for Leave'}
+                                </h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowApplyModal(false)}
+                                    className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
 
-                            <div className="p-1">
+                            <div className="p-5 overflow-y-auto">
                                 <ApplyLeaveForm
                                     employeeCode={currentEmployeeCode}
                                     onSuccess={() => {

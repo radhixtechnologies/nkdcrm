@@ -376,104 +376,119 @@ const DPRReports = () => {
     const todayCompletedTasks = (activeDpr?.today_activities || []).filter((a) => a.status === 'complete').length;
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20 sm:pb-16 pt-1 sm:pt-2">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <span className="w-8 h-8 rounded-xl bg-primary-600 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
-                            <ClipboardList size={18} />
-                        </span>
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Dark Glass Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/15 blur-3xl animate-orb-float" />
+
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Field Telemetry &amp; DPR Compliance
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[11px] font-semibold tabular-nums">
+                                {dprs.length} Report(s)
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-sky-300 shrink-0">
+                                <ClipboardList size={20} />
+                            </span>
                             Daily Site Progress Reports (DPR)
                         </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                            Track multi-project site execution, manpower deployment, next-day work plan &amp; commercial progress
+                        </p>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                        Track multi-project site execution, manpower deployment, next-day work plan & commercial progress
-                    </p>
-                </div>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-                    {isAdminReviewer && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setShowNotificationsDrawer(true);
-                                loadNotifications();
-                            }}
-                            className="relative inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 shadow-xs cursor-pointer"
-                            title="View DPR Updates & Activity Notifications"
-                        >
-                            <Bell size={16} className={unreadNotifCount > 0 ? 'text-amber-600 animate-pulse' : 'text-slate-600'} />
-                            <span>DPR Alerts</span>
-                            {unreadNotifCount > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none">
-                                    {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
-                                </span>
-                            )}
-                        </button>
-                    )}
-                    {activeMainTab === 'dpr' && canCreate && (
-                        <button
-                            type="button"
-                            onClick={handleOpenCreateModal}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-xs sm:text-sm font-bold text-white shadow-md hover:shadow-primary-500/20 transition-all active:scale-95"
-                        >
-                            <Plus size={16} /> New Daily Report
-                        </button>
-                    )}
+                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                        {isAdminReviewer && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowNotificationsDrawer(true);
+                                    loadNotifications();
+                                }}
+                                className="relative inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-white/15 bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold text-white shadow-xs action-btn-pop cursor-pointer"
+                                title="View DPR Updates & Activity Notifications"
+                            >
+                                <Bell size={16} className={unreadNotifCount > 0 ? 'text-amber-300 animate-pulse' : 'text-slate-200'} />
+                                <span>DPR Alerts</span>
+                                {unreadNotifCount > 0 && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none tabular-nums">
+                                        {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                                    </span>
+                                )}
+                            </button>
+                        )}
+                        {activeMainTab === 'dpr' && canCreate && (
+                            <button
+                                type="button"
+                                onClick={handleOpenCreateModal}
+                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl btn-enterprise-primary btn-shimmer text-xs sm:text-sm font-bold cursor-pointer"
+                            >
+                                <Plus size={16} /> New Daily Report
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
 
             {/* Primary Module Navigation Tabs */}
-            <div className="flex border-b border-slate-200 gap-2 sm:gap-4 overflow-x-auto no-scrollbar">
-                <button
-                    type="button"
-                    onClick={() => setActiveMainTab('dpr')}
-                    className={`flex items-center gap-2 py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap btn-press ${
-                        activeMainTab === 'dpr'
-                            ? 'border-primary-600 text-primary-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <ClipboardList size={17} />
-                    <span>Daily Progress Reports (DPR)</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700 font-mono">
-                        {dprs.length}
-                    </span>
-                </button>
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-1.5 shadow-2xs overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1.5 min-w-max">
+                    <button
+                        type="button"
+                        onClick={() => setActiveMainTab('dpr')}
+                        className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer action-btn-pop ${
+                            activeMainTab === 'dpr'
+                                ? 'bg-slate-900 text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                        }`}
+                    >
+                        <ClipboardList size={16} />
+                        <span>Daily Progress Reports (DPR)</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${activeMainTab === 'dpr' ? 'bg-white/15 text-sky-300' : 'bg-slate-100 text-slate-700'}`}>
+                            {dprs.length}
+                        </span>
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={() => setActiveMainTab('live_sheet')}
-                    className={`flex items-center gap-2 py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap btn-press ${
-                        activeMainTab === 'live_sheet'
-                            ? 'border-emerald-600 text-emerald-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <FileSpreadsheet size={17} className={activeMainTab === 'live_sheet' ? 'text-emerald-600' : 'text-slate-400'} />
-                    <span>Live Excel & Google Sheet</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-extrabold uppercase">
-                        Live Sheet
-                    </span>
-                </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveMainTab('live_sheet')}
+                        className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer action-btn-pop ${
+                            activeMainTab === 'live_sheet'
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                        }`}
+                    >
+                        <FileSpreadsheet size={16} className={activeMainTab === 'live_sheet' ? 'text-emerald-100' : 'text-slate-400'} />
+                        <span>Live Excel &amp; Google Sheet</span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-extrabold uppercase">
+                            Live Sheet
+                        </span>
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={() => setActiveMainTab('trench')}
-                    className={`flex items-center gap-2 py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap btn-press ${
-                        activeMainTab === 'trench'
-                            ? 'border-primary-600 text-primary-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <Droplets size={17} className={activeMainTab === 'trench' ? 'text-primary-600' : 'text-slate-400'} />
-                    <span>11kV Trench Dewatering Register</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-primary-50 text-primary-700 font-mono font-bold border border-primary-200">
-                        {trenchCount} Logs
-                    </span>
-                </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveMainTab('trench')}
+                        className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer action-btn-pop ${
+                            activeMainTab === 'trench'
+                                ? 'bg-slate-900 text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                        }`}
+                    >
+                        <Droplets size={16} className={activeMainTab === 'trench' ? 'text-sky-300' : 'text-slate-400'} />
+                        <span>11kV Trench Dewatering Register</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${activeMainTab === 'trench' ? 'bg-white/15 text-sky-300' : 'bg-primary-50 text-primary-700 border border-primary-200'}`}>
+                            {trenchCount} Logs
+                        </span>
+                    </button>
+                </div>
             </div>
 
             {activeMainTab === 'trench' ? (
@@ -519,36 +534,36 @@ const DPRReports = () => {
                     {/* KPI Cards */}
                     {activeDpr && (
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                            <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
+                            <div className="enterprise-card card-glow-border p-4 animate-stagger-1">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Manpower</span>
+                                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Manpower</span>
                                     <span className="p-2 rounded-xl bg-blue-50 text-blue-600"><Users size={16} /></span>
                                 </div>
-                                <div className="mt-2 flex items-baseline gap-1.5">
+                                <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
                                     <span className="text-2xl font-black text-slate-900">{totalManpowerToday}</span>
                                     <span className="text-xs text-slate-400 font-medium">/ {totalRequiredToday} Required</span>
                                 </div>
                                 <p className="text-[11px] text-emerald-600 font-semibold mt-1">Active on site</p>
                             </div>
 
-                            <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
+                            <div className="enterprise-card card-glow-border p-4 animate-stagger-2">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Work Status</span>
+                                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Work Status</span>
                                     <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={16} /></span>
                                 </div>
-                                <div className="mt-2 flex items-baseline gap-1.5">
+                                <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
                                     <span className="text-2xl font-black text-emerald-700">{todayCompletedTasks}</span>
                                     <span className="text-xs text-slate-400 font-medium">/ {activeDpr.today_activities?.length || 0} Tasks Done</span>
                                 </div>
                                 <p className="text-[11px] text-slate-500 font-medium mt-1">Daily task completion</p>
                             </div>
 
-                            <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
+                            <div className="enterprise-card card-glow-border p-4 animate-stagger-3">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">PO Value</span>
+                                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">PO Value</span>
                                     <span className="p-2 rounded-xl bg-purple-50 text-purple-600"><DollarSign size={16} /></span>
                                 </div>
-                                <div className="mt-2 flex items-baseline gap-1.5">
+                                <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
                                     <span className="text-lg sm:text-2xl font-black text-slate-900 truncate">
                                         ₹{parseFloat(activeDpr.po_value || 0).toLocaleString('en-IN')}
                                     </span>
@@ -556,12 +571,12 @@ const DPRReports = () => {
                                 <p className="text-[11px] text-purple-700 font-semibold mt-1 truncate">PO: {activeDpr.po_number || 'N/A'}</p>
                             </div>
 
-                            <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
+                            <div className="enterprise-card card-glow-border p-4 animate-stagger-4">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Showstoppers</span>
+                                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Showstoppers</span>
                                     <span className="p-2 rounded-xl bg-amber-50 text-amber-600"><AlertTriangle size={16} /></span>
                                 </div>
-                                <div className="mt-2 flex items-baseline gap-1.5">
+                                <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
                                     <span className="text-2xl font-black text-amber-700">{activeDpr.show_stoppers?.length || 0}</span>
                                     <span className="text-xs text-slate-400 font-medium">Flagged Issues</span>
                                 </div>
@@ -687,27 +702,27 @@ const DPRReports = () => {
                         <div className="lg:col-span-8">
                             {activeDpr ? (
                                 <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                                    {/* Sheet Banner Header */}
-                                    <div className="p-5 bg-gradient-to-r from-slate-900 via-slate-800 to-primary-950 text-white flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+                                    {/* Two-Tier Sheet Banner Header (Prevents 5-Button Squeeze) */}
+                                    <div className="p-5 bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white flex flex-col gap-3.5">
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="text-[11px] font-bold uppercase tracking-wider text-primary-300">
+                                                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
                                                     Daily Site Progress Report
                                                 </span>
-                                                <span className="text-[10px] bg-primary-500/30 text-primary-200 px-2 py-0.5 rounded-full font-mono">
+                                                <span className="text-[10px] bg-primary-500/30 text-sky-200 px-2 py-0.5 rounded-full font-mono">
                                                     Official Format
                                                 </span>
                                             </div>
-                                            <h2 className="text-lg sm:text-xl font-bold mt-1 break-words">
+                                            <h2 className="text-lg sm:text-xl font-black mt-1 break-words text-white">
                                                 {activeDpr.site_name || 'Site Project'} - {activeDpr.contractor_name || 'NKD POWER SOLUTIONS PVT LTD'}
                                             </h2>
                                             <p className="text-xs text-slate-300 mt-0.5">
                                                 Date: <span className="font-semibold text-white">{formatIstDate(activeDpr.report_date)}</span>
-                                                {' '}• Report No: <span className="font-mono font-bold text-primary-300">{activeDpr.report_no}</span>
+                                                {' '}• Report No: <span className="font-mono font-bold text-sky-300">{activeDpr.report_no}</span>
                                             </p>
                                         </div>
 
-                                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                                        <div className="flex items-center gap-2 flex-wrap pt-3 border-t border-white/10">
                                             <span className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
                                                 String(activeDpr.approval_status || 'APPROVED').toUpperCase() === 'APPROVED'
                                                     ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
@@ -814,9 +829,26 @@ const DPRReports = () => {
                                                 </span>
                                             </div>
 
-                                            <div className="border border-slate-200 rounded-xl overflow-hidden">
+                                            <div className="sm:hidden space-y-2.5">
+                                                {(activeDpr.today_activities || []).length === 0 ? (
+                                                    <div className="p-4 text-center text-xs text-slate-400 border border-slate-200 rounded-xl">No activities recorded for this date.</div>
+                                                ) : (activeDpr.today_activities || []).map((act, idx) => (
+                                                    <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5 text-xs">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="font-bold text-slate-400">#{idx + 1}</span>
+                                                            <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${act.status === 'complete' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                                                {act.status === 'complete' ? 'Complete' : 'In Progress'}
+                                                            </span>
+                                                        </div>
+                                                        <p className="font-medium text-slate-900">{act.description}</p>
+                                                        <p className="text-[11px] text-slate-500">Dependency: <span className="font-semibold text-slate-700">{act.dependencies || 'NKD'}</span></p>
+                                                    </div>
+                                                ))}
+                                            </div>
+
+                                            <div className="hidden sm:block border border-slate-200 rounded-xl overflow-hidden">
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-xs min-w-[480px]">
+                                                    <table className="w-full text-left text-xs">
                                                         <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
                                                             <tr>
                                                                 <th className="px-3.5 py-2.5 w-12 text-center">S.No</th>
@@ -834,7 +866,7 @@ const DPRReports = () => {
                                                                 </tr>
                                                             ) : (
                                                                 (activeDpr.today_activities || []).map((act, idx) => (
-                                                                    <tr key={idx} className="hover:bg-slate-50/60">
+                                                                    <tr key={idx} className="table-row-luxury">
                                                                         <td className="px-3.5 py-2.5 text-center font-bold text-slate-500">{idx + 1}</td>
                                                                         <td className="px-3.5 py-2.5 font-medium text-slate-800">{act.description}</td>
                                                                         <td className="px-3.5 py-2.5 whitespace-nowrap">
@@ -863,9 +895,23 @@ const DPRReports = () => {
                                                 </h3>
                                             </div>
 
-                                            <div className="border border-slate-200 rounded-xl overflow-hidden">
+                                            <div className="sm:hidden space-y-2.5">
+                                                {(activeDpr.next_day_activities || []).length === 0 ? (
+                                                    <div className="p-4 text-center text-xs text-slate-400 border border-slate-200 rounded-xl">No next-day activities planned.</div>
+                                                ) : (activeDpr.next_day_activities || []).map((act, idx) => (
+                                                    <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1 text-xs">
+                                                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                                            <span className="font-bold text-slate-400">#{idx + 1}</span>
+                                                            <span>Dep: <strong className="text-slate-700">{act.dependencies || 'Clearance OK'}</strong></span>
+                                                        </div>
+                                                        <p className="font-medium text-slate-900">{act.description}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+
+                                            <div className="hidden sm:block border border-slate-200 rounded-xl overflow-hidden">
                                                 <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-xs min-w-[440px]">
+                                                    <table className="w-full text-left text-xs">
                                                         <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
                                                             <tr>
                                                                 <th className="px-3.5 py-2.5 w-12 text-center">S.No</th>
@@ -882,7 +928,7 @@ const DPRReports = () => {
                                                                 </tr>
                                                             ) : (
                                                                 (activeDpr.next_day_activities || []).map((act, idx) => (
-                                                                    <tr key={idx} className="hover:bg-slate-50/60">
+                                                                    <tr key={idx} className="table-row-luxury">
                                                                         <td className="px-3.5 py-2.5 text-center font-bold text-slate-500">{idx + 1}</td>
                                                                         <td className="px-3.5 py-2.5 font-medium text-slate-800">{act.description}</td>
                                                                         <td className="px-3.5 py-2.5 text-slate-500">{act.dependencies || 'Clearance OK'}</td>
@@ -972,18 +1018,18 @@ const DPRReports = () => {
             {showDprModal && (
                 <ModalPortal>
                     <div className="fixed inset-0 z-[60] flex items-center justify-center sm:p-4 p-0 bg-slate-900/60 backdrop-blur-xs overflow-hidden">
-                        <div className="flex flex-col bg-white w-full max-w-4xl sm:rounded-2xl rounded-none shadow-2xl h-full sm:h-[90vh] overflow-hidden">
-                            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 sm:px-6 py-3.5 shrink-0">
+                        <div className="flex flex-col bg-white w-full max-w-4xl sm:rounded-2xl rounded-none shadow-2xl h-full sm:h-[90vh] overflow-hidden animate-scale-in border border-slate-200">
+                            <div className="flex items-center justify-between bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white px-4 sm:px-6 py-4 shrink-0">
                                 <div>
-                                    <h2 className="text-lg font-bold text-slate-900">
+                                    <h2 className="text-lg font-bold text-white">
                                         {editingDpr ? `Edit DPR (${editingDpr.report_no})` : 'New Daily Progress Report (DPR)'}
                                     </h2>
-                                    <p className="text-xs text-slate-500">Record site daily progress, manpower and next-day planning</p>
+                                    <p className="text-xs text-slate-300">Record site daily progress, manpower and next-day planning</p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setShowDprModal(false)}
-                                    className="rounded-full p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                                    className="rounded-xl p-1.5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
                                 >
                                     <X size={20} />
                                 </button>
@@ -1305,7 +1351,7 @@ const DPRReports = () => {
                                     <button
                                         type="submit"
                                         disabled={saving}
-                                        className="px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-xs font-bold text-white shadow-xs disabled:opacity-50"
+                                        className="px-5 py-2 rounded-xl btn-enterprise-primary btn-shimmer text-xs font-bold disabled:opacity-50 cursor-pointer"
                                     >
                                         {saving ? 'Saving...' : (editingDpr ? 'Update DPR' : 'Save & Submit DPR')}
                                     </button>

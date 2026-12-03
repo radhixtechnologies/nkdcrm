@@ -28,6 +28,7 @@ const SiteShift = () => {
 
     const [searchTerm, setSearchTerm] = useState('');
     const [unassignedOnly, setUnassignedOnly] = useState(false);
+    const [siteFilter, setSiteFilter] = useState('ALL');
     const [selectedCodes, setSelectedCodes] = useState([]);
     const [bulkShiftId, setBulkShiftId] = useState('');
     const [bulkSaving, setBulkSaving] = useState(false);
@@ -125,6 +126,7 @@ const SiteShift = () => {
         const q = searchTerm.toLowerCase().trim();
         return allEmployees.filter((emp) => {
             if (unassignedOnly && emp.shift_id) return false;
+            if (siteFilter !== 'ALL' && String(emp.site_id || '') !== String(siteFilter)) return false;
             if (!q) return true;
             return (
                 emp.first_name?.toLowerCase().includes(q) ||
@@ -135,7 +137,7 @@ const SiteShift = () => {
                 emp.shift_name?.toLowerCase().includes(q)
             );
         });
-    }, [allEmployees, searchTerm, unassignedOnly]);
+    }, [allEmployees, searchTerm, unassignedOnly, siteFilter]);
 
     const handleInlineShiftAssign = async (empCode, shiftId) => {
         const key = `shift-${empCode}`;
@@ -223,26 +225,40 @@ const SiteShift = () => {
     if (isAdmin) {
         return (
             <div className="max-w-7xl mx-auto pb-16 space-y-5 sm:space-y-6 animate-fade-in">
-                {/* Executive Hero Banner */}
-                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                    <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                {/* Executive Two-Tier Hero Banner */}
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                    <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
                     <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
-                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div className="space-y-1.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
-                                <span className="status-dot-pulse bg-emerald-400" />
-                                Worksite &amp; Rotational Shift Hub
-                            </span>
-                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
-                                Site &amp; Shift Management
-                            </h1>
-                            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-                                Create / generate rotational shift schedules and assign project sites &amp; shifts to deployed personnel.
-                            </p>
+                    <div className="relative z-10 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="space-y-1.5 min-w-0">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                                    <span className="status-dot-pulse bg-emerald-400" />
+                                    Worksite &amp; Rotational Shift Hub
+                                </span>
+                                <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
+                                    Site &amp; Shift Management
+                                </h1>
+                                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                                    Create / generate rotational shift schedules and assign project sites &amp; shifts to deployed personnel.
+                                </p>
+                            </div>
+
+                            {canCreateShift && (
+                                <button
+                                    type="button"
+                                    onClick={handleQuickOpenGenerateShift}
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg cursor-pointer shrink-0 self-start sm:self-auto"
+                                >
+                                    <Plus size={16} />
+                                    <span>Generate / Create Shift</span>
+                                </button>
+                            )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 pt-3.5 border-t border-white/10">
                             <div className="inline-flex items-center p-1 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
                                 <button
                                     type="button"
@@ -268,17 +284,6 @@ const SiteShift = () => {
                                     <span>Shift Generator ({shifts.length})</span>
                                 </button>
                             </div>
-
-                            {canCreateShift && (
-                                <button
-                                    type="button"
-                                    onClick={handleQuickOpenGenerateShift}
-                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg cursor-pointer"
-                                >
-                                    <Plus size={16} />
-                                    <span>Generate / Create Shift</span>
-                                </button>
-                            )}
                         </div>
                     </div>
                 </div>
@@ -399,6 +404,18 @@ const SiteShift = () => {
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-2">
+                                    <select
+                                        value={siteFilter}
+                                        onChange={(e) => setSiteFilter(e.target.value)}
+                                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer outline-none focus:border-primary-500"
+                                    >
+                                        <option value="ALL">All Sites ({activeSites.length})</option>
+                                        {activeSites.map((s) => (
+                                            <option key={s.site_id} value={s.site_id}>
+                                                {s.site_name} ({s.site_code})
+                                            </option>
+                                        ))}
+                                    </select>
                                     <button
                                         type="button"
                                         onClick={() => setUnassignedOnly(false)}
@@ -426,7 +443,7 @@ const SiteShift = () => {
 
                             {/* Bulk Assign Strip */}
                             {canAssign && selectedCodes.length > 0 && (
-                                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-primary-50 border border-primary-200 animate-scale-in">
+                                <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-primary-50 border border-primary-200 shadow-md animate-scale-in">
                                     <span className="text-xs font-bold text-primary-900">
                                         {selectedCodes.length} employee(s) selected for bulk shift assignment
                                     </span>
@@ -469,7 +486,7 @@ const SiteShift = () => {
                                 {filteredEmployees.length > 0 ? filteredEmployees.map((emp) => {
                                     const checked = selectedCodes.includes(emp.employee_code);
                                     return (
-                                        <div key={emp.employee_id} className="p-4 space-y-3">
+                                        <div key={emp.employee_id} className={`p-4 space-y-3 transition-colors ${checked ? 'bg-primary-50/50 ring-1 ring-inset ring-primary-200' : ''}`}>
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="flex items-center gap-2.5 min-w-0">
                                                     {canAssign && (
@@ -568,10 +585,10 @@ const SiteShift = () => {
                                                     />
                                                 </th>
                                             )}
-                                            <th className="px-5 py-3.5">Employee</th>
-                                            <th className="px-5 py-3.5">Work Location (Site)</th>
-                                            <th className="px-5 py-3.5">Shift Schedule</th>
-                                            <th className="px-5 py-3.5">Status</th>
+                                            <th className="px-3.5 lg:px-5 py-3.5">Employee</th>
+                                            <th className="px-3.5 lg:px-5 py-3.5">Work Location (Site)</th>
+                                            <th className="px-3.5 lg:px-5 py-3.5">Shift Schedule</th>
+                                            <th className="px-3.5 lg:px-5 py-3.5">Status</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
@@ -589,7 +606,7 @@ const SiteShift = () => {
                                                             />
                                                         </td>
                                                     )}
-                                                    <td className="px-5 py-4">
+                                                    <td className="px-3.5 lg:px-5 py-4">
                                                         <div className="flex items-center gap-3">
                                                             <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-primary-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                                                                 {emp.first_name?.[0]}{emp.last_name?.[0]}
@@ -600,7 +617,7 @@ const SiteShift = () => {
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-5 py-4">
+                                                    <td className="px-3.5 lg:px-5 py-4">
                                                         {canAssign ? (
                                                             <div className="flex items-center gap-2">
                                                                 <MapPin size={15} className="text-slate-400 shrink-0" />
@@ -608,7 +625,7 @@ const SiteShift = () => {
                                                                     value={emp.site_id || ''}
                                                                     disabled={savingKey === `site-${emp.employee_code}`}
                                                                     onChange={(e) => handleInlineSiteAssign(emp.employee_code, e.target.value)}
-                                                                    className="rounded-lg border border-slate-200 bg-white hover:border-primary-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500/20 max-w-[210px] cursor-pointer"
+                                                                    className="rounded-lg border border-slate-200 bg-white hover:border-primary-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500/20 w-full max-w-[185px] lg:max-w-[215px] cursor-pointer"
                                                                 >
                                                                     <option value="">-- Unassigned Site --</option>
                                                                     {activeSites.map((s) => (
@@ -628,7 +645,7 @@ const SiteShift = () => {
                                                             <span className="text-slate-400 italic text-xs">Not Assigned</span>
                                                         )}
                                                     </td>
-                                                    <td className="px-5 py-4">
+                                                    <td className="px-3.5 lg:px-5 py-4">
                                                         {canAssign ? (
                                                             <div className="flex items-center gap-2">
                                                                 <Clock size={15} className="text-primary-500 shrink-0" />
@@ -636,7 +653,7 @@ const SiteShift = () => {
                                                                     value={emp.shift_id || ''}
                                                                     disabled={savingKey === `shift-${emp.employee_code}`}
                                                                     onChange={(e) => handleInlineShiftAssign(emp.employee_code, e.target.value)}
-                                                                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500/20 max-w-[230px] cursor-pointer ${
+                                                                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500/20 w-full max-w-[195px] lg:max-w-[230px] cursor-pointer ${
                                                                         emp.shift_id
                                                                             ? 'border-slate-200 bg-white text-slate-800 hover:border-primary-300'
                                                                             : 'border-amber-300 bg-amber-50/70 text-amber-800'
@@ -699,8 +716,9 @@ const SiteShift = () => {
     // Employee Self-Service View
     return (
         <div className="max-w-5xl mx-auto pb-16 space-y-5 animate-fade-in">
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
                 <div className="relative z-10">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 mb-2">
                         <span className="status-dot-pulse bg-emerald-400" /> Assigned Schedule

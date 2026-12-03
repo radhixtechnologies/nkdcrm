@@ -4,13 +4,14 @@ import {
     ShieldCheck, RotateCcw, Trash2, Search, Filter, RefreshCw,
     Calendar, User, AlertTriangle, CheckCircle2, Clock, Eye,
     FileText, Layers, ShieldAlert, ArrowUpRight, Database, Download,
-    Activity, Lock, Key, Server, Smartphone, Laptop, Tablet, Monitor, Globe, Cpu, Check, Info
+    Activity, Lock, Key, Server, Smartphone, Laptop, Tablet, Monitor, Globe, Cpu, Check, Info, X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import auditRecycleService from '../services/auditRecycleService';
 import { extractApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { getDeviceDataFromLog } from '../utils/deviceHelper';
+import ModalPortal from '../components/common/ModalPortal';
 
 const ACTION_COLORS = {
     CREATE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -218,42 +219,44 @@ const AuditSecurityHub = () => {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 max-w-7xl mx-auto pb-16 pt-1 animate-fade-in">
             {/* Top Header Banner */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl border border-slate-800">
-                <div className="absolute right-0 top-0 -mt-10 -mr-10 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
-                <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div>
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 p-5 sm:p-7 text-white shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="absolute right-0 top-0 -mt-10 -mr-10 w-80 h-80 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none animate-orb-float" />
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div className="min-w-0">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30 mb-3">
                             <ShieldCheck size={14} className="text-emerald-400" />
                             <span>Enterprise Security & Audit Engine Active</span>
                         </div>
-                        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                            Security Audit & Recycle Bin Hub
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
+                            Security Audit &amp; Recycle Bin Hub
                         </h1>
                         <p className="text-slate-300 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-                            Complete forensic activity trail ("Kisne kya kiya"), automated change logs, and 1-Click Recycle Bin restore center for accidental deletions.
+                            Complete forensic activity trail (&ldquo;Kisne kya kiya&rdquo;), automated change logs, and 1-Click Recycle Bin restore center for accidental deletions.
                         </p>
                     </div>
 
                     {/* Quick Stats Badges */}
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center min-w-[120px]">
-                            <div className="text-2xl font-black text-white">{auditStats.todayCount ?? 0}</div>
-                            <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">Today's Actions</div>
+                    <div className="grid grid-cols-2 sm:flex items-center gap-3 shrink-0">
+                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
+                            <div className="text-xl sm:text-2xl font-black text-white tabular-nums">{auditStats.todayCount ?? 0}</div>
+                            <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">Today&apos;s Actions</div>
                         </div>
-                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center min-w-[120px]">
-                            <div className="text-2xl font-black text-rose-400">{binStats.activeTrashCount ?? 0}</div>
+                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
+                            <div className="text-xl sm:text-2xl font-black text-rose-400 tabular-nums">{binStats.activeTrashCount ?? 0}</div>
                             <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">In Recycle Bin</div>
                         </div>
                     </div>
                 </div>
 
                 {/* Navigation Tabs */}
-                <div className="flex items-center gap-2 mt-6 pt-4 border-t border-white/10 flex-wrap">
+                <div className="relative z-10 flex items-center gap-2 mt-6 pt-4 border-t border-white/10 flex-wrap">
                     <button
                         onClick={() => setActiveTab('audit')}
-                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                        className={`action-btn-pop inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                             activeTab === 'audit'
                                 ? 'bg-white text-slate-900 shadow-md'
                                 : 'text-slate-300 hover:bg-white/10'
@@ -264,30 +267,30 @@ const AuditSecurityHub = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('recycle')}
-                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                        className={`action-btn-pop inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                             activeTab === 'recycle'
                                 ? 'bg-white text-slate-900 shadow-md'
                                 : 'text-slate-300 hover:bg-white/10'
                         }`}
                     >
                         <RotateCcw size={15} />
-                        <span>Recycle Bin & 1-Click Restore</span>
+                        <span>Recycle Bin &amp; 1-Click Restore</span>
                         {(binStats.activeTrashCount > 0) && (
-                            <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-black">
+                            <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-black tabular-nums">
                                 {binStats.activeTrashCount}
                             </span>
                         )}
                     </button>
                     <button
                         onClick={() => setActiveTab('policies')}
-                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                        className={`action-btn-pop inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                             activeTab === 'policies'
                                 ? 'bg-white text-slate-900 shadow-md'
                                 : 'text-slate-300 hover:bg-white/10'
                         }`}
                     >
                         <Lock size={15} />
-                        <span>Governance & Security Checklist</span>
+                        <span>Governance &amp; Security Checklist</span>
                     </button>
                 </div>
             </div>
@@ -296,8 +299,8 @@ const AuditSecurityHub = () => {
             {activeTab === 'audit' && (
                 <div className="space-y-4">
                     {/* Filter Bar */}
-                    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+                    <div className="enterprise-card p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 w-full md:flex-1 min-w-0">
                             <div className="relative flex-1">
                                 <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                                 <input
@@ -341,9 +344,45 @@ const AuditSecurityHub = () => {
                         </div>
                     </div>
 
-                    {/* Audit Logs Table */}
-                    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                        <div className="overflow-x-auto">
+                    {/* Audit Logs Table + Mobile Card View */}
+                    <div className="enterprise-card overflow-hidden">
+                        <div className="block md:hidden divide-y divide-slate-100">
+                            {auditLoading ? (
+                                <div className="py-10 text-center text-slate-400 text-xs">Loading audit trail...</div>
+                            ) : auditLogs.length === 0 ? (
+                                <div className="py-10 text-center text-slate-400 text-xs">No activity records found matching filters.</div>
+                            ) : (
+                                auditLogs.map((log) => {
+                                    const actionClass = ACTION_COLORS[log.action] || ACTION_COLORS.DEFAULT;
+                                    const dev = getDeviceDataFromLog(log);
+                                    return (
+                                        <div key={log.log_id} className="p-4 space-y-2 text-xs">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-slate-900 truncate">{log.user_name || 'System'}</div>
+                                                    <div className="text-[11px] text-slate-500 truncate">{log.record_title || log.record_id || 'System Event'}</div>
+                                                </div>
+                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase shrink-0 ${actionClass}`}>
+                                                    {log.action}
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                                                <span className="font-semibold bg-slate-100 px-2 py-0.5 rounded">{log.module}</span>
+                                                <span className="font-mono">{formatIstDateTime(log.created_at)}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[11px]">
+                                                <span className="text-slate-400 truncate max-w-[180px]">{dev.model || 'Client Device'} • {log.ip_address || dev.ip || '127.0.0.1'}</span>
+                                                <button onClick={() => setSelectedPayloadLog(log)} className="font-bold text-primary-600 inline-flex items-center gap-1">
+                                                    <Eye size={12} /> JSON
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+
+                        <div className="hidden md:block overflow-x-auto">
                             <table className="w-full text-left text-xs text-slate-600">
                                 <thead className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                     <tr>
@@ -375,7 +414,7 @@ const AuditSecurityHub = () => {
                                         auditLogs.map((log) => {
                                             const actionClass = ACTION_COLORS[log.action] || ACTION_COLORS.DEFAULT;
                                             return (
-                                                <tr key={log.log_id} className="hover:bg-slate-50/70 transition-colors">
+                                                <tr key={log.log_id} className="table-row-luxury">
                                                     <td className="py-3 px-4">
                                                         <div className="flex items-center gap-2.5">
                                                             <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-primary-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
@@ -426,7 +465,7 @@ const AuditSecurityHub = () => {
                                                                         <div className="font-bold text-slate-800 text-[11px] flex items-center gap-1.5 truncate max-w-[210px]" title={dev.formattedTitle || dev.model}>
                                                                             <span className="truncate">{dev.model || 'Client Device'}</span>
                                                                             {isPhone && (
-                                                                                <span className="text-[9px] px-1 py-0.2 rounded font-black bg-emerald-100 text-emerald-700 uppercase shrink-0">Mobile</span>
+                                                                                <span className="text-[9px] px-1.5 py-0.5 rounded font-black bg-emerald-100 text-emerald-700 uppercase shrink-0">Mobile</span>
                                                                             )}
                                                                         </div>
                                                                         <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1 truncate max-w-[210px]">
@@ -456,7 +495,7 @@ const AuditSecurityHub = () => {
                         </div>
 
                         {/* Pagination */}
-                        <div className="p-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+                        <div className="p-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
                             <div>
                                 Showing {auditLogs.length} of {auditPagination.total} activities
                             </div>
@@ -499,8 +538,8 @@ const AuditSecurityHub = () => {
                     </div>
 
                     {/* Filter Bar */}
-                    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                        <div className="relative flex-1 min-w-[260px]">
+                    <div className="enterprise-card p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="relative w-full md:flex-1 min-w-0">
                             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                             <input
                                 type="text"
@@ -552,7 +591,7 @@ const AuditSecurityHub = () => {
                             </div>
                         ) : (
                             binItems.map((item) => (
-                                <div key={item.bin_id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between">
+                                <div key={item.bin_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between">
                                     <div>
                                         <div className="flex items-center justify-between gap-2 mb-2">
                                             <span className="font-bold text-[10px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wider">
@@ -609,7 +648,7 @@ const AuditSecurityHub = () => {
 
                     {/* Recycle Bin Pagination */}
                     {binPagination.total > 0 && (
-                        <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between text-xs text-slate-500">
+                        <div className="p-4 enterprise-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
                             <div>
                                 Showing {binItems.length} of {binPagination.total} deleted items
                             </div>
@@ -640,7 +679,7 @@ const AuditSecurityHub = () => {
             {/* TAB 3: GOVERNANCE & SECURITY POLICIES */}
             {activeTab === 'policies' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="enterprise-card card-glow-border p-6 space-y-4">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
                                 <Lock size={20} />
@@ -659,7 +698,7 @@ const AuditSecurityHub = () => {
                         </div>
                     </div>
 
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="enterprise-card card-glow-border p-6 space-y-4">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                                 <Server size={20} />
@@ -678,7 +717,7 @@ const AuditSecurityHub = () => {
                         </div>
                     </div>
 
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="enterprise-card card-glow-border p-6 space-y-4">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
                                 <Smartphone size={20} />
@@ -697,7 +736,7 @@ const AuditSecurityHub = () => {
                         </div>
                     </div>
 
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="enterprise-card card-glow-border p-6 space-y-4">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                                 <Key size={20} />
@@ -722,22 +761,25 @@ const AuditSecurityHub = () => {
             {selectedPayloadLog && (() => {
                 const modalDev = getDeviceDataFromLog(selectedPayloadLog);
                 return (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-                        <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 p-6 overflow-hidden">
-                            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-                                <div>
-                                    <h3 className="text-sm font-bold text-slate-900">Audit Action & Device Telemetry</h3>
-                                    <p className="text-xs text-slate-400 font-mono mt-0.5">
-                                        {selectedPayloadLog.action} • {selectedPayloadLog.module} • {selectedPayloadLog.record_id || 'ID N/A'}
-                                    </p>
+                    <ModalPortal>
+                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs" onClick={() => setSelectedPayloadLog(null)}>
+                            <div className="bg-white w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-scale-in" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white shrink-0">
+                                    <div>
+                                        <h3 className="text-sm font-bold text-white">Audit Action &amp; Device Telemetry</h3>
+                                        <p className="text-xs text-slate-300 font-mono mt-0.5">
+                                            {selectedPayloadLog.action} • {selectedPayloadLog.module} • {selectedPayloadLog.record_id || 'ID N/A'}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedPayloadLog(null)}
+                                        className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                                    >
+                                        <X size={18} />
+                                    </button>
                                 </div>
-                                <button
-                                    onClick={() => setSelectedPayloadLog(null)}
-                                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                                >
-                                    ✕
-                                </button>
-                            </div>
+                                <div className="p-6 overflow-y-auto space-y-4">
 
                             {/* Device & Client Telemetry Strip (Instagram/Google Style) */}
                             <div className="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -776,16 +818,19 @@ const AuditSecurityHub = () => {
                             <div className="bg-slate-900 text-emerald-400 p-4 rounded-xl font-mono text-xs overflow-auto max-h-60">
                                 <pre>{JSON.stringify(selectedPayloadLog.details || {}, null, 2)}</pre>
                             </div>
-                            <div className="mt-4 flex justify-end">
+                            <div className="flex justify-end">
                                 <button
+                                    type="button"
                                     onClick={() => setSelectedPayloadLog(null)}
-                                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
                                 >
                                     Close
                                 </button>
                             </div>
+                                </div>
+                            </div>
                         </div>
-                    </div>
+                    </ModalPortal>
                 );
             })()}
         </div>

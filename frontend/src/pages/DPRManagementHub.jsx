@@ -1177,39 +1177,41 @@ const DPRManagementHub = () => {
 
     return (
         <div className="space-y-6 pb-20 sm:pb-12 animate-in fade-in duration-300">
-            {/* Header & Site Selector */}
-            <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-primary-950 text-white rounded-3xl p-6 sm:p-7 shadow-2xl relative overflow-hidden border border-slate-800/80">
+            {/* Executive Two-Tier Header & Site Selector */}
+            <div className="bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
                 <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-radial from-primary-500/15 via-emerald-500/10 to-transparent pointer-events-none" />
                 <div className="absolute -left-20 -bottom-20 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 relative z-10">
-                    <div className="min-w-0">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-bold mb-2 border border-emerald-500/30 backdrop-blur-md">
-                            <Activity size={14} className="animate-pulse text-emerald-400" />
-                            <span>Power, Solar & Site Operations Intelligence</span>
+                <div className="flex flex-col gap-4 relative z-10">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="min-w-0">
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-bold mb-2 border border-emerald-500/30 backdrop-blur-md">
+                                <Activity size={14} className="animate-pulse text-emerald-400" />
+                                <span>Power, Solar &amp; Site Operations Intelligence</span>
+                            </div>
+                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white flex flex-wrap items-center gap-2.5">
+                                <span>DPR Management Hub</span>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold font-mono">
+                                    <FileSpreadsheet size={13} /> Excel Engine Active
+                                </span>
+                            </h1>
+                            <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                                Multi-site Daily Progress Reports, In-App Interactive Excel Spreadsheets, Showstoppers, M-Book Measurements &amp; Joint Calibration Registers.
+                            </p>
                         </div>
-                        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex flex-wrap items-center gap-2.5">
-                            <span>DPR Management Hub</span>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold font-mono">
-                                <FileSpreadsheet size={13} /> Excel Engine Active
-                            </span>
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                            Multi-site Daily Progress Reports, In-App Interactive Excel Spreadsheets, Showstoppers, M-Book Measurements, and Joint Calibration Registers.
-                        </p>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                         {/* Site Filter Dropdown */}
-                        <div className="bg-slate-800/90 hover:bg-slate-800 border border-slate-700/90 rounded-xl px-3 py-2 flex items-center gap-2 text-white shadow-sm transition-colors">
+                        <div className="bg-slate-800/90 hover:bg-slate-800 border border-slate-700/90 rounded-xl px-3 py-2 flex items-center gap-2 text-white shadow-sm transition-colors self-start lg:self-auto shrink-0">
                             <Building2 size={16} className="text-emerald-400 shrink-0" />
                             <select
                                 value={selectedSiteId}
                                 onChange={(e) => setSelectedSiteId(e.target.value)}
-                                className="bg-transparent text-white text-xs sm:text-sm font-bold focus:outline-none cursor-pointer pr-2 max-w-[190px] sm:max-w-[240px] truncate"
+                                className="bg-transparent text-white text-xs sm:text-sm font-bold focus:outline-none cursor-pointer pr-2 max-w-[200px] sm:max-w-[240px] truncate"
                                 title="Filter by Project Site"
                             >
-                                <option value="ALL" className="text-slate-900">All Sites & Projects</option>
+                                <option value="ALL" className="text-slate-900">All Sites &amp; Projects</option>
                                 {sites.map((s) => (
                                     <option key={s.site_id} value={s.site_id} className="text-slate-900">
                                         {s.site_name} {s.site_code ? `(${s.site_code})` : ''}
@@ -1217,123 +1219,129 @@ const DPRManagementHub = () => {
                                 ))}
                             </select>
                         </div>
+                    </div>
 
-                        {/* Interactive Excel Sheet Button */}
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('live_sheet')}
-                            className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md active:scale-95 cursor-pointer ${
-                                activeTab === 'live_sheet'
-                                    ? 'bg-emerald-500 text-white ring-2 ring-emerald-300 ring-offset-2 ring-offset-slate-900'
-                                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-950/40'
-                            }`}
-                            title="Open Fullscreen Interactive Excel Spreadsheet Editor"
-                        >
-                            <FileSpreadsheet size={16} className="text-emerald-100" />
-                            <span>Excel Live Sheet</span>
-                        </button>
-
-                        {/* Admin & Super Admin DPR Notification Bell */}
-                        {isAdminReviewer && (
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t border-white/10">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {/* Interactive Excel Sheet Button */}
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setShowNotificationsDrawer(true);
-                                    loadNotifications();
-                                }}
-                                className="relative inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-bold transition-all active:scale-95 cursor-pointer"
-                                title="View DPR Updates & Activity Notifications"
-                            >
-                                <Bell size={16} className={unreadNotifCount > 0 ? 'text-amber-300 animate-pulse' : 'text-slate-200'} />
-                                <span className="hidden sm:inline">Alerts</span>
-                                {unreadNotifCount > 0 && (
-                                    <span className="px-1.5 py-0.5 min-w-[20px] rounded-full bg-rose-500 text-white text-[10px] font-black leading-none text-center shadow-sm">
-                                        {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
-                                    </span>
-                                )}
-                            </button>
-                        )}
-
-                        {/* Lock Policy Control for Super Admin */}
-                        {isSuperAdmin && (
-                            <button
-                                type="button"
-                                onClick={() => setShowLockPolicyModal(true)}
-                                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all active:scale-95 cursor-pointer ${
-                                    lockPolicy?.enabled
-                                        ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-400/40'
-                                        : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/20'
+                                onClick={() => setActiveTab('live_sheet')}
+                                className={`action-btn-pop inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md cursor-pointer ${
+                                    activeTab === 'live_sheet'
+                                        ? 'bg-emerald-500 text-white ring-2 ring-emerald-300 ring-offset-2 ring-offset-slate-900'
+                                        : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-950/40'
                                 }`}
-                                title="Configure Historical DPR Edit Lock Window (Site / Safety Incharge)"
+                                title="Open Fullscreen Interactive Excel Spreadsheet Editor"
                             >
-                                <Lock size={15} className="text-amber-300" />
-                                <span>
-                                    {lockPolicy?.enabled
-                                        ? (lockPolicy.lock_mode === 'CURRENT_MONTH'
-                                            ? 'Lock: Month Only'
-                                            : `Lock: ${lockPolicy.lock_after_days}d`)
-                                        : 'Auto-Lock Off'}
-                                </span>
+                                <FileSpreadsheet size={15} className="text-emerald-100" />
+                                <span>Excel Live Sheet</span>
                             </button>
-                        )}
 
-                        {/* New DPR Button */}
-                        {activeTab === 'dpr' && dprSubTab === 'reports' && canCreate && (
-                            <button
-                                type="button"
-                                onClick={openCreateDpr}
-                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-bold text-xs sm:text-sm shadow-md transition-all active:scale-95 cursor-pointer"
-                                title="Create new daily progress report with backdate option"
-                            >
-                                <Plus size={16} />
-                                <span>New DPR Report</span>
-                            </button>
-                        )}
-                        {activeTab === 'concerns' && canCreate && (
-                            <button
-                                type="button"
-                                onClick={openCreateConcern}
-                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm shadow-md transition-all active:scale-95 cursor-pointer"
-                            >
-                                <Plus size={16} />
-                                <span>Report Site Concern</span>
-                            </button>
-                        )}
-                        {activeTab === 'measurements' && (
-                            <div className="flex gap-2">
-                                {canExport && (
-                                    <button
-                                        type="button"
-                                        onClick={exportMeasurementsCSV}
-                                        className="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/20 transition-all cursor-pointer"
-                                        title="Export M-Book as CSV"
-                                    >
-                                        <Download size={16} />
-                                        CSV
-                                    </button>
-                                )}
-                                {canCreate && (
-                                    <button
-                                        type="button"
-                                        onClick={openCreateMeasurement}
-                                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer flex-1 sm:flex-none"
-                                    >
-                                        <Plus size={18} />
-                                        Add Measurement
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                        {activeTab === 'tools' && canCreate && (
-                            <button
-                                type="button"
-                                onClick={openCreateTool}
-                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer"
-                            >
-                                <Plus size={18} />
-                                Register Tool / TPI
-                            </button>
-                        )}
+                            {/* Admin & Super Admin DPR Notification Bell */}
+                            {isAdminReviewer && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowNotificationsDrawer(true);
+                                        loadNotifications();
+                                    }}
+                                    className="action-btn-pop relative inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold cursor-pointer"
+                                    title="View DPR Updates & Activity Notifications"
+                                >
+                                    <Bell size={15} className={unreadNotifCount > 0 ? 'text-amber-300 animate-pulse' : 'text-slate-200'} />
+                                    <span>Alerts</span>
+                                    {unreadNotifCount > 0 && (
+                                        <span className="px-1.5 py-0.5 min-w-[20px] rounded-full bg-rose-500 text-white text-[10px] font-black leading-none text-center shadow-sm tabular-nums">
+                                            {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                                        </span>
+                                    )}
+                                </button>
+                            )}
+
+                            {/* Lock Policy Control for Super Admin */}
+                            {isSuperAdmin && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowLockPolicyModal(true)}
+                                    className={`action-btn-pop inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                                        lockPolicy?.enabled
+                                            ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-400/40'
+                                            : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/20'
+                                    }`}
+                                    title="Configure Historical DPR Edit Lock Window (Site / Safety Incharge)"
+                                >
+                                    <Lock size={14} className="text-amber-300" />
+                                    <span>
+                                        {lockPolicy?.enabled
+                                            ? (lockPolicy.lock_mode === 'CURRENT_MONTH'
+                                                ? 'Lock: Month Only'
+                                                : `Lock: ${lockPolicy.lock_after_days}d`)
+                                            : 'Auto-Lock Off'}
+                                    </span>
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            {/* New DPR Button */}
+                            {activeTab === 'dpr' && dprSubTab === 'reports' && canCreate && (
+                                <button
+                                    type="button"
+                                    onClick={openCreateDpr}
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs cursor-pointer"
+                                    title="Create new daily progress report with backdate option"
+                                >
+                                    <Plus size={15} />
+                                    <span>New DPR Report</span>
+                                </button>
+                            )}
+                            {activeTab === 'concerns' && canCreate && (
+                                <button
+                                    type="button"
+                                    onClick={openCreateConcern}
+                                    className="action-btn-pop inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md cursor-pointer"
+                                >
+                                    <Plus size={15} />
+                                    <span>Report Site Concern</span>
+                                </button>
+                            )}
+                            {activeTab === 'measurements' && (
+                                <div className="flex gap-2">
+                                    {canExport && (
+                                        <button
+                                            type="button"
+                                            onClick={exportMeasurementsCSV}
+                                            className="action-btn-pop inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/20 cursor-pointer"
+                                            title="Export M-Book as CSV"
+                                        >
+                                            <Download size={15} />
+                                            CSV
+                                        </button>
+                                    )}
+                                    {canCreate && (
+                                        <button
+                                            type="button"
+                                            onClick={openCreateMeasurement}
+                                            className="action-btn-pop inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-md cursor-pointer"
+                                        >
+                                            <Plus size={16} />
+                                            Add Measurement
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                            {activeTab === 'tools' && canCreate && (
+                                <button
+                                    type="button"
+                                    onClick={openCreateTool}
+                                    className="action-btn-pop inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-xs shadow-md cursor-pointer"
+                                >
+                                    <Plus size={16} />
+                                    Register Tool / TPI
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -1832,8 +1840,8 @@ const DPRManagementHub = () => {
                             {/* Right Preview */}
                             <div className="lg:col-span-2">
                                 {selectedDprForView ? (
-                                    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-6">
-                                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-slate-200">
+                                    <div className="enterprise-card p-4 sm:p-6 space-y-6">
+                                        <div className="flex flex-col gap-3.5 pb-4 border-b border-slate-200">
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-2 flex-wrap">
                                                     <h2 className="text-xl font-bold text-slate-900">{selectedDprForView.report_no}</h2>
@@ -1867,7 +1875,7 @@ const DPRManagementHub = () => {
                                                 </p>
                                             </div>
 
-                                            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                                            <div className="flex items-center gap-2 flex-wrap pt-3 border-t border-slate-100">
                                                 {canApproveDpr && String(selectedDprForView.approval_status || 'APPROVED').toUpperCase() !== 'APPROVED' && (
                                                     <>
                                                         <button
@@ -2478,7 +2486,7 @@ const DPRManagementHub = () => {
                             </div>
                         ) : (
                             concerns.map((item) => (
-                                <div key={item.concern_id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all space-y-3">
+                                <div key={item.concern_id} className="enterprise-card card-glow-border p-5 space-y-3">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
@@ -2679,7 +2687,7 @@ const DPRManagementHub = () => {
                                         </tr>
                                     ) : (
                                         measurements.map((m) => (
-                                            <tr key={m.measurement_id} className="hover:bg-slate-50 transition-colors">
+                                            <tr key={m.measurement_id} className="table-row-luxury">
                                                 <td className="px-3.5 py-3 font-mono font-bold text-slate-900">{m.item_no || '-'}</td>
                                                 <td className="px-4 py-3 font-semibold text-slate-800">
                                                     {m.description}
@@ -2756,7 +2764,7 @@ const DPRManagementHub = () => {
                             </div>
                         ) : (
                             vendors.map((v) => (
-                                <div key={v.vendor_id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-4">
+                                <div key={v.vendor_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between space-y-4">
                                     <div>
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
@@ -2947,7 +2955,7 @@ const DPRManagementHub = () => {
                                         </tr>
                                     ) : (
                                         tools.map((t) => (
-                                            <tr key={t.tool_id} className="hover:bg-slate-50 transition-colors">
+                                            <tr key={t.tool_id} className="table-row-luxury">
                                                 <td className="px-4 py-3 font-bold text-slate-900">
                                                     {t.tool_name}
                                                     {t.serial_no && <span className="block text-[10px] font-mono text-slate-400 font-normal">S/N: {t.serial_no}</span>}
@@ -3014,13 +3022,13 @@ const DPRManagementHub = () => {
             {/* MODAL 1: CREATE / EDIT DPR */}
             {showDprModal && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-hidden">
-                        <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-                            <div className="flex justify-between items-center border-b border-slate-100 px-6 py-4 shrink-0">
-                                <h3 className="font-bold text-lg text-slate-900">
+                    <div className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-hidden" onClick={() => setShowDprModal(false)}>
+                        <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-scale-in border border-slate-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex justify-between items-center bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white px-6 py-4 shrink-0">
+                                <h3 className="font-bold text-base sm:text-lg text-white">
                                     {editingDpr ? `Edit DPR (${editingDpr.report_no})` : 'Prepare Daily Progress Report (DPR)'}
                                 </h3>
-                                <button type="button" onClick={() => setShowDprModal(false)} className="text-slate-400 hover:text-slate-700">
+                                <button type="button" onClick={() => setShowDprModal(false)} className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer">
                                     <X size={20} />
                                 </button>
                             </div>

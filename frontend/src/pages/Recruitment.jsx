@@ -499,30 +499,57 @@ const Recruitment = () => {
     ];
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Recruitment & Onboarding</h1>
-                    <p className="text-sm text-slate-500 mt-0.5">Manage job requisitions, candidate interviews, offer letters, and 1-click joining</p>
-                </div>
-
-                {canCreate && (
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <button
-                            onClick={() => setShowReqModal(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
-                        >
-                            <Plus size={15} /> New Requisition
-                        </button>
-                        <button
-                            onClick={() => setShowCandModal(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-xs font-semibold text-white shadow-xs transition-colors"
-                        >
-                            <UserPlus size={15} /> Add Candidate
-                        </button>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Dark Glass Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/15 blur-3xl animate-orb-float" />
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Talent Acquisition Pipeline
+                            </span>
+                            <span className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[11px] font-bold tabular-nums">
+                                <span>{candidates.length} Candidates</span>
+                                <span>•</span>
+                                <span>{offers.length} Offers</span>
+                                <span>•</span>
+                                <span className="text-emerald-300">{candidates.filter(c => c.current_stage === 'HIRED').length} Joined</span>
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-sky-300 shrink-0">
+                                <Briefcase size={19} />
+                            </span>
+                            Recruitment &amp; Onboarding
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                            Manage job requisitions, candidate interviews, offer letters, KYC collection &amp; 1-click joining
+                        </p>
                     </div>
-                )}
+
+                    {canCreate && (
+                        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setShowReqModal(true)}
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white cursor-pointer"
+                            >
+                                <Plus size={15} /> New Requisition
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setShowCandModal(true)}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl btn-enterprise-primary btn-shimmer text-xs font-bold cursor-pointer"
+                            >
+                                <UserPlus size={15} /> Add Candidate
+                            </button>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* 10-Step Candidate Selection to Joining Lifecycle Engine */}
@@ -691,32 +718,37 @@ const Recruitment = () => {
                 )}
             </div>
 
-            {/* Navigation Tabs */}
-            <div className="flex border-b border-slate-200 gap-6 text-sm font-semibold overflow-x-auto no-scrollbar">
-                <button
-                    onClick={() => setActiveTab('pipeline')}
-                    className={`pb-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'pipeline' ? 'border-b-2 border-primary-600 text-primary-600' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                    <Users size={16} /> Candidates & Pipeline ({candidates.length})
-                </button>
-                <button
-                    onClick={() => setActiveTab('requisitions')}
-                    className={`pb-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'requisitions' ? 'border-b-2 border-primary-600 text-primary-600' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                    <Briefcase size={16} /> Job Requisitions ({requisitions.length})
-                </button>
-                <button
-                    onClick={() => setActiveTab('offers')}
-                    className={`pb-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'offers' ? 'border-b-2 border-primary-600 text-primary-600' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                    <FileCheck size={16} /> Offer Letters ({offers.length})
-                </button>
+            {/* Segmented Pill Tabs */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-1.5 shadow-2xs overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1.5 min-w-max text-xs sm:text-sm font-bold">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('pipeline')}
+                        className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer action-btn-pop ${activeTab === 'pipeline' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                    >
+                        <Users size={16} /> Candidates &amp; Pipeline ({candidates.length})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('requisitions')}
+                        className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer action-btn-pop ${activeTab === 'requisitions' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                    >
+                        <Briefcase size={16} /> Job Requisitions ({requisitions.length})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('offers')}
+                        className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer action-btn-pop ${activeTab === 'offers' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                    >
+                        <FileCheck size={16} /> Offer Letters ({offers.length})
+                    </button>
+                </div>
             </div>
 
             {/* TAB 1: CANDIDATES & PIPELINE */}
             {activeTab === 'pipeline' && (
                 <div className="space-y-4">
-                    <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center bg-white p-4 rounded-xl border border-slate-200">
+                    <div className="glass-surface flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center p-4 rounded-2xl border border-slate-200/90">
                         <div className="relative w-full sm:w-80">
                             <Search className="absolute left-3 top-2.5 text-slate-400" size={16} />
                             <input
@@ -747,18 +779,24 @@ const Recruitment = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
                         {loading ? (
-                            <div className="col-span-full text-center py-12 text-slate-400 text-sm">Loading candidates...</div>
+                            [1, 2, 3].map((i) => (
+                                <div key={i} className="enterprise-card p-5 space-y-3">
+                                    <div className="shimmer-skeleton h-5 w-1/2 rounded-lg" />
+                                    <div className="shimmer-skeleton h-4 w-3/4 rounded-lg" />
+                                    <div className="shimmer-skeleton h-10 w-full rounded-xl" />
+                                </div>
+                            ))
                         ) : filteredCandidates.length === 0 ? (
-                            <div className="col-span-full text-center py-12 text-slate-400 text-sm bg-white rounded-xl border border-dashed border-slate-200">
+                            <div className="col-span-full text-center py-12 text-slate-400 text-sm enterprise-card border-dashed border-2 border-slate-200">
                                 No candidates found matching your criteria.
                             </div>
                         ) : (
                             filteredCandidates.map((cand) => {
                                 const stageObj = stages.find(s => s.key === cand.current_stage) || { label: cand.current_stage, color: 'bg-slate-100 text-slate-600' };
                                 return (
-                                    <div key={cand.candidate_id} className="card-hover-effect bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between group">
+                                    <div key={cand.candidate_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between group">
                                         <div>
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
@@ -961,7 +999,7 @@ const Recruitment = () => {
                                     </tr>
                                 ) : (
                                     requisitions.map((req) => (
-                                        <tr key={req.requisition_id} className="hover:bg-slate-50/60 transition-colors">
+                                        <tr key={req.requisition_id} className="table-row-luxury">
                                             <td className="px-4 py-3">
                                                 <p className="font-bold text-slate-900">{req.title}</p>
                                                 <p className="text-[11px] text-slate-400 font-mono">{req.requisition_code}</p>
@@ -1083,16 +1121,16 @@ const Recruitment = () => {
                                         const stepInfo = getOfferStep(off);
 
                                         return (
-                                            <tr key={off.offer_id} className="hover:bg-slate-50/70 transition-colors">
-                                                <td className="px-4 py-3">
+                                            <tr key={off.offer_id} className="table-row-luxury">
+                                                <td className="px-3 py-3">
                                                     <p className="font-bold text-slate-900">{off.candidate_name}</p>
                                                     <p className="text-[11px] font-mono text-primary-700 font-semibold">{off.offer_code}</p>
                                                     <p className="text-[11px] text-slate-400">{off.candidate_email}</p>
 
-                                                    <div className="mt-2 min-w-[180px] max-w-[210px] p-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
+                                                    <div className="mt-2 min-w-[155px] max-w-[195px] p-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
                                                         <div className="flex items-center justify-between text-[10px] mb-1">
                                                             <span className="font-bold text-slate-700">Step {stepInfo.step}/10</span>
-                                                            <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${stepInfo.badgeColor}`}>
+                                                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${stepInfo.badgeColor}`}>
                                                                 {stepInfo.label}
                                                             </span>
                                                         </div>
@@ -1351,11 +1389,11 @@ const Recruitment = () => {
             {/* MODAL 1: Create Requisition */}
             {showReqModal && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                            <div className="p-5 border-b border-slate-200 flex justify-between items-center shrink-0">
-                                <h3 className="font-bold text-slate-900">New Job Requisition</h3>
-                                <button onClick={() => setShowReqModal(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs" onClick={() => setShowReqModal(false)}>
+                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scale-in border border-slate-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex justify-between items-center shrink-0">
+                                <h3 className="font-bold text-white">New Job Requisition</h3>
+                                <button type="button" onClick={() => setShowReqModal(false)} className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"><X size={18} /></button>
                             </div>
                             <form onSubmit={handleCreateRequisition} className="p-5 space-y-4 overflow-y-auto">
                                 <div>
@@ -1433,11 +1471,11 @@ const Recruitment = () => {
             {/* MODAL 2: Add Candidate */}
             {showCandModal && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                            <div className="p-5 border-b border-slate-200 flex justify-between items-center shrink-0">
-                                <h3 className="font-bold text-slate-900">Register New Candidate</h3>
-                                <button onClick={() => setShowCandModal(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs" onClick={() => setShowCandModal(false)}>
+                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scale-in border border-slate-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex justify-between items-center shrink-0">
+                                <h3 className="font-bold text-white">Register New Candidate</h3>
+                                <button type="button" onClick={() => setShowCandModal(false)} className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"><X size={18} /></button>
                             </div>
                             <form onSubmit={handleCreateCandidate} className="p-5 space-y-4 overflow-y-auto">
                                 <div>
@@ -1527,14 +1565,14 @@ const Recruitment = () => {
             {/* MODAL 3: Update Stage & Schedule Interview */}
             {showScheduleModal && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                            <div className="p-5 border-b border-slate-200 flex justify-between items-center shrink-0">
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs" onClick={() => setShowScheduleModal(false)}>
+                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scale-in border border-slate-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex justify-between items-center shrink-0">
                                 <div>
-                                    <h3 className="font-bold text-slate-900">Update Pipeline: {selectedCandidate?.full_name}</h3>
-                                    <p className="text-xs text-slate-500">Record interview schedule, rating & interviewer feedback</p>
+                                    <h3 className="font-bold text-white">Update Pipeline: {selectedCandidate?.full_name}</h3>
+                                    <p className="text-xs text-slate-300">Record interview schedule, rating &amp; interviewer feedback</p>
                                 </div>
-                                <button onClick={() => setShowScheduleModal(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                                <button type="button" onClick={() => setShowScheduleModal(false)} className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"><X size={18} /></button>
                             </div>
                             <form onSubmit={handleUpdateStage} className="p-5 space-y-4 overflow-y-auto">
                                 <div>
@@ -1615,14 +1653,14 @@ const Recruitment = () => {
             {/* MODAL 4: Generate Offer Letter */}
             {showOfferModal && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                            <div className="p-5 border-b border-slate-200 flex justify-between items-center shrink-0">
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs" onClick={() => setShowOfferModal(false)}>
+                        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scale-in border border-slate-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex justify-between items-center shrink-0">
                                 <div>
-                                    <h3 className="font-bold text-slate-900">Generate Employment Offer Letter</h3>
-                                    <p className="text-xs text-slate-500">Official employment terms & CTC package</p>
+                                    <h3 className="font-bold text-white">Generate Employment Offer Letter</h3>
+                                    <p className="text-xs text-slate-300">Official employment terms &amp; CTC package</p>
                                 </div>
-                                <button onClick={() => setShowOfferModal(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                                <button type="button" onClick={() => setShowOfferModal(false)} className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"><X size={18} /></button>
                             </div>
                             <form onSubmit={handleCreateOffer} className="p-5 space-y-4 overflow-y-auto">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1688,17 +1726,17 @@ const Recruitment = () => {
             {/* MODAL 5: Candidate KYC & Document Collection */}
             {showDocModal && selectedCandForDocs && (
                 <ModalPortal>
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-                        <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                            <div className="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50/50 shrink-0">
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs" onClick={() => setShowDocModal(false)}>
+                        <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-scale-in border border-slate-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex justify-between items-center shrink-0">
                                 <div>
-                                    <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider bg-indigo-50 px-2 py-0.5 rounded">
-                                        Step 2: KYC & Compliance
+                                    <span className="text-[10px] font-bold text-sky-300 uppercase tracking-wider bg-white/10 border border-white/15 px-2 py-0.5 rounded">
+                                        Step 2: KYC &amp; Compliance
                                     </span>
-                                    <h3 className="font-bold text-slate-900 mt-1">Collect Documents: {selectedCandForDocs.full_name}</h3>
-                                    <p className="text-xs text-slate-500">Aadhaar, PAN, and Bank details for verification & payroll activation</p>
+                                    <h3 className="font-bold text-white mt-1.5">Collect Documents: {selectedCandForDocs.full_name}</h3>
+                                    <p className="text-xs text-slate-300">Aadhaar, PAN &amp; Bank details for verification &amp; payroll activation</p>
                                 </div>
-                                <button onClick={() => setShowDocModal(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                                <button type="button" onClick={() => setShowDocModal(false)} className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"><X size={18} /></button>
                             </div>
                             <form onSubmit={handleSaveDocuments} className="p-5 space-y-4 overflow-y-auto">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

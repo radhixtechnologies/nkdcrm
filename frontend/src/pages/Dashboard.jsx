@@ -30,17 +30,21 @@ const formatCurrency = (num) => {
     }).format(Number(num) || 0);
 };
 
-const StatCard = ({ title, value, badge, icon, color, bg, link, linkText }) => {
+const StatCard = ({ title, value, badge, icon, color, bg, link, linkText, loading }) => {
     const IconComponent = icon;
     return (
-    <div className="enterprise-card card-glow-border p-4 sm:p-5 flex flex-col justify-between group cursor-default">
+    <div className={`enterprise-card p-4 sm:p-5 flex flex-col justify-between group ${link ? 'card-glow-border' : 'cursor-default'}`}>
         <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
                 <div className="flex items-center gap-1.5 mb-1.5">
                     <span className="status-dot-pulse bg-primary-500"></span>
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{title}</p>
                 </div>
-                <p className="text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">{value}</p>
+                {loading ? (
+                    <div className="shimmer-skeleton h-7 w-24 rounded-lg mt-1" />
+                ) : (
+                    <p className="text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">{value}</p>
+                )}
             </div>
             <div className={`rounded-xl p-2.5 ${bg} ${color} shrink-0 group-hover:scale-110 group-hover:shadow-md transition-all duration-300 ring-1 ring-black/5 shadow-2xs`}>
                 {IconComponent && <IconComponent size={20} strokeWidth={2.2} />}
@@ -88,9 +92,10 @@ const ClientDashboard = () => {
 
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
-                <div className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl" />
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-50" />
+                <div className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
@@ -133,7 +138,7 @@ const ClientDashboard = () => {
                     </div>
                     <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-ping" />
+                            <span className="status-dot-pulse bg-emerald-500 shrink-0" />
                             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">10 Active Power Sites</span>
                         </div>
                         <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">Adani, Tata, HMCL, GTPL, Sify</p>
@@ -174,7 +179,8 @@ const ClientDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 <StatCard
                     title="Active Project Sites"
-                    value={loading ? '...' : (stats?.totalSites ?? 0)}
+                    value={stats?.totalSites ?? 0}
+                    loading={loading}
                     badge="Monitored Locations"
                     icon={Building2}
                     color="text-blue-600"
@@ -182,7 +188,8 @@ const ClientDashboard = () => {
                 />
                 <StatCard
                     title="Daily Progress Reports"
-                    value={loading ? '...' : (stats?.totalDprs ?? 0)}
+                    value={stats?.totalDprs ?? 0}
+                    loading={loading}
                     badge="Site Field Logs"
                     icon={ClipboardList}
                     color="text-emerald-600"
@@ -192,7 +199,8 @@ const ClientDashboard = () => {
                 />
                 <StatCard
                     title="GTPL Materials"
-                    value={loading ? '...' : `${stats?.procurementDelivered ?? 0} / ${stats?.procurementTotal ?? 0}`}
+                    value={`${stats?.procurementDelivered ?? 0} / ${stats?.procurementTotal ?? 0}`}
+                    loading={loading}
                     badge="Delivered at Site"
                     icon={Boxes}
                     color="text-indigo-600"
@@ -202,7 +210,8 @@ const ClientDashboard = () => {
                 />
                 <StatCard
                     title="Pending Billing"
-                    value={loading ? '...' : formatCurrency(stats?.invoiceStats?.pending_amount)}
+                    value={formatCurrency(stats?.invoiceStats?.pending_amount)}
+                    loading={loading}
                     badge={`${formatCurrency(stats?.invoiceStats?.overdue_amount)} overdue`}
                     icon={Receipt}
                     color="text-amber-600"
@@ -243,19 +252,19 @@ const ClientDashboard = () => {
                     <div className="grid grid-cols-2 gap-3 mb-4">
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                             <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Invoiced</p>
-                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">{formatCurrency(invoicedTotal)}</p>
+                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate tabular-nums">{formatCurrency(invoicedTotal)}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100">
                             <p className="text-[11px] font-semibold text-emerald-700 uppercase">Total Received</p>
-                            <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5">{formatCurrency(receivedTotal)}</p>
+                            <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate tabular-nums">{formatCurrency(receivedTotal)}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
                             <p className="text-[11px] font-semibold text-amber-700 uppercase">Pending Collection</p>
-                            <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5">{formatCurrency(stats?.invoiceStats?.pending_amount)}</p>
+                            <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate tabular-nums">{formatCurrency(stats?.invoiceStats?.pending_amount)}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-100">
                             <p className="text-[11px] font-semibold text-rose-700 uppercase">Overdue</p>
-                            <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5">{formatCurrency(stats?.invoiceStats?.overdue_amount)}</p>
+                            <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate tabular-nums">{formatCurrency(stats?.invoiceStats?.overdue_amount)}</p>
                         </div>
                     </div>
 
@@ -361,13 +370,14 @@ const AdminDashboard = () => {
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
             {/* Executive Command Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
-                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-pulse" />
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-50" />
+                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
                 <div className="pointer-events-none absolute -bottom-24 left-1/3 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl" />
 
-                <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-                    <div className="space-y-1.5">
+                <div className="relative z-10 flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-400/35 flex items-center gap-1.5 backdrop-blur-xs">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
@@ -377,7 +387,7 @@ const AdminDashboard = () => {
                                 Executive Control Room
                             </span>
                         </div>
-                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight">
+                        <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                             NKD Power Executive Command Overview
                         </h1>
                         <p className="text-xs sm:text-sm text-slate-300">
@@ -385,7 +395,7 @@ const AdminDashboard = () => {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
+                    <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
                         <button
                             onClick={() => window.print()}
                             className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-semibold text-white cursor-pointer"
@@ -397,9 +407,9 @@ const AdminDashboard = () => {
                         <button
                             onClick={loadData}
                             title="Refresh Data"
-                            className="action-btn-pop p-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-slate-100 cursor-pointer"
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-semibold text-slate-100 cursor-pointer"
                         >
-                            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+                            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
                         </button>
 
                         {hasPermission('EMPLOYEES', 'can_create') && (
@@ -431,7 +441,7 @@ const AdminDashboard = () => {
                     </div>
                     <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-ping" />
+                            <span className="status-dot-pulse bg-emerald-500 shrink-0" />
                             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">{stats?.totalSites ?? 10} Active Power Sites</span>
                         </div>
                         <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">Adani, Tata, HMCL, GTPL, Sify</p>
@@ -473,7 +483,8 @@ const AdminDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 <StatCard
                     title="Active Employees"
-                    value={loading ? '...' : (stats?.totalEmployees ?? 0)}
+                    value={stats?.totalEmployees ?? 0}
+                    loading={loading}
                     badge={`${stats?.totalSites ?? 0} Active Sites`}
                     icon={Users}
                     color="text-blue-600"
@@ -484,7 +495,8 @@ const AdminDashboard = () => {
 
                 <StatCard
                     title="Present Today"
-                    value={loading ? '...' : (stats?.presentToday ?? 0)}
+                    value={stats?.presentToday ?? 0}
+                    loading={loading}
                     badge={`${stats?.attendanceRate ?? 0}% Turnout Rate`}
                     icon={UserCheck}
                     color="text-emerald-600"
@@ -495,7 +507,8 @@ const AdminDashboard = () => {
 
                 <StatCard
                     title="Pending Approvals"
-                    value={loading ? '...' : ((stats?.pendingLeaves ?? 0) + (stats?.pendingClaims ?? 0))}
+                    value={(stats?.pendingLeaves ?? 0) + (stats?.pendingClaims ?? 0)}
+                    loading={loading}
                     badge={`${stats?.pendingLeaves ?? 0} Leaves, ${stats?.pendingClaims ?? 0} Claims`}
                     icon={Calendar}
                     color="text-amber-600"
@@ -506,7 +519,8 @@ const AdminDashboard = () => {
 
                 <StatCard
                     title="Monthly Payroll"
-                    value={loading ? '...' : formatCurrency(stats?.latestPayroll?.amount)}
+                    value={formatCurrency(stats?.latestPayroll?.amount)}
+                    loading={loading}
                     badge={stats?.latestPayroll ? `Month ${stats.latestPayroll.month}/${stats.latestPayroll.year}` : 'Latest Batch'}
                     icon={DollarSign}
                     color="text-indigo-600"
@@ -610,25 +624,25 @@ const AdminDashboard = () => {
                         <div className="grid grid-cols-2 gap-3 mb-4">
                             <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                                 <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Invoiced</p>
-                                <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate">
+                                <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.total_invoiced)}
                                 </p>
                             </div>
                             <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100">
                                 <p className="text-[11px] font-semibold text-emerald-700 uppercase">Total Received</p>
-                                <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate">
+                                <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.total_received)}
                                 </p>
                             </div>
                             <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
                                 <p className="text-[11px] font-semibold text-amber-700 uppercase">Pending Collection</p>
-                                <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate">
+                                <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.pending_amount)}
                                 </p>
                             </div>
                             <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-100">
                                 <p className="text-[11px] font-semibold text-rose-700 uppercase">Overdue</p>
-                                <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate">
+                                <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.overdue_amount)}
                                 </p>
                             </div>
@@ -775,7 +789,7 @@ const AdminDashboard = () => {
             </div>
 
             {/* Live Security Audit Trail & Recycle Bin Widget */}
-            <div className="card-hover-effect rounded-2xl border border-slate-200/90 bg-gradient-to-r from-slate-900 to-indigo-950 p-6 text-white shadow-md">
+            <div className="card-hover-effect overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-r from-slate-900 to-indigo-950 p-5 sm:p-6 text-white shadow-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
                     <div className="flex items-center gap-3">
                         <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
@@ -810,7 +824,7 @@ const AdminDashboard = () => {
                         <div className="bg-white/10 rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
                             <div>
                                 <p className="text-[11px] text-slate-300 font-medium uppercase">Today's Recorded Actions</p>
-                                <p className="text-2xl font-black text-white mt-0.5">{auditStats.todayCount ?? 0}</p>
+                                <p className="text-2xl font-black text-white mt-0.5 tabular-nums">{auditStats.todayCount ?? 0}</p>
                             </div>
                             <Activity size={24} className="text-emerald-400 opacity-80" />
                         </div>
@@ -818,7 +832,7 @@ const AdminDashboard = () => {
                         <div className="bg-white/10 rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
                             <div>
                                 <p className="text-[11px] text-slate-300 font-medium uppercase">Recycle Bin Items (Protected)</p>
-                                <p className="text-2xl font-black text-rose-300 mt-0.5">{binStats.activeTrashCount ?? 0}</p>
+                                <p className="text-2xl font-black text-rose-300 mt-0.5 tabular-nums">{binStats.activeTrashCount ?? 0}</p>
                             </div>
                             <RotateCcw size={24} className="text-rose-400 opacity-80" />
                         </div>
@@ -844,8 +858,8 @@ const AdminDashboard = () => {
                         ) : (
                             <div className="space-y-2.5">
                                 {recentAudit.slice(0, 5).map((log) => (
-                                    <div key={log.log_id} className="flex items-center justify-between gap-3 text-xs p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
-                                        <div className="flex items-center gap-2.5 min-w-0">
+                                    <div key={log.log_id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 text-xs p-2.5 rounded-xl bg-white/5 hover:bg-white/10 transition-colors">
+                                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                             <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider shrink-0 ${
                                                 log.action === 'CREATE' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
                                                 log.action === 'UPDATE' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' :
@@ -855,10 +869,10 @@ const AdminDashboard = () => {
                                             }`}>
                                                 {log.action}
                                             </span>
-                                            <span className="font-bold text-slate-200 truncate">{log.user_name || 'System'}</span>
+                                            <span className="font-bold text-slate-200 shrink-0">{log.user_name || 'System'}</span>
                                             <span className="text-slate-400 truncate">• {log.module}: {log.record_title || log.record_id}</span>
                                         </div>
-                                        <span className="text-[10px] text-slate-400 whitespace-nowrap font-mono shrink-0">
+                                        <span className="text-[10px] text-slate-400 whitespace-nowrap font-mono shrink-0 ml-auto">
                                             {new Date(log.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                                         </span>
                                     </div>

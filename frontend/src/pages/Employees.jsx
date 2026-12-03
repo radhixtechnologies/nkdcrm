@@ -596,7 +596,7 @@ const Employees = () => {
                 <button
                     type="button"
                     onClick={resetFilters}
-                    className={`enterprise-card card-glow-border p-4 sm:p-5 text-left animate-stagger-1 group cursor-pointer ${
+                    className={`enterprise-card card-glow-border p-4 sm:p-5 text-left animate-stagger-1 group cursor-pointer flex flex-col justify-between ${
                         statusFilter === 'ALL' && deptFilter === 'ALL' ? 'ring-2 ring-primary-500/25 border-primary-300' : ''
                     }`}
                     title="Click to show all employees"
@@ -619,7 +619,7 @@ const Employees = () => {
                 <button
                     type="button"
                     onClick={() => setStatusFilter((prev) => (prev === 'ACTIVE' ? 'ALL' : 'ACTIVE'))}
-                    className={`enterprise-card card-glow-border p-4 sm:p-5 text-left animate-stagger-2 group cursor-pointer ${
+                    className={`enterprise-card card-glow-border p-4 sm:p-5 text-left animate-stagger-2 group cursor-pointer flex flex-col justify-between ${
                         statusFilter === 'ACTIVE' ? 'ring-2 ring-emerald-500/30 border-emerald-300' : ''
                     }`}
                     title="Click to filter active employees"
@@ -647,7 +647,7 @@ const Employees = () => {
                     </div>
                 </button>
 
-                <div className="enterprise-card card-glow-border p-4 sm:p-5 animate-stagger-3 group cursor-default">
+                <div className="enterprise-card p-4 sm:p-5 animate-stagger-3 group cursor-default flex flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-indigo-600 block truncate">Departments</span>
@@ -665,7 +665,7 @@ const Employees = () => {
                 <button
                     type="button"
                     onClick={() => setStatusFilter((prev) => (prev === 'INACTIVE' ? 'ALL' : 'INACTIVE'))}
-                    className={`enterprise-card card-glow-border p-4 sm:p-5 text-left animate-stagger-4 group cursor-pointer ${
+                    className={`enterprise-card card-glow-border p-4 sm:p-5 text-left animate-stagger-4 group cursor-pointer flex flex-col justify-between ${
                         statusFilter === 'INACTIVE' ? 'ring-2 ring-amber-500/30 border-amber-300' : ''
                     }`}
                     title={inactiveCount > 0 ? 'Click to inspect inactive / exited staff' : 'New joiners this year'}
@@ -689,7 +689,7 @@ const Employees = () => {
 
             {/* Visual Workforce Distribution & Portal Readiness Strip */}
             {employees.length > 0 && (
-                <div className="enterprise-card p-3.5 sm:p-4 space-y-2.5 animate-slide-up">
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sm:p-4 space-y-2.5 animate-slide-up">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-slate-700 flex items-center gap-1.5">
                             <Building2 size={14} className="text-primary-600" />
@@ -703,15 +703,15 @@ const Employees = () => {
                     <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex gap-0.5 p-0.5 border border-slate-200/60">
                         {departments.map((dept, i) => {
                             const count = deptCounts[dept] || 0;
-                            const pct = Math.max(4, Math.round((count / employees.length) * 100));
+                            const pct = Number(((count / employees.length) * 100).toFixed(1));
                             const color = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
                             return (
                                 <button
                                     key={dept}
                                     type="button"
                                     onClick={() => setDeptFilter((prev) => (prev === dept ? 'ALL' : dept))}
-                                    style={{ width: `${pct}%` }}
-                                    title={`${dept}: ${count} (${pct}%) — Click to filter`}
+                                    style={{ width: `${pct}%`, minWidth: count > 0 ? '4px' : '0px' }}
+                                    title={`${dept}: ${count} (${Math.round(pct)}%) — Click to filter`}
                                     className={`h-full rounded-full ${color.bar} transition-all duration-300 hover:opacity-85 cursor-pointer ${
                                         deptFilter !== 'ALL' && deptFilter !== dept ? 'opacity-30' : ''
                                     }`}
@@ -738,6 +738,11 @@ const Employees = () => {
                                 </button>
                             );
                         })}
+                        {departments.length > 6 && (
+                            <span className="text-[11px] font-semibold text-slate-400">
+                                +{departments.length - 6} more
+                            </span>
+                        )}
                     </div>
                 </div>
             )}
@@ -791,12 +796,12 @@ const Employees = () => {
                             ))}
                         </div>
 
-                        {/* Department Dropdown */}
+                        {/* Department Dropdown (mobile) */}
                         {departments.length > 0 && (
                             <select
                                 value={deptFilter}
                                 onChange={(e) => setDeptFilter(e.target.value)}
-                                className="px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:border-primary-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20 text-slate-700 cursor-pointer transition-colors max-w-[160px] truncate"
+                                className="md:hidden px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:border-primary-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20 text-slate-700 cursor-pointer transition-colors max-w-[160px] truncate"
                                 aria-label="Filter by department"
                             >
                                 <option value="ALL">All Departments</option>
@@ -852,7 +857,7 @@ const Employees = () => {
 
                 {/* Department Quick-Filter Pills */}
                 {departments.length > 0 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-200/60 pb-0.5">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-200/60 pb-0.5">
                         <button
                             type="button"
                             onClick={() => setDeptFilter('ALL')}
@@ -951,7 +956,7 @@ const Employees = () => {
                 ) : (
                     <>
                         {/* Card Grid View (Always shown on Mobile; optional toggle on Desktop/Tablet) */}
-                        <div className={`${viewMode === 'GRID' ? 'grid' : 'grid md:hidden'} grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4 p-3.5 sm:p-5 bg-slate-50/50`}>
+                        <div className={`${viewMode === 'GRID' ? 'grid' : 'grid md:hidden'} grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 2xl:grid-cols-3 gap-3.5 sm:gap-4 p-3.5 sm:p-5 bg-slate-50/50`}>
                             {filteredEmployees.map((emp, idx) => {
                                 const isActive = (emp.employment_status || 'ACTIVE') === 'ACTIVE';
                                 return (
@@ -1057,12 +1062,12 @@ const Employees = () => {
                                 <thead>
                                     <tr className="border-b border-slate-200/80 bg-slate-50/90 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
                                         {[
-                                            { key: 'employee_code', label: 'Code', cls: 'px-4 lg:px-5 py-3.5 whitespace-nowrap' },
-                                            { key: 'name', label: 'Employee', cls: 'px-4 lg:px-5 py-3.5' },
-                                            { key: 'department', label: 'Department', cls: 'px-4 lg:px-5 py-3.5 whitespace-nowrap' },
-                                            { key: 'designation', label: 'Designation', cls: 'px-4 lg:px-5 py-3.5 whitespace-nowrap hidden lg:table-cell' },
-                                            { key: 'date_of_joining', label: 'Joining Date', cls: 'px-4 lg:px-5 py-3.5 whitespace-nowrap hidden xl:table-cell' },
-                                            { key: 'employment_status', label: 'Status', cls: 'px-4 lg:px-5 py-3.5 whitespace-nowrap' }
+                                            { key: 'employee_code', label: 'Code', cls: 'px-3 lg:px-3.5 py-3.5 whitespace-nowrap' },
+                                            { key: 'name', label: 'Employee', cls: 'px-3 lg:px-3.5 py-3.5' },
+                                            { key: 'department', label: 'Department', cls: 'px-3 lg:px-3.5 py-3.5 whitespace-nowrap' },
+                                            { key: 'designation', label: 'Designation', cls: 'px-3 lg:px-3.5 py-3.5 whitespace-nowrap hidden lg:table-cell' },
+                                            { key: 'date_of_joining', label: 'Joining Date', cls: 'px-3 lg:px-3.5 py-3.5 whitespace-nowrap hidden 2xl:table-cell' },
+                                            { key: 'employment_status', label: 'Status', cls: 'px-3 lg:px-3.5 py-3.5 whitespace-nowrap' }
                                         ].map((col) => (
                                             <th key={col.key} className={col.cls}>
                                                 <button
@@ -1077,7 +1082,7 @@ const Employees = () => {
                                                 </button>
                                             </th>
                                         ))}
-                                        <th className="px-4 lg:px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
+                                        <th className="px-3 lg:px-3.5 py-3.5 text-right whitespace-nowrap">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -1089,14 +1094,14 @@ const Employees = () => {
                                                 style={{ '--row-index': idx }}
                                                 className="table-row-luxury row-enter group hover:bg-sky-50/40"
                                             >
-                                                <td className="px-4 lg:px-5 py-4 whitespace-nowrap">
+                                                <td className="px-3 lg:px-3.5 py-3.5 whitespace-nowrap">
                                                     <span className="font-mono font-bold text-primary-700 text-xs px-2.5 py-1 rounded-lg bg-primary-50/90 border border-primary-100 group-hover:bg-primary-600 group-hover:text-white group-hover:border-primary-600 transition-colors">
                                                         {emp.employee_code}
                                                     </span>
                                                 </td>
-                                                <td className="px-4 lg:px-5 py-4">
-                                                    <div className="flex items-center gap-3 min-w-0">
-                                                        {renderAvatar(emp, 'w-10 h-10 text-xs')}
+                                                <td className="px-3 lg:px-3.5 py-3.5">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        {renderAvatar(emp, 'w-9 h-9 text-xs')}
                                                         <div className="min-w-0">
                                                             <span
                                                                 onClick={() => navigate(`/employees/${emp.employee_code}`)}
@@ -1109,7 +1114,7 @@ const Employees = () => {
                                                                     <span className="truncate font-normal">S/o {emp.father_name}</span>
                                                                 )}
                                                                 {emp.site_name && (
-                                                                    <span className="hidden xl:inline-flex items-center gap-1 text-indigo-600 font-medium">
+                                                                    <span className="hidden 2xl:inline-flex items-center gap-1 text-indigo-600 font-medium">
                                                                         <MapPin size={10} />
                                                                         {emp.site_name}
                                                                     </span>
@@ -1127,19 +1132,19 @@ const Employees = () => {
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 lg:px-5 py-4 whitespace-nowrap">
+                                                <td className="px-3 lg:px-3.5 py-3.5 whitespace-nowrap">
                                                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 group-hover:bg-white border border-slate-200/60 group-hover:border-primary-200/60 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors">
                                                         <Building2 size={12} className="text-slate-400 group-hover:text-primary-500 transition-colors" />
                                                         {emp.department || 'Operations'}
                                                     </span>
                                                 </td>
-                                                <td className="px-4 lg:px-5 py-4 font-semibold text-slate-700 whitespace-nowrap hidden lg:table-cell">
+                                                <td className="px-3 lg:px-3.5 py-3.5 font-semibold text-slate-700 whitespace-nowrap hidden lg:table-cell">
                                                     {emp.designation || 'Staff'}
                                                 </td>
-                                                <td className="px-4 lg:px-5 py-4 text-slate-600 font-mono whitespace-nowrap hidden xl:table-cell">
+                                                <td className="px-3 lg:px-3.5 py-3.5 text-slate-600 font-mono whitespace-nowrap hidden 2xl:table-cell">
                                                     {formatJoiningDate(emp.date_of_joining)}
                                                 </td>
-                                                <td className="px-4 lg:px-5 py-4 whitespace-nowrap">
+                                                <td className="px-3 lg:px-3.5 py-3.5 whitespace-nowrap">
                                                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold border ${
                                                         isActive
                                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -1149,7 +1154,7 @@ const Employees = () => {
                                                         {emp.employment_status || 'ACTIVE'}
                                                     </span>
                                                 </td>
-                                                <td className="px-4 lg:px-5 py-4 text-right whitespace-nowrap">
+                                                <td className="px-3 lg:px-3.5 py-3.5 text-right whitespace-nowrap">
                                                     {renderActionButtons(emp, true)}
                                                 </td>
                                             </tr>

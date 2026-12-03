@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import employeeService from '../services/employeeService';
 import { getFileUrl, extractApiError } from '../services/api';
-import { User, Mail, Phone, MapPin, Lock, Save, Loader, Edit2, ShieldCheck, Smartphone, Laptop, CheckCircle2, LogOut, Key, Shield } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Lock, Save, Loader, Edit2, ShieldCheck, Smartphone, Laptop, CheckCircle2, LogOut, Shield, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { parseDeviceClientFallback } from '../utils/deviceHelper';
 
@@ -13,6 +13,9 @@ const Profile = () => {
     const [changingPassword, setChangingPassword] = useState(false);
     const [signingOutOthers, setSigningOutOthers] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
+    const [avatarFailed, setAvatarFailed] = useState(false);
+    const [showSalary, setShowSalary] = useState(false);
+    const [showPw, setShowPw] = useState({ current: false, next: false, confirm: false });
 
     const [formData, setFormData] = useState({
         mobile: '',
@@ -111,20 +114,35 @@ const Profile = () => {
     };
 
     if (loading) {
-        return <div className="text-center py-10"><Loader className="animate-spin mx-auto text-primary-600" /></div>;
+        return (
+            <div className="max-w-7xl mx-auto pb-16 space-y-6 animate-fade-in">
+                <div className="shimmer-skeleton h-36 w-full rounded-3xl" />
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-1 space-y-6">
+                        <div className="shimmer-skeleton h-80 w-full rounded-2xl" />
+                        <div className="shimmer-skeleton h-32 w-full rounded-2xl" />
+                    </div>
+                    <div className="lg:col-span-2 space-y-6">
+                        <div className="shimmer-skeleton h-80 w-full rounded-2xl" />
+                        <div className="shimmer-skeleton h-52 w-full rounded-2xl" />
+                    </div>
+                </div>
+            </div>
+        );
     }
 
     const roleDisplay = user?.role?.roleName || user?.roleName || getRoleCode() || 'User';
 
     return (
-        <div className="max-w-7xl mx-auto pb-12 space-y-6 animate-fade-in">
+        <div className="max-w-7xl mx-auto pb-16 space-y-6 animate-fade-in">
             {/* Executive Account Profile Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-50" />
                 <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
                 <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    <div className="space-y-1 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                             <span className="status-dot-pulse bg-emerald-400" />
                             Verified Portal Identity
                         </span>
@@ -133,20 +151,36 @@ const Profile = () => {
                             Manage personal contact information, active device sessions &amp; portal password
                         </p>
                     </div>
-                    <span className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-sky-200 backdrop-blur-xs">
-                        {roleDisplay}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                        {employeeData?.employee_code && (
+                            <span className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-mono font-bold text-emerald-300 backdrop-blur-xs">
+                                {employeeData.employee_code}
+                            </span>
+                        )}
+                        <span className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-sky-200 backdrop-blur-xs">
+                            {roleDisplay}
+                        </span>
+                    </div>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* ID Card / Read Only Info */}
-                <div className="md:col-span-1 space-y-6">
+                <div className="lg:col-span-1 space-y-6">
                     <div className="enterprise-card card-glow-border p-6 text-center">
                         <div className="w-24 h-24 bg-gradient-to-tr from-primary-600 to-sky-400 rounded-full mx-auto flex items-center justify-center text-white mb-4 text-3xl font-bold border-4 border-white overflow-hidden shadow-md ring-2 ring-primary-100">
-                            {user?.avatar ? <img src={getFileUrl(user.avatar)} alt="Profile" className="w-full h-full object-cover" /> : <User size={40} />}
+                            {user?.avatar && !avatarFailed ? (
+                                <img
+                                    src={getFileUrl(user.avatar)}
+                                    alt="Profile"
+                                    className="w-full h-full object-cover"
+                                    onError={() => setAvatarFailed(true)}
+                                />
+                            ) : (
+                                <User size={40} />
+                            )}
                         </div>
-                        <h2 className="text-xl font-bold text-slate-800">{user?.firstName} {user?.lastName}</h2>
+                        <h2 className="text-xl font-bold text-slate-900">{user?.firstName} {user?.lastName}</h2>
                         <p className="text-slate-500 text-xs mt-1">{user?.email}</p>
                         {employeeData?.employee_code && (
                             <p className="text-primary-700 text-xs mt-2 font-mono font-bold bg-primary-50 border border-primary-100 inline-block px-2.5 py-0.5 rounded-lg">
@@ -173,7 +207,7 @@ const Profile = () => {
                                     </div>
                                     <div className="flex justify-between items-center gap-2">
                                         <span className="text-slate-500">Joined On</span>
-                                        <span className="font-medium text-slate-800">
+                                        <span className="font-medium text-slate-800 tabular-nums">
                                             {employeeData.date_of_joining
                                                 ? new Date(
                                                     typeof employeeData.date_of_joining === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(employeeData.date_of_joining.trim())
@@ -193,28 +227,38 @@ const Profile = () => {
                     </div>
 
                     {employeeData && (
-                        <div className="bg-white rounded-xl border border-slate-200 p-6 text-center relative overflow-hidden">
-                            <div className="absolute top-0 right-0 p-4 opacity-5">
-                                <User size={64} />
+                        <div className="enterprise-card p-6 text-center relative overflow-hidden">
+                            <div className="flex items-center justify-between mb-2">
+                                <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">Basic Salary</p>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowSalary((s) => !s)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                    title={showSalary ? 'Mask Salary' : 'Reveal Salary'}
+                                >
+                                    {showSalary ? <EyeOff size={13} /> : <Eye size={13} />}
+                                    {showSalary ? 'Hide' : 'Show'}
+                                </button>
                             </div>
-                            <p className="text-slate-500 text-xs font-medium uppercase tracking-wider mb-2">Basic Salary</p>
-                            <h3 className="text-2xl font-bold text-slate-800">₹ {parseFloat(employeeData.basic_salary || 0).toLocaleString('en-IN')}</h3>
-                            <p className="text-slate-400 text-xs mt-2">Confidential Information</p>
+                            <h3 className="text-2xl font-black text-slate-900 tabular-nums">
+                                {showSalary ? `₹ ${parseFloat(employeeData.basic_salary || 0).toLocaleString('en-IN')}` : '₹ ••••••'}
+                            </h3>
+                            <p className="text-slate-400 text-xs mt-1.5">Confidential Compensation Record</p>
                         </div>
                     )}
                 </div>
 
                 {/* Right Column: Contact Details + Security Password Change */}
-                <div className="md:col-span-2 space-y-6">
+                <div className="lg:col-span-2 space-y-6">
                     {employeeData ? (
-                        <form onSubmit={handleProfileSubmit} className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 md:p-8">
+                        <form onSubmit={handleProfileSubmit} className="enterprise-card p-5 sm:p-6 md:p-7">
                             <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
                                 <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                                    <div className="p-2.5 bg-primary-50 text-primary-600 rounded-xl border border-primary-100">
                                         <User size={20} />
                                     </div>
                                     <div>
-                                        <h3 className="text-lg font-bold text-slate-800">Personal Details</h3>
+                                        <h3 className="text-lg font-bold text-slate-900">Personal Details</h3>
                                         <p className="text-xs text-slate-500">Update your contact information</p>
                                     </div>
                                 </div>
@@ -222,47 +266,47 @@ const Profile = () => {
                                     <button
                                         type="button"
                                         onClick={() => setIsEditing(true)}
-                                        className="flex items-center gap-2 text-primary-600 hover:bg-primary-50 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors"
+                                        className="flex items-center gap-2 text-primary-600 hover:bg-primary-50 border border-primary-100 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors action-btn-pop cursor-pointer"
                                     >
-                                        <Edit2 size={16} /> Edit Details
+                                        <Edit2 size={15} /> Edit Details
                                     </button>
                                 )}
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                 <div>
-                                    <label className="text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-2">
-                                        <Phone size={14} className="text-slate-400" /> Mobile
+                                    <label className="input-label flex items-center gap-1.5">
+                                        <Phone size={13} className="text-slate-400" /> Mobile
                                     </label>
                                     <input
                                         type="text"
                                         value={formData.mobile}
                                         onChange={e => setFormData({ ...formData, mobile: e.target.value })}
                                         disabled={!isEditing}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none transition-colors disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                        className="input-field"
                                         placeholder="+91..."
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-2">
-                                        <Mail size={14} className="text-slate-400" /> Personal Email
+                                    <label className="input-label flex items-center gap-1.5">
+                                        <Mail size={13} className="text-slate-400" /> Personal Email
                                     </label>
                                     <input
                                         type="email"
                                         value={formData.personal_email}
                                         onChange={e => setFormData({ ...formData, personal_email: e.target.value })}
                                         disabled={!isEditing}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none transition-colors disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                        className="input-field"
                                         placeholder="you@example.com"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Blood Group</label>
+                                    <label className="input-label">Blood Group</label>
                                     <select
                                         value={formData.blood_group}
                                         onChange={e => setFormData({ ...formData, blood_group: e.target.value })}
                                         disabled={!isEditing}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                        className="input-field"
                                     >
                                         <option value="">Select Group</option>
                                         <option value="A+">A+</option>
@@ -276,25 +320,25 @@ const Profile = () => {
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Emergency Contact</label>
+                                    <label className="input-label">Emergency Contact</label>
                                     <input
                                         type="text"
                                         value={formData.emergency_contact}
                                         onChange={e => setFormData({ ...formData, emergency_contact: e.target.value })}
                                         disabled={!isEditing}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none transition-colors disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                        className="input-field"
                                         placeholder="Name & Phone"
                                     />
                                 </div>
                                 <div className="sm:col-span-2">
-                                    <label className="text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-2">
-                                        <MapPin size={14} className="text-slate-400" /> Current Address
+                                    <label className="input-label flex items-center gap-1.5">
+                                        <MapPin size={13} className="text-slate-400" /> Current Address
                                     </label>
                                     <textarea
                                         value={formData.address}
                                         onChange={e => setFormData({ ...formData, address: e.target.value })}
                                         disabled={!isEditing}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none transition-colors disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                        className="input-field min-h-[82px]"
                                         rows="3"
                                         placeholder="House No, Street, City, Pincode"
                                     />
@@ -309,14 +353,14 @@ const Profile = () => {
                                             setIsEditing(false);
                                             fetchProfile();
                                         }}
-                                        className="px-5 py-2 text-sm text-slate-600 font-semibold hover:bg-slate-50 rounded-lg transition-colors border border-slate-200"
+                                        className="px-5 py-2 text-xs sm:text-sm text-slate-600 font-bold hover:bg-slate-100 rounded-xl transition-colors border border-slate-200 cursor-pointer"
                                     >
                                         Cancel
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={submitting}
-                                        className="flex items-center gap-2 bg-primary-600 text-white px-6 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-primary-700 transition-all disabled:opacity-70"
+                                        className="flex items-center gap-2 btn-enterprise-primary btn-shimmer px-6 py-2 rounded-xl text-xs sm:text-sm font-bold disabled:opacity-70 cursor-pointer"
                                     >
                                         {submitting ? (
                                             <>
@@ -332,12 +376,12 @@ const Profile = () => {
                             )}
                         </form>
                     ) : (
-                        <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 flex items-start gap-3">
+                        <div className="enterprise-card p-5 sm:p-6 flex items-start gap-3">
                             <div className="p-2.5 bg-primary-50 text-primary-600 rounded-xl shrink-0">
                                 <ShieldCheck size={22} />
                             </div>
                             <div>
-                                <h3 className="text-base font-bold text-slate-800">Portal Account</h3>
+                                <h3 className="text-base font-bold text-slate-900">Portal Account</h3>
                                 <p className="text-xs text-slate-500 mt-1">
                                     Signed in as <span className="font-semibold text-slate-700">{roleDisplay}</span> ({user?.email}).
                                     This portal login is not tied to an HR payroll master profile.
@@ -346,8 +390,8 @@ const Profile = () => {
                         </div>
                     )}
 
-                    {/* Instagram / Google Style Login Activity & Active Device Card */}
-                    <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 md:p-8 shadow-xs">
+                    {/* Login Activity & Active Device Card */}
+                    <div className="enterprise-card p-5 sm:p-6 md:p-7">
                         <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100 flex-wrap gap-2">
                             <div className="flex items-center gap-3">
                                 <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
@@ -442,52 +486,82 @@ const Profile = () => {
                     </div>
 
                     {/* Security / Change Password Card */}
-                    <form onSubmit={handlePasswordSubmit} className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 md:p-8">
+                    <form onSubmit={handlePasswordSubmit} className="enterprise-card p-5 sm:p-6 md:p-7">
                         <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-                            <div className="p-2 bg-rose-50 text-rose-600 rounded-lg">
+                            <div className="p-2.5 bg-rose-50 text-rose-600 rounded-xl border border-rose-100">
                                 <Lock size={20} />
                             </div>
                             <div>
-                                <h3 className="text-lg font-bold text-slate-800">Security</h3>
+                                <h3 className="text-lg font-bold text-slate-900">Security &amp; Password</h3>
                                 <p className="text-xs text-slate-500">Update your portal login password</p>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1.5">Current Password</label>
-                                <input
-                                    type="password"
-                                    value={passwordForm.currentPassword}
-                                    onChange={e => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
-                                    placeholder="••••••••"
-                                    required
-                                />
+                                <label className="input-label">Current Password</label>
+                                <div className="relative">
+                                    <input
+                                        type={showPw.current ? 'text' : 'password'}
+                                        value={passwordForm.currentPassword}
+                                        onChange={e => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                                        className="input-field pr-10"
+                                        placeholder="••••••••"
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPw((p) => ({ ...p, current: !p.current }))}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                                        aria-label="Toggle current password"
+                                    >
+                                        {showPw.current ? <EyeOff size={15} /> : <Eye size={15} />}
+                                    </button>
+                                </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1.5">New Password</label>
-                                <input
-                                    type="password"
-                                    value={passwordForm.newPassword}
-                                    onChange={e => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
-                                    placeholder="Min 8 characters"
-                                    minLength={8}
-                                    required
-                                />
+                                <label className="input-label">New Password</label>
+                                <div className="relative">
+                                    <input
+                                        type={showPw.next ? 'text' : 'password'}
+                                        value={passwordForm.newPassword}
+                                        onChange={e => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                                        className="input-field pr-10"
+                                        placeholder="Min 8 characters"
+                                        minLength={8}
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPw((p) => ({ ...p, next: !p.next }))}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                                        aria-label="Toggle new password"
+                                    >
+                                        {showPw.next ? <EyeOff size={15} /> : <Eye size={15} />}
+                                    </button>
+                                </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1.5">Confirm Password</label>
-                                <input
-                                    type="password"
-                                    value={passwordForm.confirmPassword}
-                                    onChange={e => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
-                                    placeholder="Repeat password"
-                                    minLength={8}
-                                    required
-                                />
+                                <label className="input-label">Confirm Password</label>
+                                <div className="relative">
+                                    <input
+                                        type={showPw.confirm ? 'text' : 'password'}
+                                        value={passwordForm.confirmPassword}
+                                        onChange={e => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                                        className="input-field pr-10"
+                                        placeholder="Repeat password"
+                                        minLength={8}
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPw((p) => ({ ...p, confirm: !p.confirm }))}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                                        aria-label="Toggle confirm password"
+                                    >
+                                        {showPw.confirm ? <EyeOff size={15} /> : <Eye size={15} />}
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -495,7 +569,7 @@ const Profile = () => {
                             <button
                                 type="submit"
                                 disabled={changingPassword}
-                                className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-5 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-70"
+                                className="flex items-center gap-2 btn-enterprise-primary btn-shimmer px-5 py-2 rounded-xl text-xs sm:text-sm font-bold disabled:opacity-70 cursor-pointer"
                             >
                                 {changingPassword ? (
                                     <>

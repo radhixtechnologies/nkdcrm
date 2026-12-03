@@ -457,39 +457,60 @@ Head - Human Resources`
     }
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                        <FileSignature className="text-primary-600" /> HR Letters & Agreements
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-0.5">
-                        Statutory Appointment Letters, Staff Joining, NDAs, Experience & Relieving Certificates
-                    </p>
-                </div>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Dark Glass Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
-                <div className="flex items-center gap-2.5">
-                    <button
-                        onClick={handleDownloadDoc}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs transition-colors"
-                        title="Download as Word Document (.doc)"
-                    >
-                        <Download size={14} /> Download Word (.doc)
-                    </button>
-                    <button
-                        onClick={handleDownloadPdf}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-xs font-semibold text-white shadow-xs transition-colors"
-                        title="Download / View Official PDF"
-                    >
-                        <FileText size={14} /> Download Official PDF
-                    </button>
-                    <button
-                        onClick={handlePrint}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
-                    >
-                        <Printer size={14} /> Print Letter
-                    </button>
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Official HR Document Engine
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[11px] font-semibold">
+                                OSH • NDA • Experience • Relieving
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-sky-300 shrink-0">
+                                <FileSignature size={20} />
+                            </span>
+                            HR Letters &amp; Agreements
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                            Auto-filled Statutory Appointment Letters, Staff Joining, NDAs, Experience &amp; Relieving Certificates
+                        </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={handleDownloadDoc}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-xs font-bold text-sky-100 cursor-pointer"
+                            title="Download as Word Document (.doc)"
+                        >
+                            <Download size={14} /> Word (.doc)
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleDownloadPdf}
+                            className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
+                            title="Download / View Official PDF"
+                        >
+                            <FileText size={14} /> Official PDF
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handlePrint}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white cursor-pointer"
+                        >
+                            <Printer size={14} /> Print
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -498,8 +519,8 @@ Head - Human Resources`
                 {/* Left Column: Template Selector & Employee Variables */}
                 <div className="lg:col-span-4 space-y-4">
                     {/* Template Selection Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
-                        <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                    <div className="enterprise-card p-5 space-y-3">
+                        <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                             <FileText size={16} className="text-primary-600" /> 1. Select Letter Template
                         </h3>
                         <div className="space-y-2">
@@ -507,15 +528,15 @@ Head - Human Resources`
                                 <button
                                     key={tpl.id}
                                     onClick={() => setSelectedTemplate(tpl.id)}
-                                    className={`w-full text-left p-3 rounded-xl border transition-all ${
+                                    className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
                                         selectedTemplate === tpl.id
                                             ? 'border-primary-500 bg-primary-50/60 ring-2 ring-primary-500/20'
                                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                                     }`}
                                 >
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between gap-2">
                                         <p className="font-bold text-xs text-slate-900">{tpl.title}</p>
-                                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
                                             {tpl.category}
                                         </span>
                                     </div>
@@ -526,8 +547,8 @@ Head - Human Resources`
                     </div>
 
                     {/* Employee Auto-fill Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
-                        <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                    <div className="enterprise-card p-5 space-y-3">
+                        <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                             <User size={16} className="text-primary-600" /> 2. Auto-Fill Employee Data
                         </h3>
 
@@ -536,7 +557,7 @@ Head - Human Resources`
                             <select
                                 value={selectedEmpId}
                                 onChange={handleEmployeeChange}
-                                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white"
+                                className="input-field text-xs py-2"
                             >
                                 <option value="">-- Choose Employee --</option>
                                 {employees.map(emp => (
@@ -547,14 +568,14 @@ Head - Human Resources`
                             </select>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-1">
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 pt-1">
                             <div>
                                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">Issue Date</label>
                                 <input
                                     type="date"
                                     value={letterDate}
                                     onChange={(e) => setLetterDate(e.target.value)}
-                                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5"
+                                    className="input-field text-xs py-1.5 px-2.5"
                                 />
                             </div>
                             <div>
@@ -564,7 +585,7 @@ Head - Human Resources`
                                     placeholder="e.g. 26000"
                                     value={customWages}
                                     onChange={(e) => setCustomWages(e.target.value)}
-                                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono"
+                                    className="input-field text-xs py-1.5 px-2.5 font-mono"
                                 />
                             </div>
                         </div>
@@ -586,8 +607,8 @@ Head - Human Resources`
                     </div>
 
                     {/* History Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
-                        <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                    <div className="enterprise-card p-5 space-y-3">
+                        <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                             <History size={16} className="text-primary-600" /> Recent Generated Letters
                         </h3>
                         {letterHistory.length === 0 ? (
@@ -595,10 +616,10 @@ Head - Human Resources`
                         ) : (
                             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                                 {letterHistory.slice(0, 5).map(h => (
-                                    <div key={h.id} className="p-2 rounded-lg bg-slate-50 border border-slate-200/80 text-xs">
-                                        <div className="flex justify-between items-center font-bold text-slate-800">
-                                            <span>{h.employee_name} ({h.employee_code})</span>
-                                            <span className="text-[10px] text-slate-400 font-normal">{h.date}</span>
+                                    <div key={h.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                                        <div className="flex justify-between items-center font-bold text-slate-800 gap-2">
+                                            <span className="truncate">{h.employee_name} ({h.employee_code})</span>
+                                            <span className="text-[10px] text-slate-400 font-normal shrink-0">{h.date}</span>
                                         </div>
                                         <p className="text-[11px] text-primary-700 font-medium">{h.template_title}</p>
                                     </div>
@@ -610,7 +631,7 @@ Head - Human Resources`
 
                 {/* Right Column: Live Editable Letter Preview */}
                 <div className="lg:col-span-8 space-y-4">
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+                    <div className="enterprise-card p-5 sm:p-6 space-y-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
                             <div>
                                 <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
@@ -652,20 +673,22 @@ Head - Human Resources`
                             />
                         </div>
 
-                        <div className="flex items-center justify-between pt-2">
-                            <p className="text-xs text-slate-400">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                            <p className="text-xs text-slate-400 tabular-nums">
                                 Characters: {letterBody.length} | Lines: {letterBody.split('\n').length}
                             </p>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <button
+                                    type="button"
                                     onClick={handleDownloadDoc}
-                                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs transition-colors flex items-center gap-1.5"
+                                    className="action-btn-pop px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-xs font-bold text-white shadow-xs flex items-center gap-1.5 cursor-pointer"
                                 >
                                     <Download size={13} /> Export .doc (Word)
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={handleDownloadPdf}
-                                    className="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-xs font-semibold text-white shadow-xs transition-colors flex items-center gap-1.5"
+                                    className="btn-enterprise-primary btn-shimmer px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
                                 >
                                     <FileText size={13} /> View / Print PDF
                                 </button>

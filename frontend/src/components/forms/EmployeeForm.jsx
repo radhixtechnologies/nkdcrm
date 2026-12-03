@@ -459,17 +459,19 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
             <div className={`flex flex-col bg-white overflow-hidden ${isModal ? 'w-full max-w-5xl sm:rounded-2xl rounded-none shadow-2xl h-dvh sm:h-[90vh]' : 'w-full h-full'}`}>
 
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 sm:px-6 py-3.5 sm:py-4 shrink-0">
-                    <div className="min-w-0">
-                        <h2 className="text-lg sm:text-xl font-bold text-slate-800 leading-tight truncate">
-                            {viewOnly ? 'Employee Details' : (isEdit ? 'Edit Employee' : 'New Employee Onboarding')}
-                        </h2>
-                        <p className="text-xs sm:text-sm text-slate-500">Central Employee Master</p>
+                {(isModal || !viewOnly) && (
+                    <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 sm:px-6 py-3.5 sm:py-4 shrink-0">
+                        <div className="min-w-0">
+                            <h2 className="text-lg sm:text-xl font-bold text-slate-800 leading-tight truncate">
+                                {viewOnly ? 'Employee Details' : (isEdit ? 'Edit Employee' : 'New Employee Onboarding')}
+                            </h2>
+                            <p className="text-xs sm:text-sm text-slate-500">Central Employee Master</p>
+                        </div>
+                        <button type="button" onClick={onClose} className="rounded-full p-1.5 sm:p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors shrink-0">
+                            <X size={20} className="sm:w-6 sm:h-6" />
+                        </button>
                     </div>
-                    <button type="button" onClick={onClose} className="rounded-full p-1.5 sm:p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors shrink-0">
-                        <X size={20} className="sm:w-6 sm:h-6" />
-                    </button>
-                </div>
+                )}
 
                 {/* Tabs */}
                 <div className="flex border-b border-slate-200 bg-white px-2 sm:px-6 overflow-x-auto no-scrollbar shrink-0">
@@ -1201,13 +1203,15 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                             )}
                         </div>
                         <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="rounded-lg border border-slate-300 px-3.5 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                            >
-                                Cancel
-                            </button>
+                            {(isModal || !viewOnly) && (
+                                <button
+                                    type="button"
+                                    onClick={onClose}
+                                    className="rounded-lg border border-slate-300 px-3.5 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                            )}
                             {!viewOnly && activeTab !== 'user' && (
                                 <button
                                     type="button"

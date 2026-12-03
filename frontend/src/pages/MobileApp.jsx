@@ -4,7 +4,7 @@ import {
     MapPin, Clock, CheckCircle,
     Download, Shield, Calendar, Check, X,
     ChevronRight, Smartphone, RefreshCw, UserCheck,
-    Navigation, ExternalLink
+    Navigation, ExternalLink, Loader
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -254,99 +254,108 @@ const MobileApp = () => {
     };
 
     return (
-        <div className="max-w-md mx-auto space-y-4 pb-20 pt-2">
-            {/* Mobile Header Greeting */}
-            <div className="bg-gradient-to-r from-primary-600 via-indigo-600 to-primary-700 text-white rounded-2xl p-5 shadow-lg relative overflow-hidden">
-                <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs text-white/80 font-medium">
-                            <Smartphone size={14} />
-                            NKD CRM Mobile App
+        <div className="max-w-md md:max-w-2xl lg:max-w-5xl mx-auto space-y-5 pb-20 pt-1 animate-fade-in">
+            {/* Executive Dark Glass Mobile Command Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
+
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-tr from-primary-600 to-sky-400 rounded-2xl flex items-center justify-center font-black text-xl border border-white/25 shadow-lg shrink-0">
+                            {initial}
                         </div>
-                        <h1 className="text-xl font-bold mt-1 tracking-tight truncate">
-                            Namaste, {displayName}!
-                        </h1>
-                        <p className="text-xs text-white/90 mt-0.5 font-medium truncate">
-                            {displayRole}
-                        </p>
-                    </div>
-
-                    <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center font-bold text-lg backdrop-blur-xs border border-white/30 shrink-0">
-                        {initial}
-                    </div>
-                </div>
-
-                {/* Digital Clock (IST) */}
-                <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between gap-2">
-                    <div className="text-xs text-white/80">
-                        {currentTime.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                    </div>
-                    <div className="text-lg sm:text-xl font-black font-mono tracking-wider">
-                        {currentTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                    </div>
-                </div>
-            </div>
-
-            {/* Native Android APK Direct Download Banner */}
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-3.5 rounded-2xl shadow-sm flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="p-2 bg-white/20 rounded-xl backdrop-blur-xs shrink-0">
-                        <Download size={20} className="animate-bounce" />
-                    </div>
-                    <div className="min-w-0">
-                        <div className="text-xs font-bold leading-tight flex items-center gap-1.5 flex-wrap">
-                            <span>NKD Android App</span>
-                            <span className="bg-emerald-400 text-emerald-950 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase">APK (4.1 MB)</span>
+                        <div className="min-w-0">
+                            <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-bold uppercase tracking-wider">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                <Smartphone size={12} />
+                                Field Companion Hub
+                            </div>
+                            <h1 className="text-xl sm:text-2xl font-black mt-0.5 tracking-tight truncate">
+                                Namaste, {displayName}!
+                            </h1>
+                            <p className="text-xs text-slate-300 mt-0.5 font-medium truncate">
+                                {displayRole}
+                            </p>
                         </div>
-                        <div className="text-[11px] text-white/90 truncate">Install directly on Android (v2.0)</div>
+                    </div>
+
+                    {/* Digital Clock (IST) */}
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 px-4 py-2.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md shrink-0">
+                        <div className="text-[11px] text-slate-300 font-medium">
+                            {currentTime.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                        </div>
+                        <div className="text-base sm:text-xl font-black font-mono tracking-wider text-sky-300 tabular-nums">
+                            {currentTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                        </div>
                     </div>
                 </div>
-                <a
-                    href={`${getBackendOrigin()}/api/download/apk`}
-                    download="NKD-CRM.apk"
-                    className="px-3 py-1.5 bg-white text-indigo-700 hover:bg-indigo-50 rounded-lg text-xs font-bold shadow-xs whitespace-nowrap transition-transform active:scale-95 flex items-center gap-1 shrink-0"
-                >
-                    <Download size={13} />
-                    Download APK
-                </a>
             </div>
 
-            {/* PWA Install App Banner */}
-            <div className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white p-3.5 rounded-2xl shadow-sm flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="p-2 bg-white/20 rounded-xl backdrop-blur-xs shrink-0">
-                        <Smartphone size={20} />
+            {/* App Install & Companion Strip */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div className="enterprise-card card-glow-border p-3.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-xl shrink-0">
+                            <Download size={19} />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                                <span>NKD Android App</span>
+                                <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase">APK • 4.1 MB</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">Install native v2.0 Android build</div>
+                        </div>
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xs font-bold leading-tight">Install Mobile PWA</div>
-                        <div className="text-[11px] text-white/90 truncate">Add icon to phone home screen</div>
-                    </div>
+                    <a
+                        href={`${getBackendOrigin()}/api/download/apk`}
+                        download="NKD-CRM.apk"
+                        className="px-3 py-2 btn-enterprise-primary btn-shimmer rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 shrink-0"
+                    >
+                        <Download size={13} />
+                        Get APK
+                    </a>
                 </div>
-                <button
-                    onClick={handleInstallPWA}
-                    className="px-3 py-1.5 bg-white text-emerald-700 hover:bg-emerald-50 rounded-lg text-xs font-bold shadow-xs whitespace-nowrap transition-colors shrink-0"
-                >
-                    Install App
-                </button>
+
+                <div className="enterprise-card card-glow-border p-3.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 bg-emerald-50 border border-emerald-100 text-emerald-600 rounded-xl shrink-0">
+                            <Smartphone size={19} />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-bold text-slate-900">Install Web App (PWA)</div>
+                            <div className="text-[11px] text-slate-500 truncate">Add instant shortcut to home screen</div>
+                        </div>
+                    </div>
+                    <button
+                        onClick={handleInstallPWA}
+                        className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold whitespace-nowrap action-btn-pop shrink-0 cursor-pointer"
+                    >
+                        Install App
+                    </button>
+                </div>
             </div>
 
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <div className="lg:col-span-7 space-y-5">
             {/* SECTION 1: LIVE GPS ATTENDANCE PUNCH */}
             {hasPermission('ATTENDANCE', 'can_create') && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+                <div className="enterprise-card p-4 sm:p-5">
                     <div className="flex items-center justify-between mb-3 gap-2">
-                        <h2 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                             <MapPin className="text-primary-600" size={17} />
                             GPS Time Tracker (IST)
                         </h2>
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 shrink-0">
                             Today: {todayPunches.length} {todayPunches.length === 1 ? 'Punch' : 'Punches'}
                         </span>
                     </div>
 
                     {/* GPS Location Status Pill */}
-                    <div className="mb-4 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between">
+                    <div className="mb-4 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs flex items-center justify-between">
                         <div className="flex items-center gap-2 truncate">
-                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${hasGpsCoords ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${hasGpsCoords ? 'bg-emerald-500 status-dot-pulse' : 'bg-amber-500'}`} />
                             {hasGpsCoords ? (
                                 <span className="text-slate-700 font-mono text-[11px] truncate">
                                     GPS: {gpsLocation.latitude.toFixed(4)}, {gpsLocation.longitude.toFixed(4)} {typeof gpsLocation.accuracy === 'number' ? `(±${Math.round(gpsLocation.accuracy)}m)` : ''}
@@ -358,7 +367,7 @@ const MobileApp = () => {
 
                         <button
                             onClick={detectGps}
-                            className="text-primary-600 hover:text-primary-700 text-xs font-semibold shrink-0 ml-2"
+                            className="text-primary-600 hover:text-primary-700 text-xs font-semibold shrink-0 ml-2 p-1 rounded-lg hover:bg-primary-50 cursor-pointer"
                             title="Refresh GPS"
                         >
                             <RefreshCw size={13} />
@@ -372,7 +381,7 @@ const MobileApp = () => {
                                 href={`https://www.google.com/maps?q=${gpsLocation.latitude},${gpsLocation.longitude}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-primary-600 hover:underline flex items-center gap-0.5"
+                                className="text-primary-600 hover:underline flex items-center gap-0.5 font-semibold"
                             >
                                 Open current pin on Google Maps <ExternalLink size={10} />
                             </a>
@@ -387,11 +396,11 @@ const MobileApp = () => {
                             className={`py-3.5 px-3 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition-all shadow-xs ${
                                 isCheckedIn
                                     ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-not-allowed'
-                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-98'
+                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 cursor-pointer'
                             }`}
                         >
-                            <CheckCircle size={18} />
-                            <span>{isCheckedIn ? 'Active Session' : 'Punch IN'}</span>
+                            {loadingPunch && !isCheckedIn ? <Loader size={18} className="animate-spin" /> : <CheckCircle size={18} />}
+                            <span>{loadingPunch && !isCheckedIn ? 'Punching IN...' : isCheckedIn ? 'Active Session' : 'Punch IN'}</span>
                             {displayInTime && (
                                 <span className="text-[10px] font-mono opacity-80">{formatTime(displayInTime)}</span>
                             )}
@@ -403,11 +412,11 @@ const MobileApp = () => {
                             className={`py-3.5 px-3 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition-all shadow-xs ${
                                 !isCheckedIn
                                     ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                                    : 'bg-indigo-600 hover:bg-indigo-700 text-white active:scale-98'
+                                    : 'bg-rose-600 hover:bg-rose-700 text-white active:scale-95 cursor-pointer'
                             }`}
                         >
-                            <Clock size={18} />
-                            <span>Punch OUT</span>
+                            {loadingPunch && isCheckedIn ? <Loader size={18} className="animate-spin" /> : <Clock size={18} />}
+                            <span>{loadingPunch && isCheckedIn ? 'Punching OUT...' : 'Punch OUT'}</span>
                             {displayOutTime && (
                                 <span className="text-[10px] font-mono opacity-80">Last: {formatTime(displayOutTime)}</span>
                             )}
@@ -418,13 +427,13 @@ const MobileApp = () => {
 
             {/* SECTION 2: MANAGER APPROVALS */}
             {canApproveLeaves && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                <div className="enterprise-card p-4 sm:p-5">
                     <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-1.5">
                             <UserCheck size={17} className="text-amber-600" />
-                            <h2 className="text-sm font-bold text-slate-800">Pending Approvals</h2>
+                            <h2 className="text-sm font-bold text-slate-900">Pending Approvals</h2>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-xs border border-amber-200">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-xs border border-amber-200 tabular-nums">
                             {pendingLeaves.length} Pending
                         </span>
                     </div>
@@ -459,13 +468,13 @@ const MobileApp = () => {
                                     <div className="mt-2.5 pt-2 border-t border-slate-200/80 flex items-center justify-end gap-2">
                                         <button
                                             onClick={() => handleActionApproval(l.request_id, 'REJECTED')}
-                                            className="px-2.5 py-1 text-xs font-semibold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg flex items-center gap-1"
+                                            className="px-2.5 py-1 text-xs font-semibold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg flex items-center gap-1 cursor-pointer"
                                         >
                                             <X size={12} /> Reject
                                         </button>
                                         <button
                                             onClick={() => handleActionApproval(l.request_id, 'APPROVED')}
-                                            className="px-3 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1 shadow-2xs"
+                                            className="px-3 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1 shadow-2xs cursor-pointer"
                                         >
                                             <Check size={12} /> Approve
                                         </button>
@@ -476,26 +485,30 @@ const MobileApp = () => {
                     )}
                 </div>
             )}
+                </div>
 
+                <div className="lg:col-span-5 space-y-5">
             {/* SECTION 3: EMPLOYEE QUICK STATS */}
             {user?.employeeCode && (canViewLeaves || canViewPayroll) && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className={`grid gap-3.5 ${canViewLeaves && canViewPayroll ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     {canViewLeaves && (
-                        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Paid Leave Balance</div>
-                            <div className="text-xl font-bold text-slate-900 mt-1">{leaveBalance.remaining} Days</div>
-                            <div className="text-[10px] text-slate-400 mt-0.5">Out of {leaveBalance.total} allocated</div>
+                        <div className="enterprise-card card-glow-border p-4">
+                            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">Paid Leave Balance</div>
+                            <div className="text-xl font-black text-slate-900 mt-1 tabular-nums">{leaveBalance.remaining} Days</div>
+                            <div className="text-[10px] text-slate-400 mt-0.5 tabular-nums">Out of {leaveBalance.total} allocated</div>
                         </div>
                     )}
 
                     {canViewPayroll && (
-                        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Latest Net Salary</div>
-                            <div className="text-xl font-bold text-emerald-700 mt-1">
+                        <div className="enterprise-card card-glow-border p-4">
+                            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">Latest Net Salary</div>
+                            <div className="text-xl font-black text-emerald-700 mt-1 tabular-nums">
                                 {latestSalary ? `₹${parseFloat(latestSalary.net_salary || 0).toLocaleString('en-IN')}` : '₹—'}
                             </div>
                             <div className="text-[10px] text-slate-400 mt-0.5">
-                                {latestSalary ? `Month: ${latestSalary.month}/${latestSalary.year}` : 'Latest cycle'}
+                                {latestSalary
+                                    ? new Date(Number(latestSalary.year), Number(latestSalary.month) - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+                                    : 'Latest cycle'}
                             </div>
                         </div>
                     )}
@@ -503,57 +516,59 @@ const MobileApp = () => {
             )}
 
             {/* Quick Link Navigation Tiles */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2">
-                <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wide mb-2">Quick Services</h3>
+            <div className="enterprise-card p-4 sm:p-5 space-y-1.5">
+                <h3 className="text-xs font-black text-slate-500 uppercase tracking-wider mb-2.5">Quick Services</h3>
                 {canViewLeaves && (
                     <Link
                         to="/leaves"
-                        className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors"
+                        className="group flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 text-xs font-bold text-slate-800 transition-all"
                     >
                         <div className="flex items-center gap-2.5">
-                            <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Calendar size={15} /></div>
+                            <div className="p-2 rounded-lg bg-blue-50 text-blue-600"><Calendar size={15} /></div>
                             <span>Apply for Leave</span>
                         </div>
-                        <ChevronRight size={14} className="text-slate-400" />
+                        <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 group-hover:text-primary-600 transition-all" />
                     </Link>
                 )}
 
                 {canViewPayroll && (
                     <Link
                         to="/payroll"
-                        className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors"
+                        className="group flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 text-xs font-bold text-slate-800 transition-all"
                     >
                         <div className="flex items-center gap-2.5">
-                            <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><Download size={15} /></div>
+                            <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600"><Download size={15} /></div>
                             <span>Download Payslip PDF</span>
                         </div>
-                        <ChevronRight size={14} className="text-slate-400" />
+                        <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 group-hover:text-primary-600 transition-all" />
                     </Link>
                 )}
 
                 {canViewAssets && (
                     <Link
                         to="/assets"
-                        className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors"
+                        className="group flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 text-xs font-bold text-slate-800 transition-all"
                     >
                         <div className="flex items-center gap-2.5">
-                            <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600"><Shield size={15} /></div>
-                            <span>My Allocated Assets & Uniforms</span>
+                            <div className="p-2 rounded-lg bg-amber-50 text-amber-600"><Shield size={15} /></div>
+                            <span>My Allocated Assets &amp; Uniforms</span>
                         </div>
-                        <ChevronRight size={14} className="text-slate-400" />
+                        <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 group-hover:text-primary-600 transition-all" />
                     </Link>
                 )}
 
                 <Link
                     to="/attendance"
-                    className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors"
+                    className="group flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 text-xs font-bold text-slate-800 transition-all"
                 >
                     <div className="flex items-center gap-2.5">
-                        <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><Clock size={15} /></div>
-                        <span>Full Attendance & History</span>
+                        <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600"><Clock size={15} /></div>
+                        <span>Full Attendance &amp; History</span>
                     </div>
-                    <ChevronRight size={14} className="text-slate-400" />
+                    <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 group-hover:text-primary-600 transition-all" />
                 </Link>
+            </div>
+                </div>
             </div>
         </div>
     );

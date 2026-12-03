@@ -204,7 +204,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                         className="rounded-full focus:outline-none transition-transform duration-200 active:scale-95 group"
                         aria-label="Account menu"
                     >
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-primary-600 to-sky-400 p-0.5 shadow-xs group-hover:shadow-md group-hover:shadow-primary-500/20 transition-all">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-primary-600 via-sky-500 to-indigo-500 p-0.5 shadow-xs group-hover:shadow-md group-hover:shadow-primary-500/25 group-hover:ring-2 group-hover:ring-primary-200/80 transition-all">
                             <div className="w-full h-full rounded-full bg-white flex items-center justify-center text-primary-700 font-bold text-xs uppercase overflow-hidden">
                                 {user?.avatar ? (
                                     <img src={getFileUrl(user.avatar)} alt="Profile" className="w-full h-full object-cover" />

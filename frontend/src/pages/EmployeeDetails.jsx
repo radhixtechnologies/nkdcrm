@@ -98,143 +98,150 @@ const EmployeeDetails = () => {
 
     return (
         <div className="flex flex-col min-h-0 max-w-7xl mx-auto space-y-5 pb-16 animate-fade-in">
-            {/* Executive Employee Dossier Hero Card */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
-                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl" />
+            {/* Executive Two-Tier Employee Dossier Hero Card */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
-                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                    <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-                        <button
-                            type="button"
-                            onClick={() => navigate('/employees')}
-                            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 transition-all active:scale-95 shrink-0 cursor-pointer"
-                            title="Back to Employees"
-                            aria-label="Back to Employees"
-                        >
-                            <ArrowLeft size={19} />
-                        </button>
+                <div className="relative z-10 space-y-4">
+                    {/* Top Tier: Profile Summary & Primary Edit CTA */}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+                            <button
+                                type="button"
+                                onClick={() => navigate('/employees')}
+                                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 transition-all active:scale-95 shrink-0 cursor-pointer"
+                                title="Back to Employees"
+                                aria-label="Back to Employees"
+                            >
+                                <ArrowLeft size={19} />
+                            </button>
 
-                        <div className="relative shrink-0">
-                            {photoUrl && !photoError ? (
-                                <img
-                                    src={getFileUrl(photoUrl)}
-                                    alt=""
-                                    onError={() => setPhotoError(true)}
-                                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-white/80 shadow-lg"
+                            <div className="relative shrink-0">
+                                {photoUrl && !photoError ? (
+                                    <img
+                                        src={getFileUrl(photoUrl)}
+                                        alt=""
+                                        onError={() => setPhotoError(true)}
+                                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-white/80 shadow-lg"
+                                    />
+                                ) : (
+                                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-primary-500 to-indigo-600 text-white font-black text-lg sm:text-xl flex items-center justify-center border-2 border-white/40 shadow-lg">
+                                        {(employee.first_name?.[0] || 'E')}{(employee.last_name?.[0] || '')}
+                                    </div>
+                                )}
+                                <span
+                                    className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full ring-2 ring-slate-900 ${
+                                        isActive ? 'bg-emerald-400' : 'bg-rose-400'
+                                    }`}
                                 />
-                            ) : (
-                                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-primary-500 to-indigo-600 text-white font-black text-lg sm:text-xl flex items-center justify-center border-2 border-white/40 shadow-lg">
-                                    {(employee.first_name?.[0] || 'E')}{(employee.last_name?.[0] || '')}
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">
+                                        {employee.first_name} {employee.last_name}
+                                    </h1>
+                                    <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-primary-500/25 text-sky-200 border border-primary-400/35">
+                                        {employee.employee_code}
+                                    </span>
+                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                        isActive
+                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                                            : 'bg-rose-500/20 text-rose-300 border-rose-400/35'
+                                    }`}>
+                                        <span className={`status-dot-pulse ${isActive ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                                        {employee.employment_status || 'ACTIVE'}
+                                    </span>
+                                    {tenure && (
+                                        <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-200 border border-white/15">
+                                            <Calendar size={10} /> {tenure}
+                                        </span>
+                                    )}
                                 </div>
-                            )}
-                            <span
-                                className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full ring-2 ring-slate-900 ${
-                                    isActive ? 'bg-emerald-400' : 'bg-rose-400'
-                                }`}
-                            />
-                        </div>
 
-                        <div className="min-w-0 space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">
-                                    {employee.first_name} {employee.last_name}
-                                </h1>
-                                <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-primary-500/25 text-sky-200 border border-primary-400/35">
-                                    {employee.employee_code}
-                                </span>
-                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                                    isActive
-                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
-                                        : 'bg-rose-500/20 text-rose-300 border-rose-400/35'
-                                }`}>
-                                    <span className={`status-dot-pulse ${isActive ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-                                    {employee.employment_status || 'ACTIVE'}
-                                </span>
-                                {tenure && (
-                                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-200 border border-white/15">
-                                        <Calendar size={10} /> {tenure}
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+                                    <span className="inline-flex items-center gap-1">
+                                        <Briefcase size={12} className="text-sky-400" />
+                                        {employee.designation || 'Staff'}
                                     </span>
-                                )}
-                            </div>
+                                    <span className="inline-flex items-center gap-1">
+                                        <Building2 size={12} className="text-indigo-400" />
+                                        {employee.department || 'Operations'}
+                                    </span>
+                                    {employee.site_name && (
+                                        <span className="inline-flex items-center gap-1 text-emerald-300">
+                                            <MapPin size={12} /> {employee.site_name}
+                                        </span>
+                                    )}
+                                    {employee.shift_name && (
+                                        <span className="hidden md:inline-flex items-center gap-1">
+                                            <Clock size={12} className="text-amber-300" /> {employee.shift_name}
+                                        </span>
+                                    )}
+                                </div>
 
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
-                                <span className="inline-flex items-center gap-1">
-                                    <Briefcase size={12} className="text-sky-400" />
-                                    {employee.designation || 'Staff'}
-                                </span>
-                                <span className="inline-flex items-center gap-1">
-                                    <Building2 size={12} className="text-indigo-400" />
-                                    {employee.department || 'Operations'}
-                                </span>
-                                {employee.site_name && (
-                                    <span className="inline-flex items-center gap-1 text-emerald-300">
-                                        <MapPin size={12} /> {employee.site_name}
-                                    </span>
-                                )}
-                                {employee.shift_name && (
-                                    <span className="hidden md:inline-flex items-center gap-1">
-                                        <Clock size={12} className="text-amber-300" /> {employee.shift_name}
-                                    </span>
-                                )}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-300/90">
-                                <span>Joined: <strong className="text-white font-mono">{formatJoiningDate(employee.date_of_joining)}</strong></span>
-                                {employee.mobile && (
-                                    <a href={`tel:${employee.mobile}`} className="inline-flex items-center gap-1 hover:text-white transition-colors">
-                                        <Phone size={11} className="text-emerald-400" /> {employee.mobile}
-                                    </a>
-                                )}
-                                {employee.email && (
-                                    <a href={`mailto:${employee.email}`} className="inline-flex items-center gap-1 hover:text-white transition-colors truncate max-w-xs">
-                                        <Mail size={11} className="text-sky-400" /> {employee.email}
-                                    </a>
-                                )}
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-300/90 min-w-0">
+                                    <span>Joined: <strong className="text-white font-mono">{formatJoiningDate(employee.date_of_joining)}</strong></span>
+                                    {employee.mobile && (
+                                        <a href={`tel:${employee.mobile}`} className="inline-flex items-center gap-1 hover:text-white transition-colors">
+                                            <Phone size={11} className="text-emerald-400" /> {employee.mobile}
+                                        </a>
+                                    )}
+                                    {employee.email && (
+                                        <a href={`mailto:${employee.email}`} className="inline-flex items-center gap-1 hover:text-white transition-colors truncate max-w-full sm:max-w-xs">
+                                            <Mail size={11} className="text-sky-400 shrink-0" /> <span className="truncate">{employee.email}</span>
+                                        </a>
+                                    )}
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Top Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                        {isSuperAdmin && employee.portal_user_id && String(employee.portal_role_name || '').toUpperCase() !== 'SUPER ADMIN' && (
-                            <button
-                                type="button"
-                                onClick={() => setShowPermissionsModal(true)}
-                                className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
-                                title="Configure custom module permissions for this employee"
-                            >
-                                <Shield size={15} className="text-indigo-300" />
-                                <span>Module Permissions</span>
-                            </button>
-                        )}
-                        {canResetPassword && (
-                            <button
-                                type="button"
-                                onClick={() => setShowResetModal(true)}
-                                className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
-                                title="Generate or reset temporary login password for this employee"
-                            >
-                                <KeyRound size={15} className="text-amber-300" />
-                                <span>Generate / Reset Password</span>
-                            </button>
-                        )}
                         {canUpdate && (
                             <button
                                 type="button"
                                 onClick={() => setShowEditModal(true)}
-                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md cursor-pointer"
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md cursor-pointer shrink-0 self-start"
                             >
                                 <Edit size={15} />
                                 <span>Edit Profile</span>
                             </button>
                         )}
                     </div>
+
+                    {/* Bottom Tier: Account & Governance Utilities */}
+                    {((isSuperAdmin && employee.portal_user_id && String(employee.portal_role_name || '').toUpperCase() !== 'SUPER ADMIN') || canResetPassword) && (
+                        <div className="flex flex-wrap items-center gap-2.5 pt-3.5 border-t border-white/10">
+                            {isSuperAdmin && employee.portal_user_id && String(employee.portal_role_name || '').toUpperCase() !== 'SUPER ADMIN' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPermissionsModal(true)}
+                                    className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
+                                    title="Configure custom module permissions for this employee"
+                                >
+                                    <Shield size={15} className="text-indigo-300" />
+                                    <span>Module Permissions</span>
+                                </button>
+                            )}
+                            {canResetPassword && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowResetModal(true)}
+                                    className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
+                                    title="Generate or reset temporary login password for this employee"
+                                >
+                                    <KeyRound size={15} className="text-amber-300" />
+                                    <span>Reset Password</span>
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
 
             {/* Official HR Letters, Statutory Agreements & Salary PDF Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 animate-stagger-1">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3 animate-stagger-1">
                 <button
                     type="button"
                     onClick={() => employeeService.downloadOshAppointmentLetter(empTarget, employee.employee_code)}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
     Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck,
-    KeyRound, Zap, Users, Building2, CheckCircle2
+    KeyRound, Zap, Users, Building2, CheckCircle2, X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -33,7 +33,7 @@ const Login = () => {
     };
 
     return (
-        <div className="min-h-screen enterprise-mesh-bg flex items-center justify-center p-3 sm:p-6 relative overflow-y-auto overflow-x-hidden">
+        <div className="h-full enterprise-mesh-bg flex items-center justify-center p-3 sm:p-5 lg:p-6 relative overflow-y-auto overflow-x-hidden">
             {/* Ambient Background Glows */}
             <div className="fixed inset-0 overflow-hidden pointer-events-none">
                 <div className="absolute top-[-15%] right-[-10%] w-[520px] h-[520px] bg-primary-200/40 rounded-full blur-3xl animate-orb-float" />
@@ -42,7 +42,7 @@ const Login = () => {
 
             <div className="w-full max-w-5xl rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 bg-white shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] border border-slate-200/80 relative z-10 animate-scale-in my-auto">
                 {/* Left Executive Architectural Showcase (Desktop) */}
-                <div className="lg:col-span-6 hidden lg:flex flex-col justify-between p-9 xl:p-11 bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white relative overflow-hidden">
+                <div className="lg:col-span-6 hidden lg:flex flex-col justify-between p-8 lg:p-9 bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white relative overflow-hidden">
                     <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
                     <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
                     <div className="pointer-events-none absolute -bottom-24 left-10 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl" />
@@ -122,16 +122,25 @@ const Login = () => {
 
                 {/* Right Login Authentication Form */}
                 <div className="lg:col-span-6 flex flex-col justify-between bg-white">
-                    <div className="p-6 sm:p-9 xl:p-11 pb-6">
-                        {/* Mobile / Tablet Compact Brand Header */}
-                        <div className="text-center lg:text-left mb-7">
-                            <div className="lg:hidden w-14 h-14 bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-500 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg shadow-primary-500/30 text-white font-black text-2xl tracking-tight">
+                    {/* Mobile Compact Dark Header Strip */}
+                    <div className="lg:hidden relative overflow-hidden bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5">
+                        <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-60" />
+                        <div className="relative z-10 flex items-center gap-3">
+                            <div className="w-11 h-11 bg-gradient-to-tr from-primary-600 via-primary-500 to-sky-400 rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-lg shadow-primary-500/30 ring-2 ring-white/15 shrink-0">
                                 N
                             </div>
-                            <span className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[10px] font-bold uppercase tracking-wider mb-2 shadow-2xs">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
-                                Class-1 Electrical &amp; Power EPC
-                            </span>
+                            <div className="min-w-0">
+                                <h2 className="text-sm font-black tracking-tight text-white truncate">NKD POWER SOLUTIONS</h2>
+                                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 mt-0.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                    Class-1 Electrical &amp; Power EPC
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="p-6 sm:p-8 lg:p-9 pb-6 my-auto">
+                        <div className="text-center lg:text-left mb-6">
                             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                                 Sign in to NKD CRM
                             </h1>
@@ -149,6 +158,7 @@ const Login = () => {
                                     </div>
                                     <input
                                         type="email"
+                                        autoComplete="email"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition-all outline-none text-sm font-medium bg-slate-50/50 hover:bg-white focus:bg-white"
@@ -176,6 +186,7 @@ const Login = () => {
                                     </div>
                                     <input
                                         type={showPassword ? 'text' : 'password'}
+                                        autoComplete="current-password"
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
                                         className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition-all outline-none text-sm font-medium bg-slate-50/50 hover:bg-white focus:bg-white"
@@ -215,8 +226,16 @@ const Login = () => {
                             </div>
 
                             {showForgotHelp && (
-                                <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1 animate-spring-up">
-                                    <p className="font-bold flex items-center gap-1.5 text-amber-950">
+                                <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1 animate-spring-up relative">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowForgotHelp(false)}
+                                        className="absolute top-2.5 right-2.5 p-1 rounded-md text-amber-700/70 hover:text-amber-950 hover:bg-amber-200/50 cursor-pointer"
+                                        aria-label="Dismiss password recovery help"
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                    <p className="font-bold flex items-center gap-1.5 text-amber-950 pr-6">
                                         <KeyRound size={14} className="text-amber-600 shrink-0" />
                                         Password Recovery Assistance
                                     </p>

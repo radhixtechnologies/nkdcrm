@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     Users, Shield, Search, UserPlus, CheckCircle2, XCircle,
-    Clock, Mail, X, RefreshCw, KeyRound, SlidersHorizontal, Layers
+    Clock, Mail, X, RefreshCw, KeyRound, SlidersHorizontal, Layers, Eye, EyeOff
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { extractApiError } from '../services/api';
@@ -47,6 +47,7 @@ const UserManagement = () => {
 
     const [useCustomModules, setUseCustomModules] = useState(false);
     const [initialModuleMap, setInitialModuleMap] = useState({});
+    const [showCreatePwd, setShowCreatePwd] = useState(false);
 
     const [formData, setFormData] = useState({
         email: '',
@@ -249,28 +250,43 @@ const UserManagement = () => {
 
     return (
         <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-16 animate-fade-in">
-            {/* Executive Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+            {/* Executive Two-Tier Hero Banner */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
                 <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
 
-                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="space-y-1.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
-                            <span className="status-dot-pulse bg-emerald-400" />
-                            RBAC &amp; Module Access Governance
-                        </span>
-                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
-                            <Shield className="text-sky-400 shrink-0" size={24} />
-                            <span>User &amp; Module Permission Control</span>
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-                            Control per-user and per-role access across all {allModules.length || 16} CRM modules — grant or block View, Create, Edit, Delete, Approve &amp; Export.
-                        </p>
+                <div className="relative z-10 space-y-4">
+                    {/* Top Tier: Identity & Primary Action */}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                        <div className="space-y-1.5 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                                <span className="status-dot-pulse bg-emerald-400" />
+                                RBAC &amp; Module Access Governance
+                            </span>
+                            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2.5">
+                                <Shield className="text-sky-400 shrink-0" size={22} />
+                                <span>User &amp; Module Permission Control</span>
+                            </h1>
+                            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                                Control per-user and per-role access across all {allModules.length || 16} CRM modules — grant or block View, Create, Edit, Delete, Approve &amp; Export.
+                            </p>
+                        </div>
+
+                        {canCreate && (
+                            <button
+                                type="button"
+                                onClick={() => openCreateModal(null)}
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-lg cursor-pointer shrink-0 self-start"
+                            >
+                                <UserPlus size={15} /> Create Portal User
+                            </button>
+                        )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                        <div className="inline-flex items-center p-1 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
+                    {/* Bottom Tier: Tabs & Refresh */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t border-white/10">
+                        <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs gap-1">
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('users')}
@@ -300,21 +316,12 @@ const UserManagement = () => {
                         <button
                             type="button"
                             onClick={fetchData}
-                            className="action-btn-pop inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                            className="action-btn-pop inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                             title="Refresh directory"
                         >
-                            <RefreshCw size={14} />
+                            <RefreshCw size={13} />
+                            <span>Refresh Directory</span>
                         </button>
-
-                        {canCreate && (
-                            <button
-                                type="button"
-                                onClick={() => openCreateModal(null)}
-                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-lg cursor-pointer"
-                            >
-                                <UserPlus size={15} /> Create Portal User
-                            </button>
-                        )}
                     </div>
                 </div>
             </div>
@@ -338,8 +345,18 @@ const UserManagement = () => {
                                 placeholder="Search user name, email, employee code, or role..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 bg-white"
+                                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 bg-white"
                             />
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchTerm('')}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded-md cursor-pointer"
+                                    aria-label="Clear search"
+                                >
+                                    <X size={14} />
+                                </button>
+                            )}
                         </div>
                         <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 flex-wrap">
                             <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -467,13 +484,12 @@ const UserManagement = () => {
                                 <div className="hidden md:block overflow-x-auto">
                                     <table className="w-full text-left text-xs text-slate-600">
                                         <thead>
-                                            <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500 font-bold uppercase tracking-wider">
-                                                <th className="px-5 py-3.5">Account Holder</th>
-                                                <th className="px-5 py-3.5">Email</th>
-                                                <th className="px-5 py-3.5">Assigned Role</th>
-                                                <th className="px-5 py-3.5">Access Scope</th>
-                                                <th className="px-5 py-3.5">Last Login (IST)</th>
-                                                <th className="px-5 py-3.5 text-right">Actions</th>
+                                            <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                                                <th className="px-3.5 lg:px-4 py-3.5">Account Holder</th>
+                                                <th className="px-3.5 lg:px-4 py-3.5">Assigned Role</th>
+                                                <th className="px-3.5 lg:px-4 py-3.5">Access Scope</th>
+                                                <th className="hidden xl:table-cell px-3.5 lg:px-4 py-3.5">Last Login (IST)</th>
+                                                <th className="px-3.5 lg:px-4 py-3.5 text-right">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100">
@@ -481,23 +497,22 @@ const UserManagement = () => {
                                                 const emp = employees.find(e => e.employee_id === u.employee_id);
                                                 const isSuper = String(u.role_code || '').toUpperCase() === 'SUPER_ADMIN';
                                                 const customCount = Number(u.custom_permission_count || 0);
+                                                const displayName = emp ? `${emp.first_name} ${emp.last_name}` : (u.full_name || 'Portal / Client User');
                                                 return (
                                                     <tr key={u.user_id} className="table-row-luxury group">
-                                                        <td className="px-5 py-4">
-                                                            <div className="font-bold text-slate-900">
-                                                                {emp ? `${emp.first_name} ${emp.last_name}` : (u.full_name || 'Portal / Client User')}
-                                                            </div>
-                                                            <div className="text-[11px] font-mono text-slate-500">
+                                                        <td className="px-3.5 lg:px-4 py-3.5">
+                                                            <div className="font-bold text-slate-900">{displayName}</div>
+                                                            <div className="text-[11px] text-slate-600 truncate max-w-[230px]">{u.email}</div>
+                                                            <div className="text-[10px] font-mono text-slate-400">
                                                                 {emp?.employee_code || 'Standalone Account'}
                                                             </div>
                                                         </td>
-                                                        <td className="px-5 py-4 font-medium text-slate-700">{u.email}</td>
-                                                        <td className="px-5 py-4">
+                                                        <td className="px-3.5 lg:px-4 py-3.5">
                                                             <select
                                                                 value={u.role_id || ''}
                                                                 disabled={!canUpdate}
                                                                 onChange={(e) => handleRoleChange(u.user_id, e.target.value)}
-                                                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-primary-500 focus:outline-none disabled:bg-slate-100 cursor-pointer"
+                                                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-primary-500 focus:outline-none disabled:bg-slate-100 cursor-pointer max-w-[170px]"
                                                             >
                                                                 {roles.map(role => (
                                                                     <option key={role.role_id} value={role.role_id}>
@@ -506,7 +521,7 @@ const UserManagement = () => {
                                                                 ))}
                                                             </select>
                                                         </td>
-                                                        <td className="px-5 py-4">
+                                                        <td className="px-3.5 lg:px-4 py-3.5">
                                                             <div className="flex flex-col items-start gap-1">
                                                                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
                                                                     u.is_active
@@ -526,10 +541,10 @@ const UserManagement = () => {
                                                                 )}
                                                             </div>
                                                         </td>
-                                                        <td className="px-5 py-4 text-slate-500 font-mono text-[11px] whitespace-nowrap">
+                                                        <td className="hidden xl:table-cell px-3.5 lg:px-4 py-3.5 text-slate-500 font-mono text-[11px] whitespace-nowrap">
                                                             {formatLastLoginIST(u.last_login)}
                                                         </td>
-                                                        <td className="px-5 py-4 text-right whitespace-nowrap">
+                                                        <td className="px-3.5 lg:px-4 py-3.5 text-right whitespace-nowrap">
                                                             {canUpdate && (
                                                                 <div className="inline-flex items-center justify-end gap-1.5">
                                                                     {!isSuper && (
@@ -638,14 +653,14 @@ const UserManagement = () => {
                             className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden animate-scale-in"
                             onClick={(e) => e.stopPropagation()}
                         >
-                            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
-                                <h2 className="text-base font-bold text-slate-800">
+                            <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 text-white flex items-center justify-between shrink-0">
+                                <h2 className="text-base font-bold text-white">
                                     {selectedEmployee ? 'Enable Employee Login Access' : 'Create Portal / Client Account'}
                                 </h2>
                                 <button
                                     type="button"
                                     onClick={() => setShowCreateModal(false)}
-                                    className="rounded-full p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer"
+                                    className="rounded-xl p-1.5 text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
                                 >
                                     <X size={18} />
                                 </button>
@@ -703,15 +718,25 @@ const UserManagement = () => {
 
                                     <div>
                                         <label className="input-label">Temporary Password *</label>
-                                        <input
-                                            type="password"
-                                            value={formData.password}
-                                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                            required
-                                            minLength={8}
-                                            className="input-field"
-                                            placeholder="Min 8 chars"
-                                        />
+                                        <div className="relative">
+                                            <input
+                                                type={showCreatePwd ? 'text' : 'password'}
+                                                value={formData.password}
+                                                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                                required
+                                                minLength={8}
+                                                className="input-field pr-9"
+                                                placeholder="Min 8 chars"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowCreatePwd((p) => !p)}
+                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                                                aria-label="Toggle temporary password visibility"
+                                            >
+                                                {showCreatePwd ? <EyeOff size={15} /> : <Eye size={15} />}
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
 

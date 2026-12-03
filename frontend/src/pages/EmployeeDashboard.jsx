@@ -136,9 +136,12 @@ const EmployeeDashboard = () => {
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
             {/* Personalized Executive Employee Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800/80 animate-slide-down">
-                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
-                <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
+            <div className="relative rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+                <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                    <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-50" />
+                    <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
+                </div>
 
                 <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div className="space-y-1.5 min-w-0">
@@ -179,7 +182,7 @@ const EmployeeDashboard = () => {
                                 )}
                             </button>
                             {notifOpen && (
-                                <div className="absolute right-0 mt-2 w-72 bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40 text-xs space-y-2.5 text-slate-800 animate-scale-in">
+                                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-3rem)] bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40 text-xs space-y-2.5 text-slate-800 animate-scale-in">
                                     <p className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-1.5">
                                         <Sparkles size={13} className="text-primary-600" /> Quick Summary
                                     </p>
@@ -212,10 +215,10 @@ const EmployeeDashboard = () => {
             </div>
 
             {/* Quick Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <div className={`grid grid-cols-1 md:grid-cols-2 ${canAttendance && canLeaves && canPayroll ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 sm:gap-5`}>
                 {canAttendance && (
                     <div className="md:col-span-2 animate-stagger-1">
-                        <AttendanceWidget />
+                        <AttendanceWidget embedded />
                     </div>
                 )}
 
@@ -224,12 +227,12 @@ const EmployeeDashboard = () => {
                     <div className="enterprise-card card-glow-border animate-stagger-2 p-5 sm:p-6 flex flex-col justify-between group">
                         <div className="space-y-3">
                             <div className="flex justify-between items-start gap-2">
-                                <div>
+                                <div className="min-w-0">
                                     <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Leave Balance</p>
                                     <h3 className="text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{leaveBalance.remaining}</h3>
                                     <p className="text-xs text-slate-400 mt-0.5">of {leaveBalance.total || 0} Paid Days</p>
                                 </div>
-                                <div className="p-3 bg-orange-50 text-orange-600 border border-orange-100 rounded-xl group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white transition-all duration-200">
+                                <div className="p-3 bg-orange-50 text-orange-600 border border-orange-100 rounded-xl group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white transition-all duration-200 shrink-0">
                                     <Briefcase size={22} />
                                 </div>
                             </div>
@@ -250,11 +253,11 @@ const EmployeeDashboard = () => {
                 {canPayroll && (
                     <div className="enterprise-card card-glow-border animate-stagger-3 p-5 sm:p-6 flex flex-col justify-between group">
                         <div className="flex justify-between items-start gap-2">
-                            <div>
+                            <div className="min-w-0">
                                 <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Latest Salary</p>
                                 {latestPayslip ? (
                                     <>
-                                        <h3 className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
+                                        <h3 className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums truncate">
                                             ₹ {(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')}
                                         </h3>
                                         <p className="text-xs text-emerald-600 font-semibold mt-1">
@@ -265,7 +268,7 @@ const EmployeeDashboard = () => {
                                     <h3 className="text-xl font-bold text-slate-400 mt-2">No Data</h3>
                                 )}
                             </div>
-                            <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-200">
+                            <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-200 shrink-0">
                                 <DollarSign size={22} />
                             </div>
                         </div>
@@ -322,18 +325,18 @@ const EmployeeDashboard = () => {
                         <h3 className="font-bold text-slate-800 mb-4 text-sm sm:text-base">Quick Actions</h3>
                         <div className="space-y-2.5">
                             <Link to="/profile" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
-                                <span>Update Profile</span>
+                                <span className="flex items-center gap-2"><User size={14} className="text-primary-600" /> Update Profile</span>
                                 <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
                             </Link>
                             {canLeaves && (
                                 <Link to="/leaves" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
-                                    <span>Request Time Off</span>
+                                    <span className="flex items-center gap-2"><Briefcase size={14} className="text-amber-600" /> Request Time Off</span>
                                     <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
                                 </Link>
                             )}
                             {canBenefits && (
                                 <Link to="/benefits" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
-                                    <span>My Benefits</span>
+                                    <span className="flex items-center gap-2"><Sparkles size={14} className="text-emerald-600" /> My Benefits</span>
                                     <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
                                 </Link>
                             )}
@@ -342,13 +345,13 @@ const EmployeeDashboard = () => {
 
                     <div className="mt-6 pt-5 border-t border-slate-100">
                         <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">HR Helpdesk</h4>
-                        <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 font-bold text-xs">HR</div>
+                        <a href="mailto:hr@nkdcrm.com" className="flex items-center gap-3 group">
+                            <div className="w-9 h-9 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 font-bold text-xs group-hover:bg-primary-600 group-hover:text-white transition-colors">HR</div>
                             <div>
-                                <div className="text-xs font-bold text-slate-900">Contact NKD HR Team</div>
-                                <div className="text-[11px] text-slate-500">hr@nkdcrm.com</div>
+                                <div className="text-xs font-bold text-slate-900 group-hover:text-primary-700 transition-colors">Contact NKD HR Team</div>
+                                <div className="text-[11px] text-primary-600 underline-offset-2 group-hover:underline">hr@nkdcrm.com</div>
                             </div>
-                        </div>
+                        </a>
                     </div>
                 </div>
             </div>

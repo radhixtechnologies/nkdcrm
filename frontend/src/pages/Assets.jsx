@@ -263,89 +263,106 @@ const Assets = () => {
     });
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-20">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                        <Shield className="text-primary-600 shrink-0" />
-                        Asset Management
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-1">
-                        Track Uniforms, Safety Helmets (PPE), Laptops & Security Gear allocation and return
-                    </p>
-                </div>
-                {canCreate && (
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <button
-                            onClick={() => setShowImportAssetsModal(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-emerald-600 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg text-sm font-medium transition-colors shadow-2xs"
-                            title="Bulk Import Assets & PPE from Excel"
-                        >
-                            <Upload size={16} />
-                            Import Assets (Excel)
-                        </button>
-                        <button
-                            onClick={() => openAllocateModal()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 rounded-lg text-sm font-medium transition-colors shadow-2xs"
-                        >
-                            <UserCheck size={16} />
-                            Allocate to Employee
-                        </button>
-                        <button
-                            onClick={() => {
-                                setEditingAsset(null);
-                                setAssetForm({
-                                    asset_name: '',
-                                    category: 'UNIFORM',
-                                    brand_model: '',
-                                    serial_number: '',
-                                    quantity_total: 10,
-                                    cost: 0,
-                                    condition: 'NEW',
-                                    site_id: '',
-                                    notes: ''
-                                });
-                                setShowAssetModal(true);
-                            }}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors shadow-2xs"
-                        >
-                            <Plus size={16} />
-                            Add Asset
-                        </button>
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
+            {/* Executive Two-Tier Asset Management Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
+
+                <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-bold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                Inventory &amp; Custody Ledger
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[11px] font-semibold">
+                                PPE • Laptops • Site Gear
+                            </span>
+                        </div>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+                            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-sky-300 shrink-0">
+                                <Shield size={20} />
+                            </span>
+                            Asset Management
+                        </h1>
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                            Track Uniforms, Safety Helmets (PPE), Laptops &amp; Security Gear allocation, handover PDFs and returns
+                        </p>
                     </div>
-                )}
+                    {canCreate && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <button
+                                onClick={() => setShowImportAssetsModal(true)}
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-100 rounded-xl text-xs font-bold cursor-pointer"
+                                title="Bulk Import Assets & PPE from Excel"
+                            >
+                                <Upload size={14} />
+                                Import Excel
+                            </button>
+                            <button
+                                onClick={() => openAllocateModal()}
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 border border-white/15 text-white rounded-xl text-xs font-bold cursor-pointer"
+                            >
+                                <UserCheck size={14} />
+                                Allocate
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setEditingAsset(null);
+                                    setAssetForm({
+                                        asset_name: '',
+                                        category: 'UNIFORM',
+                                        brand_model: '',
+                                        serial_number: '',
+                                        quantity_total: 10,
+                                        cost: 0,
+                                        condition: 'NEW',
+                                        site_id: '',
+                                        notes: ''
+                                    });
+                                    setShowAssetModal(true);
+                                }}
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
+                            >
+                                <Plus size={15} />
+                                Add Asset
+                            </button>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Stat Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Units</div>
-                    <div className="text-2xl font-bold text-slate-900 mt-1.5">{stats.total_units || 0}</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div className="enterprise-card card-glow-border animate-stagger-1 p-4">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Units</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">{stats.total_units || 0}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Purchased items</div>
                 </div>
 
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Allocated</div>
-                    <div className="text-2xl font-bold text-indigo-700 mt-1.5">{stats.allocated_units || 0}</div>
+                <div className="enterprise-card card-glow-border animate-stagger-2 p-4">
+                    <div className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Allocated</div>
+                    <div className="text-2xl font-black text-indigo-700 mt-1.5 tabular-nums">{stats.allocated_units || 0}</div>
                     <div className="text-[11px] text-indigo-600 mt-0.5">In use by staff</div>
                 </div>
 
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">In Stock</div>
-                    <div className="text-2xl font-bold text-emerald-700 mt-1.5">{stats.available_stock || 0}</div>
+                <div className="enterprise-card card-glow-border animate-stagger-3 p-4">
+                    <div className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">In Stock</div>
+                    <div className="text-2xl font-black text-emerald-700 mt-1.5 tabular-nums">{stats.available_stock || 0}</div>
                     <div className="text-[11px] text-emerald-600 mt-0.5">Ready for issuance</div>
                 </div>
 
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                    <div className="text-xs font-semibold text-rose-600 uppercase tracking-wider">Damaged / Repair</div>
-                    <div className="text-2xl font-bold text-rose-700 mt-1.5">{stats.damaged_count || 0}</div>
+                <div className="enterprise-card card-glow-border animate-stagger-4 p-4">
+                    <div className="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Damaged / Repair</div>
+                    <div className="text-2xl font-black text-rose-700 mt-1.5 tabular-nums">{stats.damaged_count || 0}</div>
                     <div className="text-[11px] text-rose-600 mt-0.5">Reconciliation needed</div>
                 </div>
 
-                <div className="card-hover-effect bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs col-span-2 md:col-span-1">
-                    <div className="text-xs font-semibold text-amber-600 uppercase tracking-wider">Inventory Value</div>
-                    <div className="text-xl font-bold text-amber-700 mt-1.5 truncate">
+                <div className="enterprise-card card-glow-border animate-stagger-1 p-4 col-span-2 sm:col-span-2 lg:col-span-1">
+                    <div className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Inventory Value</div>
+                    <div className="text-xl font-black text-amber-700 mt-1.5 truncate tabular-nums">
                         ₹{parseFloat(stats.total_inventory_value || 0).toLocaleString('en-IN')}
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Total asset capital</div>
@@ -382,7 +399,7 @@ const Assets = () => {
             {activeTab === 'inventory' && (
                 <div className="space-y-4">
                     {/* Search & Filters */}
-                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                    <div className="glass-surface p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
                         <div className="relative w-full sm:w-80">
                             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                             <input
@@ -390,7 +407,7 @@ const Assets = () => {
                                 placeholder="Search asset name, code, brand..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-9 pr-4 py-2 w-full text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                className="pl-9 pr-4 py-2 w-full text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20"
                             />
                         </div>
 
@@ -398,7 +415,7 @@ const Assets = () => {
                             <select
                                 value={categoryFilter}
                                 onChange={(e) => setCategoryFilter(e.target.value)}
-                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 cursor-pointer"
                             >
                                 {CATEGORIES.map(c => (
                                     <option key={c.value} value={c.value}>{c.label}</option>
@@ -408,7 +425,7 @@ const Assets = () => {
                             <select
                                 value={conditionFilter}
                                 onChange={(e) => setConditionFilter(e.target.value)}
-                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 cursor-pointer"
                             >
                                 {CONDITIONS.map(c => (
                                     <option key={c.value} value={c.value}>{c.label}</option>
@@ -418,7 +435,7 @@ const Assets = () => {
                     </div>
 
                     {/* Desktop Inventory Table */}
-                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div className="hidden md:block enterprise-card overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm text-slate-600">
                                 <thead className="bg-slate-50 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
@@ -529,7 +546,7 @@ const Assets = () => {
                             <div className="text-center py-8 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">No assets found.</div>
                         ) : (
                             filteredAssets.map((a) => (
-                                <div key={a.asset_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5 text-xs">
+                                <div key={a.asset_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="font-bold text-slate-900 flex items-center gap-1.5 text-sm">
@@ -537,6 +554,11 @@ const Assets = () => {
                                                 {a.asset_name}
                                             </div>
                                             <div className="text-[11px] font-mono text-slate-400">{a.asset_code} • {a.category}</div>
+                                            {(a.brand_model || a.serial_number) && (
+                                                <div className="text-[11px] text-slate-500 mt-0.5">
+                                                    {a.brand_model || '—'}{a.serial_number ? ` • S/N: ${a.serial_number}` : ''}
+                                                </div>
+                                            )}
                                         </div>
                                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                                             a.condition === 'NEW' ? 'bg-emerald-100 text-emerald-800' :
@@ -547,7 +569,7 @@ const Assets = () => {
                                             {a.condition}
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-2 p-2.5 bg-slate-50 rounded-xl text-center">
+                                    <div className="grid grid-cols-4 gap-2 p-2.5 bg-slate-50 rounded-xl text-center tabular-nums">
                                         <div>
                                             <div className="text-[10px] text-slate-400">Total</div>
                                             <div className="font-bold text-slate-800">{a.quantity_total}</div>
@@ -557,8 +579,12 @@ const Assets = () => {
                                             <div className="font-bold text-indigo-600">{a.quantity_allocated}</div>
                                         </div>
                                         <div>
-                                            <div className="text-[10px] text-slate-400">In Stock</div>
+                                            <div className="text-[10px] text-slate-400">Stock</div>
                                             <div className={`font-bold ${a.in_stock > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{a.in_stock}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] text-slate-400">Cost</div>
+                                            <div className="font-bold text-slate-700">₹{parseFloat(a.cost || 0).toLocaleString('en-IN')}</div>
                                         </div>
                                     </div>
                                     {(canCreate || canUpdate || canDelete) && (
@@ -595,10 +621,10 @@ const Assets = () => {
             {activeTab === 'allocations' && (
                 <>
                     {/* Desktop Table */}
-                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div className="hidden md:block enterprise-card overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm text-slate-600">
-                                <thead className="bg-slate-50 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
+                                <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-bold border-b border-slate-200">
                                     <tr>
                                         <th className="py-3 px-4">Asset Issued</th>
                                         <th className="py-3 px-4">Employee</th>
@@ -607,7 +633,7 @@ const Assets = () => {
                                         <th className="py-3 px-4">Issue Date</th>
                                         <th className="py-3 px-4">Due / Return Date</th>
                                         <th className="py-3 px-4">Status</th>
-                                        {canUpdate && <th className="py-3 px-4 text-right">Action</th>}
+                                        <th className="py-3 px-4 text-right">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">

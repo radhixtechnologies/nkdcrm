@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
     Plus, Edit, Trash, MapPin, Upload, Zap, ShieldCheck,
     Activity, Search, Filter, LayoutGrid, List, ExternalLink,
-    Printer, ClipboardList, Building2, CheckCircle2, Clock
+    Printer, ClipboardList, Building2, CheckCircle2, Clock, X
 } from 'lucide-react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
@@ -80,11 +80,13 @@ const SiteFormModal = ({ onClose, onSuccess, initialData = null }) => {
     });
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 backdrop-blur-sm bg-slate-900/40">
-            <div className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
-                <div className="bg-slate-50 px-5 sm:px-6 py-4 border-b border-slate-200 flex justify-between items-center shrink-0">
-                    <h3 className="font-bold text-slate-800">{isEdit ? 'Edit Site' : 'Add New Site'}</h3>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 backdrop-blur-xs bg-slate-950/60" onClick={onClose}>
+            <div className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden animate-scale-in border border-slate-200" onClick={(e) => e.stopPropagation()}>
+                <div className="bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 px-5 sm:px-6 py-4 text-white flex justify-between items-center shrink-0">
+                    <h3 className="font-bold text-white">{isEdit ? 'Edit Site' : 'Add New Site'}</h3>
+                    <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+                        <X size={18} />
+                    </button>
                 </div>
                 <form onSubmit={formik.handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -390,20 +392,24 @@ const Sites = () => {
     }, [sites, searchQuery, selectedState, selectedStatus]);
 
     const activeSitesCount = sites.filter(s => s.is_active).length;
+    const clraRegisteredCount = sites.filter(s => Boolean(s.clra_license_no || s.principal_employer_name)).length;
+    const clraCompliancePct = sites.length > 0 ? Math.round((clraRegisteredCount / sites.length) * 100) : 0;
 
     return (
-        <div className="space-y-6 pb-16">
+        <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
             {/* Top Operational Command Strip */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-primary-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl border border-slate-800">
-                <div className="absolute right-0 top-0 -mt-10 -mr-10 w-96 h-96 rounded-full bg-primary-500/10 blur-3xl pointer-events-none" />
-                <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div>
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 p-5 sm:p-7 text-white shadow-xl border border-slate-800/80">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-45" />
+                <div className="absolute right-0 top-0 -mt-10 -mr-10 w-80 h-80 rounded-full bg-primary-500/15 blur-3xl pointer-events-none animate-orb-float" />
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div className="min-w-0">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30 mb-3">
                             <Zap size={14} className="text-emerald-400" />
                             <span>Turnkey Electrical EPC Site Operations Active</span>
                         </div>
-                        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2">
-                            <span>Power Sites & Turnkey Infrastructure Hub</span>
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
+                            Power Sites &amp; Turnkey Infrastructure Hub
                         </h1>
                         <p className="text-slate-300 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
                             Central control registry for all active 132kV / 33kV substations, solar plants, data center HT power and industrial EPC project locations across India.
@@ -411,29 +417,29 @@ const Sites = () => {
                     </div>
 
                     {/* Operational Telemetry Cards */}
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center min-w-[110px]">
-                            <div className="text-2xl font-black text-emerald-400">{activeSitesCount}</div>
-                            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Active Sites</div>
+                    <div className="grid grid-cols-3 sm:flex items-center gap-2.5 sm:gap-3 shrink-0">
+                        <div className="bg-white/10 backdrop-blur-md px-3 sm:px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[105px]">
+                            <div className="text-xl sm:text-2xl font-black text-emerald-400 tabular-nums">{activeSitesCount}</div>
+                            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Active</div>
                         </div>
-                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center min-w-[110px]">
-                            <div className="text-2xl font-black text-amber-400">185 MVA</div>
-                            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Substations</div>
+                        <div className="bg-white/10 backdrop-blur-md px-3 sm:px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[105px]">
+                            <div className="text-xl sm:text-2xl font-black text-amber-400 tabular-nums">{sites.length}</div>
+                            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Total Sites</div>
                         </div>
-                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center min-w-[110px]">
-                            <div className="text-2xl font-black text-sky-400">100%</div>
-                            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">CLRA Compliant</div>
+                        <div className="bg-white/10 backdrop-blur-md px-3 sm:px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[105px]">
+                            <div className="text-xl sm:text-2xl font-black text-sky-400 tabular-nums">{clraCompliancePct}%</div>
+                            <div className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">CLRA Setup</div>
                         </div>
                     </div>
                 </div>
 
                 {/* Action Buttons Row */}
-                <div className="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-white/10 flex-wrap">
+                <div className="relative z-10 flex items-center justify-between gap-3 mt-6 pt-4 border-t border-white/10 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
                         <button
                             type="button"
                             onClick={() => window.print()}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 transition-all"
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 transition-all cursor-pointer"
                             title="Print Sites Summary Directory"
                         >
                             <Printer size={14} /> Print Summary
@@ -448,17 +454,17 @@ const Sites = () => {
                     </div>
 
                     {canCreate && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                             <button
                                 onClick={() => setShowImportSites(true)}
-                                className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-sm"
+                                className="action-btn-pop inline-flex items-center gap-1.5 bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/35 text-emerald-100 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
                                 title="Bulk Import Sites from Excel"
                             >
                                 <Upload size={14} /> Import Sites (Excel)
                             </button>
                             <button
                                 onClick={() => { setEditingSite(null); setShowForm(true); }}
-                                className="inline-flex items-center gap-1.5 bg-primary-600 hover:bg-primary-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm btn-shimmer"
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                             >
                                 <Plus size={15} /> Add New Site
                             </button>
@@ -468,8 +474,8 @@ const Sites = () => {
             </div>
 
             {/* Filter & View Mode Bar */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+            <div className="enterprise-card p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 w-full md:flex-1 min-w-0">
                     <div className="relative flex-1">
                         <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
@@ -549,7 +555,7 @@ const Sites = () => {
                         return (
                             <div
                                 key={site.site_id}
-                                className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between overflow-hidden enterprise-card"
+                                className="enterprise-card card-glow-border flex flex-col justify-between overflow-hidden"
                             >
                                 <div className="p-5">
                                     {/* Card Top: Voltage Badge & Status */}
@@ -636,19 +642,19 @@ const Sites = () => {
                                             {canUpdate && (
                                                 <button
                                                     onClick={() => { setEditingSite(site); setShowForm(true); }}
-                                                    className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                    className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors action-btn-pop cursor-pointer"
                                                     title="Edit Site Details"
                                                 >
-                                                    <Edit size={14} />
+                                                    <Edit size={15} />
                                                 </button>
                                             )}
                                             {canDelete && (
                                                 <button
                                                     onClick={() => handleDelete(site.site_id)}
-                                                    className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                    className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors action-btn-pop cursor-pointer"
                                                     title="Delete Site"
                                                 >
-                                                    <Trash size={14} />
+                                                    <Trash size={15} />
                                                 </button>
                                             )}
                                         </div>
@@ -659,33 +665,76 @@ const Sites = () => {
                     })}
                 </div>
             ) : (
-                /* Detailed Compliance Table View */
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs text-slate-600">
-                            <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                                <tr>
-                                    <th className="py-3 px-4">Code</th>
-                                    <th className="py-3 px-4">Site Name & Voltage</th>
-                                    <th className="py-3 px-4">Location</th>
-                                    <th className="py-3 px-4">Principal Employer</th>
-                                    <th className="py-3 px-4">Labour License (CLRA)</th>
-                                    <th className="py-3 px-4">Status</th>
-                                    {(canUpdate || canDelete) && <th className="py-3 px-4 text-right">Actions</th>}
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {filteredSites.map(site => {
-                                    const volt = inferSiteVoltage(site);
-                                    return (
-                                        <tr key={site.site_id} className="hover:bg-slate-50/70 transition-colors">
-                                            <td className="py-3 px-4 font-mono font-bold text-slate-800">{site.site_code}</td>
-                                            <td className="py-3 px-4">
-                                                <div className="font-bold text-slate-900">{site.site_name}</div>
-                                                <span className={`inline-block mt-0.5 px-2 py-0.2 rounded-full text-[9px] font-bold border uppercase ${volt.color}`}>
-                                                    {volt.label}
-                                                </span>
-                                            </td>
+                /* Detailed Compliance Table View + Mobile Cards */
+                <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-3 md:hidden">
+                        {filteredSites.map((site) => {
+                            const volt = inferSiteVoltage(site);
+                            return (
+                                <div key={site.site_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <div className="text-[11px] font-mono text-slate-400 font-bold">{site.site_code}</div>
+                                            <div className="font-bold text-slate-900 text-sm">{site.site_name}</div>
+                                        </div>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                            site.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'
+                                        }`}>
+                                            {site.is_active ? 'Active' : 'Inactive'}
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${volt.color}`}>{volt.label}</span>
+                                        <span className="text-slate-600 font-medium">{site.city}, {site.state}</span>
+                                    </div>
+                                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                                        <Link to={`/dpr?siteId=${site.site_id}`} className="text-emerald-700 font-bold inline-flex items-center gap-1">
+                                            <ClipboardList size={13} /> DPRs
+                                        </Link>
+                                        <div className="flex items-center gap-1.5">
+                                            {canUpdate && (
+                                                <button onClick={() => { setEditingSite(site); setShowForm(true); }} className="p-1.5 text-slate-600 hover:text-blue-600 bg-slate-50 rounded-lg">
+                                                    <Edit size={14} />
+                                                </button>
+                                            )}
+                                            {canDelete && (
+                                                <button onClick={() => handleDelete(site.site_id)} className="p-1.5 text-slate-600 hover:text-red-600 bg-slate-50 rounded-lg">
+                                                    <Trash size={14} />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="hidden md:block enterprise-card overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs text-slate-600">
+                                <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th className="py-3 px-4">Code</th>
+                                        <th className="py-3 px-4">Site Name &amp; Voltage</th>
+                                        <th className="py-3 px-4">Location</th>
+                                        <th className="py-3 px-4">Principal Employer</th>
+                                        <th className="py-3 px-4">Labour License (CLRA)</th>
+                                        <th className="py-3 px-4">Status</th>
+                                        {(canUpdate || canDelete) && <th className="py-3 px-4 text-right">Actions</th>}
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {filteredSites.map(site => {
+                                        const volt = inferSiteVoltage(site);
+                                        return (
+                                            <tr key={site.site_id} className="table-row-luxury">
+                                                <td className="py-3 px-4 font-mono font-bold text-slate-800">{site.site_code}</td>
+                                                <td className="py-3 px-4">
+                                                    <div className="font-bold text-slate-900">{site.site_name}</div>
+                                                    <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase ${volt.color}`}>
+                                                        {volt.label}
+                                                    </span>
+                                                </td>
                                             <td className="py-3 px-4 text-slate-700">
                                                 <div>{site.city}, {site.state}</div>
                                                 {site.address && <div className="text-[10px] text-slate-400 truncate max-w-[180px]">{site.address}</div>}
@@ -739,6 +788,7 @@ const Sites = () => {
                                 })}
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 </div>
             )}

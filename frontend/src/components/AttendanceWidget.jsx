@@ -57,7 +57,7 @@ const formatDateShort = (log) => {
     return `${m[3]} ${months[idx] || m[2]}`;
 };
 
-const AttendanceWidget = () => {
+const AttendanceWidget = ({ embedded = false }) => {
     const [status, setStatus] = useState('LOADING'); // LOADING, CHECKED_IN, CHECKED_OUT
     const [sessionStartMs, setSessionStartMs] = useState(null);
     const [logs, setLogs] = useState([]);
@@ -292,7 +292,7 @@ const AttendanceWidget = () => {
     };
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 max-w-lg mx-auto">
+        <div className={`enterprise-card p-4 sm:p-6 ${embedded ? 'h-full w-full' : 'max-w-lg mx-auto'}`}>
             <div className="text-center mb-5">
                 <h2 className="text-lg sm:text-xl font-bold text-slate-800 flex items-center justify-center gap-2">
                     <Clock className="text-primary-600" size={20} />
