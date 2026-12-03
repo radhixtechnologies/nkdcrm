@@ -846,15 +846,17 @@ class DprService {
 
         const modeNorm = overrideMode ? String(overrideMode).trim().toUpperCase() : null;
         const validMode = modeNorm === 'LOCKED' || modeNorm === 'UNLOCKED' ? modeNorm : null;
+        const lockedAtVal = validMode ? new Date() : null;
+        const lockedByVal = validMode ? cleanInt(user?.userId) : null;
 
         await pool.query(`
             UPDATE daily_progress_reports SET
                 manual_lock_override = $1,
                 lock_note = $2,
-                locked_at = CASE WHEN $1 IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END,
-                locked_by = $3
-            WHERE dpr_id = $4
-        `, [validMode, lockNote ? String(lockNote).trim() : null, user?.userId || null, dprId]);
+                locked_at = $3,
+                locked_by = $4
+            WHERE dpr_id = $5
+        `, [validMode, lockNote ? String(lockNote).trim() : null, lockedAtVal, lockedByVal, dprId]);
 
         auditService.logAction({
             req,

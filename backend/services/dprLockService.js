@@ -68,128 +68,145 @@ const computeCutoffDate = (policy, istToday = getIstToday()) => {
 class DprLockService {
     constructor() {
         this.schemaReady = false;
+        this.schemaPromise = null;
         this.policyCache = null;
         this.policyCacheAt = 0;
     }
 
     async ensureSchema() {
         if (this.schemaReady) return;
-        await pool.query(`
-            CREATE TABLE IF NOT EXISTS dpr_lock_settings (
-                setting_id SERIAL PRIMARY KEY,
-                policy_key VARCHAR(50) UNIQUE NOT NULL,
-                enabled BOOLEAN NOT NULL DEFAULT TRUE,
-                lock_mode VARCHAR(30) NOT NULL DEFAULT 'DAYS',
-                lock_after_days INTEGER NOT NULL DEFAULT 30,
-                block_backdated_create BOOLEAN NOT NULL DEFAULT TRUE,
-                apply_to_trench_logs BOOLEAN NOT NULL DEFAULT TRUE,
-                apply_to_measurements BOOLEAN NOT NULL DEFAULT TRUE,
-                exempt_roles JSONB NOT NULL DEFAULT '["SUPER_ADMIN"]'::jsonb,
-                updated_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
-                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            INSERT INTO dpr_lock_settings (
-                policy_key, enabled, lock_mode, lock_after_days,
-                block_backdated_create, apply_to_trench_logs, apply_to_measurements, exempt_roles
-            ) VALUES (
-                $1, TRUE, 'DAYS', 30, TRUE, TRUE, TRUE, '["SUPER_ADMIN"]'::jsonb
-            )
-            ON CONFLICT (policy_key) DO NOTHING;
-            ALTER TABLE dpr_lock_settings ADD COLUMN IF NOT EXISTS rbac_site_mgr_approve_cleaned BOOLEAN NOT NULL DEFAULT FALSE;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS manual_lock_override VARCHAR(20) DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS lock_note TEXT DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS locked_at TIMESTAMP DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS locked_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approval_status VARCHAR(30);
-            UPDATE daily_progress_reports SET approval_status = 'APPROVED' WHERE approval_status IS NULL;
-            ALTER TABLE daily_progress_reports ALTER COLUMN approval_status SET DEFAULT 'PENDING_APPROVAL';
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS revision_no INTEGER NOT NULL DEFAULT 1;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS reapproval_required BOOLEAN NOT NULL DEFAULT FALSE;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approval_remarks TEXT DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS submitted_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMP DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approved_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS review_status VARCHAR(30) DEFAULT 'PENDING_REVIEW';
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_review_note TEXT DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_reviewed_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_reviewed_at TIMESTAMP DEFAULT NULL;
-            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_change_summary TEXT DEFAULT NULL;
+        if (this.schemaPromise) return this.schemaPromise;
 
-            CREATE TABLE IF NOT EXISTS dpr_reviews (
-                review_id SERIAL PRIMARY KEY,
-                dpr_id INTEGER NOT NULL REFERENCES daily_progress_reports(dpr_id) ON DELETE CASCADE,
-                reviewer_id INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
-                reviewer_name VARCHAR(180),
-                reviewer_role VARCHAR(60),
-                review_status VARCHAR(30) NOT NULL DEFAULT 'REVIEWED',
-                review_note TEXT NOT NULL,
-                revision_no INTEGER NOT NULL DEFAULT 1,
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            CREATE INDEX IF NOT EXISTS idx_dpr_reviews_dpr ON dpr_reviews(dpr_id, created_at DESC);
+        this.schemaPromise = (async () => {
+            try {
+                // Step 1: DDL statements without bind parameters (safe for node-postgres simple query protocol)
+                await pool.query(`
+                    CREATE TABLE IF NOT EXISTS dpr_lock_settings (
+                        setting_id SERIAL PRIMARY KEY,
+                        policy_key VARCHAR(50) UNIQUE NOT NULL,
+                        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                        lock_mode VARCHAR(30) NOT NULL DEFAULT 'DAYS',
+                        lock_after_days INTEGER NOT NULL DEFAULT 30,
+                        block_backdated_create BOOLEAN NOT NULL DEFAULT TRUE,
+                        apply_to_trench_logs BOOLEAN NOT NULL DEFAULT TRUE,
+                        apply_to_measurements BOOLEAN NOT NULL DEFAULT TRUE,
+                        exempt_roles JSONB NOT NULL DEFAULT '["SUPER_ADMIN"]'::jsonb,
+                        updated_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    ALTER TABLE dpr_lock_settings ADD COLUMN IF NOT EXISTS rbac_site_mgr_approve_cleaned BOOLEAN NOT NULL DEFAULT FALSE;
+                    ALTER TABLE dpr_lock_settings ADD COLUMN IF NOT EXISTS rbac_hr_admin_dpr_approve_set BOOLEAN NOT NULL DEFAULT FALSE;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS manual_lock_override VARCHAR(20) DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS lock_note TEXT DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS locked_at TIMESTAMP DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS locked_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approval_status VARCHAR(30);
+                    UPDATE daily_progress_reports SET approval_status = 'APPROVED' WHERE approval_status IS NULL;
+                    ALTER TABLE daily_progress_reports ALTER COLUMN approval_status SET DEFAULT 'PENDING_APPROVAL';
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS revision_no INTEGER NOT NULL DEFAULT 1;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS reapproval_required BOOLEAN NOT NULL DEFAULT FALSE;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approval_remarks TEXT DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS submitted_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMP DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approved_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS review_status VARCHAR(30) DEFAULT 'PENDING_REVIEW';
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_review_note TEXT DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_reviewed_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_reviewed_at TIMESTAMP DEFAULT NULL;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS last_change_summary TEXT DEFAULT NULL;
 
-            CREATE TABLE IF NOT EXISTS dpr_notifications (
-                notification_id SERIAL PRIMARY KEY,
-                dpr_id INTEGER REFERENCES daily_progress_reports(dpr_id) ON DELETE CASCADE,
-                site_id INTEGER REFERENCES sites(site_id) ON DELETE SET NULL,
-                report_no VARCHAR(100),
-                report_date DATE,
-                event_type VARCHAR(40) NOT NULL,
-                title VARCHAR(255) NOT NULL,
-                summary TEXT,
-                changed_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
-                actor_id INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
-                actor_name VARCHAR(180),
-                actor_role VARCHAR(60),
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            CREATE INDEX IF NOT EXISTS idx_dpr_notifications_created ON dpr_notifications(created_at DESC);
-            CREATE INDEX IF NOT EXISTS idx_dpr_notifications_dpr ON dpr_notifications(dpr_id);
+                    CREATE TABLE IF NOT EXISTS dpr_reviews (
+                        review_id SERIAL PRIMARY KEY,
+                        dpr_id INTEGER NOT NULL REFERENCES daily_progress_reports(dpr_id) ON DELETE CASCADE,
+                        reviewer_id INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+                        reviewer_name VARCHAR(180),
+                        reviewer_role VARCHAR(60),
+                        review_status VARCHAR(30) NOT NULL DEFAULT 'REVIEWED',
+                        review_note TEXT NOT NULL,
+                        revision_no INTEGER NOT NULL DEFAULT 1,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_dpr_reviews_dpr ON dpr_reviews(dpr_id, created_at DESC);
 
-            CREATE TABLE IF NOT EXISTS dpr_notification_reads (
-                read_id SERIAL PRIMARY KEY,
-                notification_id INTEGER NOT NULL REFERENCES dpr_notifications(notification_id) ON DELETE CASCADE,
-                user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-                read_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(notification_id, user_id)
-            );
-            CREATE INDEX IF NOT EXISTS idx_dpr_notif_reads_user ON dpr_notification_reads(user_id);
-            ALTER TABLE dpr_lock_settings ADD COLUMN IF NOT EXISTS rbac_hr_admin_dpr_approve_set BOOLEAN NOT NULL DEFAULT FALSE;
-        `, [POLICY_KEY]);
+                    CREATE TABLE IF NOT EXISTS dpr_notifications (
+                        notification_id SERIAL PRIMARY KEY,
+                        dpr_id INTEGER REFERENCES daily_progress_reports(dpr_id) ON DELETE CASCADE,
+                        site_id INTEGER REFERENCES sites(site_id) ON DELETE SET NULL,
+                        report_no VARCHAR(100),
+                        report_date DATE,
+                        event_type VARCHAR(40) NOT NULL,
+                        title VARCHAR(255) NOT NULL,
+                        summary TEXT,
+                        changed_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
+                        actor_id INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+                        actor_name VARCHAR(180),
+                        actor_role VARCHAR(60),
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_dpr_notifications_created ON dpr_notifications(created_at DESC);
+                    CREATE INDEX IF NOT EXISTS idx_dpr_notifications_dpr ON dpr_notifications(dpr_id);
 
-        // One-time cleanup: remove legacy SITE_MANAGER DPR approve & grant HR_ADMIN DPR approve (editable in Role Matrix anytime)
-        await pool.query(`
-            DO $$
-            BEGIN
-                IF EXISTS (
-                    SELECT 1 FROM dpr_lock_settings WHERE policy_key = '${POLICY_KEY}' AND rbac_site_mgr_approve_cleaned = FALSE
-                ) THEN
-                    UPDATE permissions p
-                    SET can_approve = FALSE
-                    FROM roles r, modules m
-                    WHERE p.role_id = r.role_id
-                      AND p.module_id = m.module_id
-                      AND r.role_code IN ('SITE_MANAGER', 'SAFETY_INCHARGE')
-                      AND m.module_code = 'DPR';
-                    UPDATE dpr_lock_settings SET rbac_site_mgr_approve_cleaned = TRUE WHERE policy_key = '${POLICY_KEY}';
-                END IF;
+                    CREATE TABLE IF NOT EXISTS dpr_notification_reads (
+                        read_id SERIAL PRIMARY KEY,
+                        notification_id INTEGER NOT NULL REFERENCES dpr_notifications(notification_id) ON DELETE CASCADE,
+                        user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                        read_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(notification_id, user_id)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_dpr_notif_reads_user ON dpr_notification_reads(user_id);
+                `);
 
-                IF EXISTS (
-                    SELECT 1 FROM dpr_lock_settings WHERE policy_key = '${POLICY_KEY}' AND rbac_hr_admin_dpr_approve_set = FALSE
-                ) THEN
-                    UPDATE permissions p
-                    SET can_approve = TRUE
-                    FROM roles r, modules m
-                    WHERE p.role_id = r.role_id
-                      AND p.module_id = m.module_id
-                      AND r.role_code = 'HR_ADMIN'
-                      AND m.module_code = 'DPR';
-                    UPDATE dpr_lock_settings SET rbac_hr_admin_dpr_approve_set = TRUE WHERE policy_key = '${POLICY_KEY}';
-                END IF;
-            END $$;
-        `);
-        this.schemaReady = true;
+                // Step 2: Single parameterized insert (extended query protocol safe)
+                await pool.query(`
+                    INSERT INTO dpr_lock_settings (
+                        policy_key, enabled, lock_mode, lock_after_days,
+                        block_backdated_create, apply_to_trench_logs, apply_to_measurements, exempt_roles
+                    ) VALUES (
+                        $1, TRUE, 'DAYS', 30, TRUE, TRUE, TRUE, '["SUPER_ADMIN"]'::jsonb
+                    )
+                    ON CONFLICT (policy_key) DO NOTHING
+                `, [POLICY_KEY]);
+
+                // Step 3: One-time cleanup — remove legacy SITE_MANAGER DPR approve & grant HR_ADMIN DPR approve (editable in Role Matrix anytime)
+                await pool.query(`
+                    DO $$
+                    BEGIN
+                        IF EXISTS (
+                            SELECT 1 FROM dpr_lock_settings WHERE policy_key = '${POLICY_KEY}' AND rbac_site_mgr_approve_cleaned = FALSE
+                        ) THEN
+                            UPDATE permissions p
+                            SET can_approve = FALSE
+                            FROM roles r, modules m
+                            WHERE p.role_id = r.role_id
+                              AND p.module_id = m.module_id
+                              AND r.role_code IN ('SITE_MANAGER', 'SAFETY_INCHARGE')
+                              AND m.module_code = 'DPR';
+                            UPDATE dpr_lock_settings SET rbac_site_mgr_approve_cleaned = TRUE WHERE policy_key = '${POLICY_KEY}';
+                        END IF;
+
+                        IF EXISTS (
+                            SELECT 1 FROM dpr_lock_settings WHERE policy_key = '${POLICY_KEY}' AND rbac_hr_admin_dpr_approve_set = FALSE
+                        ) THEN
+                            UPDATE permissions p
+                            SET can_approve = TRUE
+                            FROM roles r, modules m
+                            WHERE p.role_id = r.role_id
+                              AND p.module_id = m.module_id
+                              AND r.role_code = 'HR_ADMIN'
+                              AND m.module_code = 'DPR';
+                            UPDATE dpr_lock_settings SET rbac_hr_admin_dpr_approve_set = TRUE WHERE policy_key = '${POLICY_KEY}';
+                        END IF;
+                    END $$;
+                `);
+                this.schemaReady = true;
+            } catch (err) {
+                this.schemaPromise = null;
+                throw err;
+            }
+        })();
+
+        return this.schemaPromise;
     }
 
     normalizePolicyRow(row) {
