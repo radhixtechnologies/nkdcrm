@@ -5,6 +5,8 @@ const dprService = {
     getLockPolicy: () => api.get('/dpr/lock-policy'),
     updateLockPolicy: (data) => api.put('/dpr/lock-policy', data),
     toggleDprLock: (id, data) => api.patch(`/dpr/${id}/lock`, data),
+    approveDpr: (id, data = {}) => api.post(`/dpr/${id}/approve`, data),
+    rejectDpr: (id, data = {}) => api.post(`/dpr/${id}/reject`, data),
     getDprById: (id) => api.get(`/dpr/${id}`),
     createDpr: (data) => api.post('/dpr', data),
     updateDpr: (id, data) => api.put(`/dpr/${id}`, data),

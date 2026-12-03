@@ -3,6 +3,7 @@ const PDFDocument = require('pdfkit');
 const ExcelJS = require('exceljs');
 const fs = require('fs');
 const path = require('path');
+const { checkUserPermission } = require('../middleware/auth');
 const dprLockService = require('./dprLockService');
 const auditService = require('./auditService');
 
@@ -154,7 +155,7 @@ class DprService {
     /**
      * Get list of all DPRs with optional filters
      */
-    async getAllDprs({ site_id, search, start_date, end_date, user = null } = {}) {
+    async getAllDprs({ site_id, search, start_date, end_date, approval_status, user = null } = {}) {
         await this.ensureDprTable();
         const policy = await dprLockService.getPolicy();
         let query = `
@@ -179,16 +180,30 @@ class DprService {
                 d.manual_lock_override,
                 d.lock_note,
                 d.locked_at,
+                COALESCE(d.approval_status, 'APPROVED') AS approval_status,
+                COALESCE(d.revision_no, 1) AS revision_no,
+                COALESCE(d.reapproval_required, FALSE) AS reapproval_required,
+                d.approval_remarks,
+                d.submitted_by,
+                d.submitted_at,
+                d.approved_by,
+                d.approved_at,
                 d.created_by,
                 d.created_at,
                 d.updated_at,
                 s.site_name,
                 s.site_code,
                 s.city AS site_city,
-                u.email AS created_by_email
+                u.email AS created_by_email,
+                COALESCE(NULLIF(TRIM(se.full_name), ''), NULLIF(TRIM(CONCAT(se.first_name, ' ', se.last_name)), ''), su.email, u.email) AS submitted_by_name,
+                COALESCE(NULLIF(TRIM(ae.full_name), ''), NULLIF(TRIM(CONCAT(ae.first_name, ' ', ae.last_name)), ''), au.email) AS approved_by_name
             FROM daily_progress_reports d
             LEFT JOIN sites s ON d.site_id = s.site_id
             LEFT JOIN users u ON d.created_by = u.user_id
+            LEFT JOIN users su ON d.submitted_by = su.user_id
+            LEFT JOIN employees se ON su.employee_id = se.employee_id
+            LEFT JOIN users au ON d.approved_by = au.user_id
+            LEFT JOIN employees ae ON au.employee_id = ae.employee_id
             WHERE 1=1
         `;
         const params = [];
@@ -199,6 +214,11 @@ class DprService {
                 params.push(parsedSite);
                 query += ` AND d.site_id = $${params.length}`;
             }
+        }
+
+        if (approval_status && approval_status !== 'ALL') {
+            params.push(String(approval_status).trim().toUpperCase());
+            query += ` AND COALESCE(d.approval_status, 'APPROVED') = $${params.length}`;
         }
 
         if (search && String(search).trim() !== '') {
@@ -252,6 +272,14 @@ class DprService {
                 d.manual_lock_override,
                 d.lock_note,
                 d.locked_at,
+                COALESCE(d.approval_status, 'APPROVED') AS approval_status,
+                COALESCE(d.revision_no, 1) AS revision_no,
+                COALESCE(d.reapproval_required, FALSE) AS reapproval_required,
+                d.approval_remarks,
+                d.submitted_by,
+                d.submitted_at,
+                d.approved_by,
+                d.approved_at,
                 d.created_by,
                 d.created_at,
                 d.updated_at,
@@ -260,10 +288,16 @@ class DprService {
                 s.address AS site_address,
                 s.city AS site_city,
                 s.state AS site_state,
-                u.email AS created_by_email
+                u.email AS created_by_email,
+                COALESCE(NULLIF(TRIM(se.full_name), ''), NULLIF(TRIM(CONCAT(se.first_name, ' ', se.last_name)), ''), su.email, u.email) AS submitted_by_name,
+                COALESCE(NULLIF(TRIM(ae.full_name), ''), NULLIF(TRIM(CONCAT(ae.first_name, ' ', ae.last_name)), ''), au.email) AS approved_by_name
             FROM daily_progress_reports d
             LEFT JOIN sites s ON d.site_id = s.site_id
             LEFT JOIN users u ON d.created_by = u.user_id
+            LEFT JOIN users su ON d.submitted_by = su.user_id
+            LEFT JOIN employees se ON su.employee_id = se.employee_id
+            LEFT JOIN users au ON d.approved_by = au.user_id
+            LEFT JOIN employees ae ON au.employee_id = ae.employee_id
             WHERE d.dpr_id = $1
         `;
         const result = await pool.query(query, [cleanInt(id)]);
@@ -304,13 +338,18 @@ class DprService {
     async createDpr(data, userId = null, user = null, req = null) {
         await this.ensureDprTable();
         const finalReportDate = cleanDate(data.report_date) || getIstToday();
-        const policy = await dprLockService.assertEditable({
+        await dprLockService.assertEditable({
             recordDate: finalReportDate,
             user,
             actionLabel: 'create',
             scope: 'dpr',
             isCreate: true
         });
+
+        const isApprover = user ? await checkUserPermission(user, 'DPR', 'can_approve') : false;
+        const submitPendingFlag = Boolean(data.submit_for_approval);
+        const approvalStatus = (isApprover && !submitPendingFlag) ? 'APPROVED' : 'PENDING_APPROVAL';
+        const actorUserId = cleanInt(user?.userId ?? userId);
 
         const siteId = cleanInt(data.site_id);
         let reportNo = data.report_no && String(data.report_no).trim() !== ''
@@ -330,17 +369,16 @@ class DprService {
                 po_number, po_value, current_billing_value, billing_progress_pct,
                 start_date, completion_date,
                 today_activities, next_day_activities, show_stoppers, manpower_data, photos, excel_grid,
-                created_by
+                created_by, approval_status, revision_no, reapproval_required,
+                submitted_by, submitted_at, approved_by, approved_at
             ) VALUES (
                 $1, $2, $3, $4, $5,
                 $6, $7, $8, $9,
                 $10, $11,
                 $12, $13, $14, $15, $16, $17,
-                $18
-            ) RETURNING *,
-              TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date,
-              TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date,
-              TO_CHAR(completion_date, 'YYYY-MM-DD') AS completion_date
+                $18, $19, 1, FALSE,
+                $20, CURRENT_TIMESTAMP, $21, $22
+            ) RETURNING dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, site_id
         `;
 
         const values = [
@@ -361,7 +399,11 @@ class DprService {
             JSON.stringify(Array.isArray(data.manpower_data) ? data.manpower_data : []),
             JSON.stringify(Array.isArray(data.photos) ? data.photos : []),
             JSON.stringify(data.excel_grid && typeof data.excel_grid === 'object' ? data.excel_grid : null),
-            cleanInt(userId)
+            actorUserId,
+            approvalStatus,
+            actorUserId,
+            approvalStatus === 'APPROVED' ? actorUserId : null,
+            approvalStatus === 'APPROVED' ? new Date() : null
         ];
 
         try {
@@ -369,17 +411,14 @@ class DprService {
             const row = res.rows[0];
             auditService.logAction({
                 req,
-                userId,
+                userId: actorUserId,
                 action: 'CREATE',
                 module: 'DPR',
                 recordId: String(row.dpr_id),
                 recordTitle: `DPR ${row.report_no} (${row.report_date})`,
-                details: { site_id: row.site_id, report_date: row.report_date }
+                details: { site_id: row.site_id, report_date: row.report_date, approval_status: approvalStatus }
             }).catch(() => {});
-            return dprLockService.annotateRecord({
-                ...row,
-                manpower_total: computeManpowerTotal(row.manpower_data)
-            }, { dateField: 'report_date', user, policy });
+            return this.getDprById(row.dpr_id, user);
         } catch (err) {
             if (err.code === '23505') {
                 const dup = new Error(`DPR report number "${reportNo}" already exists`);
@@ -392,6 +431,8 @@ class DprService {
 
     /**
      * Update existing DPR
+     * Note: If an APPROVED DPR is updated by a non-approver (e.g. Site Incharge / Safety Incharge),
+     * it resets to PENDING_APPROVAL with reapproval_required = TRUE so it stays out of Site Folders until re-approved.
      */
     async updateDpr(id, data, user = null, req = null) {
         await this.ensureDprTable();
@@ -408,7 +449,7 @@ class DprService {
         const ex = existingRes.rows[0];
         const existingDateStr = ex.report_date_str || cleanDate(ex.report_date);
 
-        const policy = await dprLockService.assertEditable({
+        await dprLockService.assertEditable({
             recordDate: existingDateStr,
             manualOverride: ex.manual_lock_override,
             user,
@@ -426,6 +467,39 @@ class DprService {
                 scope: 'dpr',
                 isCreate: true
             });
+        }
+
+        const isApprover = user ? await checkUserPermission(user, 'DPR', 'can_approve') : false;
+        const actorUserId = cleanInt(user?.userId);
+        const prevStatus = String(ex.approval_status || 'APPROVED').toUpperCase();
+        const prevRev = parseInt(ex.revision_no, 10) || 1;
+
+        let nextApprovalStatus = prevStatus;
+        let nextReapprovalRequired = Boolean(ex.reapproval_required);
+        let nextRevisionNo = prevRev;
+        let nextSubmittedBy = ex.submitted_by;
+        let nextSubmittedAt = ex.submitted_at;
+        let nextApprovedBy = ex.approved_by;
+        let nextApprovedAt = ex.approved_at;
+        let nextApprovalRemarks = ex.approval_remarks;
+
+        if (!isApprover) {
+            nextApprovalStatus = 'PENDING_APPROVAL';
+            nextSubmittedBy = actorUserId || ex.submitted_by;
+            nextSubmittedAt = new Date();
+            nextApprovedBy = null;
+            nextApprovedAt = null;
+            if (prevStatus === 'APPROVED') {
+                nextReapprovalRequired = true;
+                nextRevisionNo = prevRev + 1;
+                nextApprovalRemarks = 'Edited after approval — requires Admin / Super Admin re-approval before returning to Site Folders';
+            } else if (prevStatus === 'REJECTED') {
+                nextRevisionNo = prevRev + 1;
+                nextApprovalRemarks = null;
+            }
+        } else if (prevStatus === 'APPROVED') {
+            nextApprovedBy = actorUserId || ex.approved_by;
+            nextApprovedAt = new Date();
         }
 
         const poValue = data.po_value !== undefined ? cleanNum(data.po_value, 0) : parseFloat(ex.po_value || 0);
@@ -458,12 +532,17 @@ class DprService {
                 manpower_data = $15,
                 photos = $16,
                 excel_grid = $17,
+                approval_status = $18,
+                revision_no = $19,
+                reapproval_required = $20,
+                submitted_by = $21,
+                submitted_at = $22,
+                approved_by = $23,
+                approved_at = $24,
+                approval_remarks = $25,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE dpr_id = $18
-            RETURNING *,
-              TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date,
-              TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date,
-              TO_CHAR(completion_date, 'YYYY-MM-DD') AS completion_date
+            WHERE dpr_id = $26
+            RETURNING dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, site_id
         `;
 
         const values = [
@@ -484,6 +563,14 @@ class DprService {
             JSON.stringify(data.manpower_data !== undefined ? (data.manpower_data || []) : (ex.manpower_data || [])),
             JSON.stringify(data.photos !== undefined ? (data.photos || []) : (ex.photos || [])),
             JSON.stringify(data.excel_grid !== undefined ? (data.excel_grid || null) : (ex.excel_grid || null)),
+            nextApprovalStatus,
+            nextRevisionNo,
+            nextReapprovalRequired,
+            nextSubmittedBy,
+            nextSubmittedAt,
+            nextApprovedBy,
+            nextApprovedAt,
+            nextApprovalRemarks,
             dprId
         ];
 
@@ -496,12 +583,15 @@ class DprService {
                 module: 'DPR',
                 recordId: String(row.dpr_id),
                 recordTitle: `DPR ${row.report_no} (${row.report_date})`,
-                details: { site_id: row.site_id, report_date: row.report_date }
+                details: {
+                    site_id: row.site_id,
+                    report_date: row.report_date,
+                    approval_status: nextApprovalStatus,
+                    revision_no: nextRevisionNo,
+                    reapproval_required: nextReapprovalRequired
+                }
             }).catch(() => {});
-            return dprLockService.annotateRecord({
-                ...row,
-                manpower_total: computeManpowerTotal(row.manpower_data)
-            }, { dateField: 'report_date', user, policy });
+            return this.getDprById(row.dpr_id, user);
         } catch (err) {
             if (err.code === '23505') {
                 const dup = new Error('DPR report number already exists');
@@ -510,6 +600,94 @@ class DprService {
             }
             throw err;
         }
+    }
+
+    /**
+     * Approve a pending DPR (Admin / Super Admin) so it enters Site Folders
+     */
+    async approveDpr(id, { remarks = null } = {}, user = null, req = null) {
+        await this.ensureDprTable();
+        const dprId = cleanInt(id);
+        const existingRes = await pool.query(
+            `SELECT dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, submitted_by, created_by, revision_no FROM daily_progress_reports WHERE dpr_id = $1`,
+            [dprId]
+        );
+        if (existingRes.rows.length === 0) {
+            const err = new Error('DPR record not found');
+            err.status = 404;
+            throw err;
+        }
+        const ex = existingRes.rows[0];
+        const isSuperAdmin = String(user?.roleCode || '').toUpperCase() === 'SUPER_ADMIN';
+        if (!isSuperAdmin && Number(ex.submitted_by || ex.created_by) === Number(user?.userId)) {
+            const err = new Error('Self-approval is not allowed. Please get this DPR approved by Admin or Super Admin.');
+            err.status = 403;
+            throw err;
+        }
+
+        await pool.query(`
+            UPDATE daily_progress_reports SET
+                approval_status = 'APPROVED',
+                reapproval_required = FALSE,
+                approved_by = $1,
+                approved_at = CURRENT_TIMESTAMP,
+                approval_remarks = $2,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE dpr_id = $3
+        `, [cleanInt(user?.userId), remarks ? String(remarks).trim() : null, dprId]);
+
+        auditService.logAction({
+            req,
+            action: 'APPROVE',
+            module: 'DPR',
+            recordId: String(dprId),
+            recordTitle: `DPR ${ex.report_no} (${ex.report_date})`,
+            details: { revision_no: ex.revision_no || 1, remarks: remarks || null }
+        }).catch(() => {});
+
+        return this.getDprById(dprId, user);
+    }
+
+    /**
+     * Reject / Send Back a DPR for revisions (Admin / Super Admin)
+     */
+    async rejectDpr(id, { remarks = null } = {}, user = null, req = null) {
+        await this.ensureDprTable();
+        const dprId = cleanInt(id);
+        const existingRes = await pool.query(
+            `SELECT dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, revision_no FROM daily_progress_reports WHERE dpr_id = $1`,
+            [dprId]
+        );
+        if (existingRes.rows.length === 0) {
+            const err = new Error('DPR record not found');
+            err.status = 404;
+            throw err;
+        }
+        const ex = existingRes.rows[0];
+        const finalRemark = remarks && String(remarks).trim()
+            ? String(remarks).trim()
+            : 'Changes requested by Admin / Super Admin';
+
+        await pool.query(`
+            UPDATE daily_progress_reports SET
+                approval_status = 'REJECTED',
+                approved_by = $1,
+                approved_at = CURRENT_TIMESTAMP,
+                approval_remarks = $2,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE dpr_id = $3
+        `, [cleanInt(user?.userId), finalRemark, dprId]);
+
+        auditService.logAction({
+            req,
+            action: 'REJECT',
+            module: 'DPR',
+            recordId: String(dprId),
+            recordTitle: `DPR ${ex.report_no} (${ex.report_date})`,
+            details: { revision_no: ex.revision_no || 1, remarks: finalRemark }
+        }).catch(() => {});
+
+        return this.getDprById(dprId, user);
     }
 
     /**
@@ -642,10 +820,12 @@ class DprService {
                 billing_progress_pct: last.billing_progress_pct ? parseFloat(last.billing_progress_pct) : 0,
                 start_date: last.start_date ? String(last.start_date).slice(0, 10) : '',
                 completion_date: last.completion_date ? String(last.completion_date).slice(0, 10) : '',
+                last_report_date: last.report_date ? String(last.report_date).slice(0, 10) : '',
                 suggested_report_no: nextReportNo,
                 nextReportNo: nextReportNo,
                 default_manpower: Array.isArray(last.manpower_data) && last.manpower_data.length > 0 ? last.manpower_data : null,
                 manpower_data: Array.isArray(last.manpower_data) && last.manpower_data.length > 0 ? last.manpower_data : null,
+                next_day_activities: Array.isArray(last.next_day_activities) ? last.next_day_activities : [],
                 excel_grid: last.excel_grid || site.excel_grid || null,
                 google_sheet_url: last.google_sheet_url || site.google_sheet_url || ''
             };
@@ -682,11 +862,11 @@ class DprService {
     async getSiteWiseArchive({ site_id, user = null } = {}) {
         await this.ensureDprTable();
         const policy = await dprLockService.getPolicy();
-        let whereClause = '';
+        let whereClause = `WHERE COALESCE(d.approval_status, 'APPROVED') = 'APPROVED'`;
         const params = [];
         if (site_id && site_id !== 'ALL') {
             params.push(cleanInt(site_id));
-            whereClause = `WHERE d.site_id = $1`;
+            whereClause += ` AND d.site_id = $1`;
         }
 
         const query = `
@@ -709,7 +889,10 @@ class DprService {
                 d.manpower_data,
                 d.photos,
                 d.manual_lock_override,
-                d.lock_note
+                d.lock_note,
+                COALESCE(d.approval_status, 'APPROVED') AS approval_status,
+                COALESCE(d.revision_no, 1) AS revision_no,
+                d.approved_at
             FROM daily_progress_reports d
             LEFT JOIN sites s ON d.site_id = s.site_id
             ${whereClause}

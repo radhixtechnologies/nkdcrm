@@ -62,10 +62,15 @@ const createEmptyForm = () => ({
 });
 
 const DPRReports = () => {
-    const { hasPermission } = useAuth();
+    const { hasPermission, getRoleCode } = useAuth();
+    const roleCode = getRoleCode();
     const canCreate = hasPermission('DPR', 'can_create');
     const canUpdate = hasPermission('DPR', 'can_update');
     const canDelete = hasPermission('DPR', 'can_delete');
+    const canApproveDpr = roleCode === 'SUPER_ADMIN' || (
+        hasPermission('DPR', 'can_approve') &&
+        !['SITE_MANAGER', 'SAFETY_INCHARGE', 'EMPLOYEE', 'CLIENT_LOGIN'].includes(roleCode)
+    );
     const canExport = hasPermission('DPR', 'can_export') || canCreate || canUpdate;
 
     const [activeMainTab, setActiveMainTab] = useState('dpr');
@@ -269,10 +274,22 @@ const DPRReports = () => {
 
             if (editingDpr) {
                 const res = await dprService.updateDpr(editingDpr.dpr_id, payload);
-                toast.success(`DPR ${res.data?.data?.report_no || ''} updated successfully!`);
+                const updated = res.data?.data || res.data;
+                if (updated) setSelectedDprForView(updated);
+                if (!canApproveDpr && editingDpr.approval_status === 'APPROVED') {
+                    toast.success(`DPR ${updated?.report_no || ''} updated & sent for Re-Approval before returning to Site Folders.`);
+                } else {
+                    toast.success(`DPR ${updated?.report_no || ''} updated successfully!`);
+                }
             } else {
                 const res = await dprService.createDpr(payload);
-                toast.success(`DPR ${res.data?.data?.report_no || 'Record'} created successfully!`);
+                const created = res.data?.data || res.data;
+                if (created) setSelectedDprForView(created);
+                toast.success(
+                    canApproveDpr
+                        ? `DPR ${created?.report_no || 'Record'} approved & added to Site Folders!`
+                        : `DPR ${created?.report_no || 'Record'} submitted for Admin approval!`
+                );
             }
             setShowDprModal(false);
             loadData();
@@ -280,6 +297,19 @@ const DPRReports = () => {
             toast.error(extractApiError(err, 'Failed to submit DPR'));
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleApproveActiveDpr = async (dpr) => {
+        if (!canApproveDpr || !dpr) return;
+        try {
+            const res = await dprService.approveDpr(dpr.dpr_id, {});
+            const updated = res.data?.data || res.data;
+            if (updated) setSelectedDprForView(updated);
+            toast.success(`DPR ${dpr.report_no} approved & moved to Official Site Folders!`);
+            loadData();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to approve DPR'));
         }
     };
 
@@ -537,6 +567,16 @@ const DPRReports = () => {
                                                                 <span className="font-mono font-bold text-primary-700 text-xs">
                                                                     {d.report_no}
                                                                 </span>
+                                                                {String(d.approval_status || 'APPROVED').toUpperCase() === 'PENDING_APPROVAL' && (
+                                                                    <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold">
+                                                                        {d.reapproval_required ? `Re-Approval #${d.revision_no || 2}` : 'Pending'}
+                                                                    </span>
+                                                                )}
+                                                                {String(d.approval_status || '').toUpperCase() === 'REJECTED' && (
+                                                                    <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold">
+                                                                        Rejected
+                                                                    </span>
+                                                                )}
                                                                 {d.is_locked && (
                                                                     <span
                                                                         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold"
@@ -623,6 +663,26 @@ const DPRReports = () => {
                                         </div>
 
                                         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                                            <span className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+                                                String(activeDpr.approval_status || 'APPROVED').toUpperCase() === 'APPROVED'
+                                                    ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                                                    : String(activeDpr.approval_status || '').toUpperCase() === 'REJECTED'
+                                                        ? 'bg-rose-500/20 border-rose-400/40 text-rose-200'
+                                                        : 'bg-amber-500/20 border-amber-400/40 text-amber-200'
+                                            }`}>
+                                                {String(activeDpr.approval_status || 'APPROVED').toUpperCase() === 'APPROVED'
+                                                    ? 'Approved • In Site Folder'
+                                                    : (activeDpr.reapproval_required ? `Re-Edit Pending (Rev #${activeDpr.revision_no || 2})` : activeDpr.approval_status)}
+                                            </span>
+                                            {canApproveDpr && String(activeDpr.approval_status || 'APPROVED').toUpperCase() !== 'APPROVED' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleApproveActiveDpr(activeDpr)}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-colors cursor-pointer"
+                                                >
+                                                    <CheckCircle2 size={14} /> Approve
+                                                </button>
+                                            )}
                                             {activeDpr.is_locked && (
                                                 <span
                                                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold"

@@ -95,11 +95,41 @@ class DprLockService {
                 $1, TRUE, 'DAYS', 30, TRUE, TRUE, TRUE, '["SUPER_ADMIN"]'::jsonb
             )
             ON CONFLICT (policy_key) DO NOTHING;
+            ALTER TABLE dpr_lock_settings ADD COLUMN IF NOT EXISTS rbac_site_mgr_approve_cleaned BOOLEAN NOT NULL DEFAULT FALSE;
             ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS manual_lock_override VARCHAR(20) DEFAULT NULL;
             ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS lock_note TEXT DEFAULT NULL;
             ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS locked_at TIMESTAMP DEFAULT NULL;
             ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS locked_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approval_status VARCHAR(30);
+            UPDATE daily_progress_reports SET approval_status = 'APPROVED' WHERE approval_status IS NULL;
+            ALTER TABLE daily_progress_reports ALTER COLUMN approval_status SET DEFAULT 'PENDING_APPROVAL';
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS revision_no INTEGER NOT NULL DEFAULT 1;
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS reapproval_required BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approval_remarks TEXT DEFAULT NULL;
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS submitted_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMP DEFAULT NULL;
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approved_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+            ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP DEFAULT NULL;
         `, [POLICY_KEY]);
+
+        // One-time cleanup: ensure SITE_MANAGER & SAFETY_INCHARGE don't hold legacy auto-seeded can_approve on DPR
+        await pool.query(`
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM dpr_lock_settings WHERE policy_key = '${POLICY_KEY}' AND rbac_site_mgr_approve_cleaned = FALSE
+                ) THEN
+                    UPDATE permissions p
+                    SET can_approve = FALSE
+                    FROM roles r, modules m
+                    WHERE p.role_id = r.role_id
+                      AND p.module_id = m.module_id
+                      AND r.role_code IN ('SITE_MANAGER', 'SAFETY_INCHARGE')
+                      AND m.module_code = 'DPR';
+                    UPDATE dpr_lock_settings SET rbac_site_mgr_approve_cleaned = TRUE WHERE policy_key = '${POLICY_KEY}';
+                END IF;
+            END $$;
+        `);
         this.schemaReady = true;
     }
 

@@ -2531,8 +2531,8 @@ router.get('/ai/compliance-prediction', requireAnyPermission('REPORTS.can_view',
 // ==========================================
 router.get('/dpr', requirePermission('DPR', 'can_view'), async (req, res, next) => {
     try {
-        const { site_id, search, start_date, end_date } = req.query;
-        return sendData(res, await dprService.getAllDprs({ site_id, search, start_date, end_date, user: req.user }));
+        const { site_id, search, start_date, end_date, approval_status } = req.query;
+        return sendData(res, await dprService.getAllDprs({ site_id, search, start_date, end_date, approval_status, user: req.user }));
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2648,6 +2648,20 @@ router.patch('/dpr/:id(\\d+)/lock', requireRole('SUPER_ADMIN'), async (req, res,
     try {
         const { overrideMode, lockNote } = req.body || {};
         return sendData(res, await dprService.toggleDprLock(req.params.id, { overrideMode, lockNote }, req.user, req));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/dpr/:id(\\d+)/approve', requirePermission('DPR', 'can_approve'), async (req, res, next) => {
+    try {
+        const { remarks } = req.body || {};
+        return sendData(res, await dprService.approveDpr(req.params.id, { remarks }, req.user, req));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/dpr/:id(\\d+)/reject', requirePermission('DPR', 'can_approve'), async (req, res, next) => {
+    try {
+        const { remarks } = req.body || {};
+        return sendData(res, await dprService.rejectDpr(req.params.id, { remarks }, req.user, req));
     } catch (error) { return sendError(next, error); }
 });
 

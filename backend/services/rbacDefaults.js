@@ -89,7 +89,7 @@ const ROLE_PERMISSION_MATRIX = {
         SITES: perm('U'),
         EMPLOYEES: perm(''),
         LEAVES: perm('CA'),
-        DPR: perm('CUDAE'),
+        DPR: perm('CUDE'),
         PROCUREMENT: perm('CUE'),
         ASSETS: perm('CU'),
         VENDORS: perm('U')

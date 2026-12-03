@@ -4,7 +4,8 @@ import {
     Search, Download, Building2, CheckCircle2, Clock, Trash2, Edit2, X,
     Phone, Mail, MapPin, Users, Droplets, Activity, ExternalLink,
     Folder, FolderOpen, Calendar, Image as ImageIcon, FileSpreadsheet,
-    ChevronRight, ChevronDown, Sparkles, UploadCloud, Eye, Lock, Unlock, ShieldCheck
+    ChevronRight, ChevronDown, Sparkles, UploadCloud, Eye, Lock, Unlock,
+    ShieldCheck, Copy, XCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import siteOperationsService from '../services/siteOperationsService';
@@ -33,6 +34,60 @@ const formatIstDate = (d) => {
         month: 'short',
         year: 'numeric'
     });
+};
+
+const addDaysToDateStr = (dateStr, offsetDays = 1) => {
+    const clean = dateStr ? String(dateStr).slice(0, 10) : getIstToday();
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+    if (!match) return getIstToday();
+    const ms = Date.UTC(parseInt(match[1], 10), parseInt(match[2], 10) - 1, parseInt(match[3], 10)) + offsetDays * 86400000;
+    return new Date(ms).toISOString().slice(0, 10);
+};
+
+const getDateBadgeParts = (dateStr) => {
+    const clean = dateStr ? String(dateStr).slice(0, 10) : '';
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+    if (!match) return { day: '—', month: '', year: '' };
+    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    return {
+        day: match[3],
+        month: months[parseInt(match[2], 10) - 1] || match[2],
+        year: match[1]
+    };
+};
+
+const getApprovalBadgeMeta = (dpr) => {
+    const status = String(dpr?.approval_status || 'APPROVED').toUpperCase();
+    if (status === 'APPROVED') {
+        return {
+            status,
+            label: 'Approved • In Site Folder',
+            shortLabel: 'Approved',
+            cls: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        };
+    }
+    if (status === 'REJECTED') {
+        return {
+            status,
+            label: 'Changes Requested',
+            shortLabel: 'Rejected',
+            cls: 'bg-rose-50 text-rose-700 border-rose-200'
+        };
+    }
+    if (dpr?.reapproval_required) {
+        return {
+            status,
+            label: `Re-Edit Pending Approval (Rev #${dpr?.revision_no || 2})`,
+            shortLabel: `Re-Approval (Rev #${dpr?.revision_no || 2})`,
+            cls: 'bg-orange-50 text-orange-800 border-orange-300'
+        };
+    }
+    return {
+        status,
+        label: 'Pending Admin Approval',
+        shortLabel: 'Pending Approval',
+        cls: 'bg-amber-50 text-amber-800 border-amber-300'
+    };
 };
 
 const DEFAULT_MANPOWER = [
@@ -116,16 +171,23 @@ const createEmptyToolForm = (siteId = '') => ({
 
 const DPRManagementHub = () => {
     const { hasPermission, getRoleCode } = useAuth();
-    const isSuperAdmin = getRoleCode() === 'SUPER_ADMIN';
+    const roleCode = getRoleCode();
+    const isSuperAdmin = roleCode === 'SUPER_ADMIN';
     const canCreate = hasPermission('DPR', 'can_create');
     const canUpdate = hasPermission('DPR', 'can_update');
     const canDelete = hasPermission('DPR', 'can_delete');
+    const canApproveDpr = isSuperAdmin || (
+        hasPermission('DPR', 'can_approve') &&
+        !['SITE_MANAGER', 'SAFETY_INCHARGE', 'EMPLOYEE', 'CLIENT_LOGIN'].includes(roleCode)
+    );
     const canExport = hasPermission('DPR', 'can_export') || canCreate || canUpdate;
     const canUpdateVendorScope = canUpdate || hasPermission('VENDORS', 'can_update');
     const canDeleteVendor = canDelete || hasPermission('VENDORS', 'can_delete');
 
     const [activeTab, setActiveTab] = useState('dpr');
     const [dprSubTab, setDprSubTab] = useState('reports');
+    const [dprStatusFilter, setDprStatusFilter] = useState('ALL');
+    const [dprDateFilter, setDprDateFilter] = useState('');
     const [sites, setSites] = useState([]);
     const [selectedSiteId, setSelectedSiteId] = useState('ALL');
     const [stats, setStats] = useState(null);
@@ -134,6 +196,9 @@ const DPRManagementHub = () => {
     const [lockPolicy, setLockPolicy] = useState(null);
     const [showLockPolicyModal, setShowLockPolicyModal] = useState(false);
     const [togglingLockId, setTogglingLockId] = useState(null);
+    const [processingApprovalId, setProcessingApprovalId] = useState(null);
+    const [rejectModalDpr, setRejectModalDpr] = useState(null);
+    const [rejectRemarks, setRejectRemarks] = useState('');
 
     // Module 1: DPR State
     const [dprs, setDprs] = useState([]);
@@ -527,11 +592,25 @@ const DPRManagementHub = () => {
                 excel_grid: dprForm.excel_grid || null
             };
             if (editingDpr) {
-                await dprService.updateDpr(editingDpr.dpr_id, payload);
-                toast.success('DPR Updated Successfully!');
+                const res = await dprService.updateDpr(editingDpr.dpr_id, payload);
+                const updated = res.data?.data || res.data;
+                if (updated) setSelectedDprForView(updated);
+                if (!canApproveDpr && editingDpr.approval_status === 'APPROVED') {
+                    toast.success('DPR updated & sent for Admin/Super Admin Re-Approval! It will enter Site Folders once approved.');
+                } else if (!canApproveDpr) {
+                    toast.success('DPR updated — awaiting Admin / Super Admin approval.');
+                } else {
+                    toast.success('DPR Updated Successfully!');
+                }
             } else {
-                await dprService.createDpr(payload);
-                toast.success('DPR Created Successfully!');
+                const res = await dprService.createDpr(payload);
+                const created = res.data?.data || res.data;
+                if (created) setSelectedDprForView(created);
+                if (!canApproveDpr) {
+                    toast.success('DPR submitted for Admin / Super Admin approval!');
+                } else {
+                    toast.success('DPR Approved & Added to Site Folders!');
+                }
             }
             setShowDprModal(false);
             loadDprs();
@@ -541,6 +620,116 @@ const DPRManagementHub = () => {
             toast.error(extractApiError(err, 'Failed to save DPR'));
         } finally {
             setSavingDpr(false);
+        }
+    };
+
+    const openNextDayDpr = async (baseDpr, e) => {
+        if (e) e.stopPropagation();
+        if (!canCreate || !baseDpr) return;
+        const targetDate = addDaysToDateStr(baseDpr.report_date, 1);
+
+        // If a DPR already exists on that site & target date, open it cleanly for continued editing
+        const existingSameDay = dprs.find(
+            (d) => String(d.site_id) === String(baseDpr.site_id) && String(d.report_date).slice(0, 10) === targetDate
+        );
+        if (existingSameDay) {
+            setSelectedDprForView(existingSameDay);
+            if (canUpdate && existingSameDay.can_modify !== false) {
+                toast.success(`Opening existing DPR (${existingSameDay.report_no}) for ${formatIstDate(targetDate)}`);
+                openEditDpr(existingSameDay);
+            } else {
+                toast.error(existingSameDay.lock_reason || `DPR ${existingSameDay.report_no} (${formatIstDate(targetDate)}) is locked (View Only).`);
+            }
+            return;
+        }
+
+        setEditingDpr(null);
+        setShowMasterDetails(false);
+
+        let nextReportNo = '';
+        try {
+            const tmplRes = await dprService.getSiteTemplate(baseDpr.site_id);
+            const tmpl = tmplRes.data?.data || tmplRes.data;
+            nextReportNo = tmpl?.nextReportNo || '';
+        } catch {
+            nextReportNo = '';
+        }
+
+        const carriedActivities = Array.isArray(baseDpr.next_day_activities)
+            ? baseDpr.next_day_activities.filter((a) => String(a?.description || '').trim()).map((a, idx) => ({
+                id: idx + 1,
+                description: a.description,
+                status: 'in_progress',
+                dependencies: a.dependencies || 'NKD',
+                photo_ref: ''
+            }))
+            : [];
+
+        setDprForm({
+            site_id: baseDpr.site_id ? String(baseDpr.site_id) : '',
+            report_no: nextReportNo || '',
+            report_date: targetDate,
+            client_name: baseDpr.client_name || '',
+            po_number: baseDpr.po_number || '',
+            po_value: baseDpr.po_value ?? '',
+            billing_progress_pct: baseDpr.billing_progress_pct ?? 0,
+            start_date: baseDpr.start_date ? String(baseDpr.start_date).slice(0, 10) : '',
+            completion_date: baseDpr.completion_date ? String(baseDpr.completion_date).slice(0, 10) : '',
+            today_activities: carriedActivities.length > 0
+                ? carriedActivities
+                : [{ id: 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }],
+            next_day_activities: [{ id: 1, description: '', dependencies: '' }],
+            show_stoppers: [],
+            manpower_data: Array.isArray(baseDpr.manpower_data) && baseDpr.manpower_data.length > 0
+                ? baseDpr.manpower_data.map((m) => ({ ...m }))
+                : DEFAULT_MANPOWER.map((m) => ({ ...m })),
+            photos: [],
+            excel_grid: baseDpr.excel_grid || null
+        });
+        toast.success(`Next-day DPR (${formatIstDate(targetDate)}) pre-filled from ${baseDpr.report_no}!`);
+        setShowDprModal(true);
+    };
+
+    const handleApproveDpr = async (dpr) => {
+        if (!canApproveDpr || !dpr) return;
+        setProcessingApprovalId(dpr.dpr_id);
+        try {
+            const res = await dprService.approveDpr(dpr.dpr_id, {});
+            const updated = res.data?.data || res.data;
+            toast.success(`DPR ${dpr.report_no} Approved & Moved to Official Site Folders!`);
+            if (selectedDprForView?.dpr_id === dpr.dpr_id && updated) {
+                setSelectedDprForView(updated);
+            }
+            loadDprs();
+            loadArchive();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to approve DPR'));
+        } finally {
+            setProcessingApprovalId(null);
+        }
+    };
+
+    const handleRejectDprSubmit = async (e) => {
+        e.preventDefault();
+        if (!canApproveDpr || !rejectModalDpr) return;
+        setProcessingApprovalId(rejectModalDpr.dpr_id);
+        try {
+            const res = await dprService.rejectDpr(rejectModalDpr.dpr_id, {
+                remarks: rejectRemarks.trim() || 'Please revise details and re-submit for approval'
+            });
+            const updated = res.data?.data || res.data;
+            toast.success(`DPR ${rejectModalDpr.report_no} sent back for changes`);
+            if (selectedDprForView?.dpr_id === rejectModalDpr.dpr_id && updated) {
+                setSelectedDprForView(updated);
+            }
+            setRejectModalDpr(null);
+            setRejectRemarks('');
+            loadDprs();
+            loadArchive();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to send back DPR'));
+        } finally {
+            setProcessingApprovalId(null);
         }
     };
 
@@ -1209,12 +1398,40 @@ const DPRManagementHub = () => {
                     <div className="flex flex-wrap gap-2">
                         <button
                             type="button"
-                            onClick={() => setDprSubTab('reports')}
+                            onClick={() => {
+                                setDprSubTab('reports');
+                                setDprStatusFilter('ALL');
+                            }}
                             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                                dprSubTab === 'reports' ? 'bg-primary-600 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                                dprSubTab === 'reports' && dprStatusFilter !== 'PENDING_APPROVAL'
+                                    ? 'bg-primary-600 text-white shadow-sm'
+                                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
                             }`}
                         >
-                            Daily Site Progress Reports
+                            Date-Wise Daily DPRs ({dprs.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setDprSubTab('reports');
+                                setDprStatusFilter('PENDING_APPROVAL');
+                            }}
+                            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                                dprSubTab === 'reports' && dprStatusFilter === 'PENDING_APPROVAL'
+                                    ? 'bg-amber-600 text-white shadow-sm'
+                                    : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                            }`}
+                            title="DPRs awaiting Admin / Super Admin Approval (New or Re-Edited)"
+                        >
+                            <Clock size={15} />
+                            <span>Pending Approvals</span>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                                dprSubTab === 'reports' && dprStatusFilter === 'PENDING_APPROVAL'
+                                    ? 'bg-white/25 text-white'
+                                    : 'bg-amber-600 text-white'
+                            }`}>
+                                {dprs.filter((d) => String(d.approval_status || 'APPROVED').toUpperCase() === 'PENDING_APPROVAL').length}
+                            </span>
                         </button>
                         <button
                             type="button"
@@ -1235,9 +1452,10 @@ const DPRManagementHub = () => {
                             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                                 dprSubTab === 'archive' ? 'bg-primary-600 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
                             }`}
+                            title="Approved DPRs only — organized by Site and Month"
                         >
                             <Folder size={16} />
-                            Site Folders (Backdate Archive)
+                            Site Folders (Approved Only)
                         </button>
                         <button
                             type="button"
@@ -1314,60 +1532,143 @@ const DPRManagementHub = () => {
                     )}
 
                     {dprSubTab === 'reports' ? (
+                        (() => {
+                            const visibleDprs = dprs.filter((item) => {
+                                const st = String(item.approval_status || 'APPROVED').toUpperCase();
+                                if (dprStatusFilter !== 'ALL' && st !== dprStatusFilter) return false;
+                                if (dprDateFilter && String(item.report_date || '').slice(0, 10) !== dprDateFilter) return false;
+                                return true;
+                            });
+                            return (
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            {/* Left List */}
+                            {/* Left List — Date-Wise DPR Log */}
                             <div className="lg:col-span-1 space-y-3">
-                                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-                                    <div className="flex justify-between items-center mb-3">
-                                        <h3 className="font-bold text-slate-800 text-sm">Site DPR History</h3>
-                                        <span className="text-xs text-slate-400 font-semibold">{dprs.length} reports</span>
+                                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                                    <div className="flex justify-between items-center">
+                                        <div>
+                                            <h3 className="font-bold text-slate-800 text-sm">Date-Wise DPR Tracker</h3>
+                                            <p className="text-[11px] text-slate-400">Kis date me kaunsa DPR fill hua</p>
+                                        </div>
+                                        <span className="text-xs text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded-full">
+                                            {visibleDprs.length} / {dprs.length}
+                                        </span>
                                     </div>
+
+                                    {/* Date & Status Quick Filters */}
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <div className="flex items-center gap-1 flex-1 min-w-[140px]">
+                                            <Calendar size={13} className="text-slate-400 shrink-0" />
+                                            <input
+                                                type="date"
+                                                value={dprDateFilter}
+                                                onChange={(e) => setDprDateFilter(e.target.value)}
+                                                className="w-full text-xs border border-slate-200 rounded-lg px-2 py-1 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                                                title="Filter by DPR Date"
+                                            />
+                                            {dprDateFilter && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDprDateFilter('')}
+                                                    className="text-[10px] font-bold text-slate-500 hover:text-slate-800 px-1.5 py-1 rounded bg-slate-100 cursor-pointer"
+                                                >
+                                                    Clear
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-1">
+                                        {[
+                                            { key: 'ALL', label: 'All' },
+                                            { key: 'PENDING_APPROVAL', label: 'Pending' },
+                                            { key: 'APPROVED', label: 'Approved' },
+                                            { key: 'REJECTED', label: 'Rejected' }
+                                        ].map((f) => (
+                                            <button
+                                                key={f.key}
+                                                type="button"
+                                                onClick={() => setDprStatusFilter(f.key)}
+                                                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                                                    dprStatusFilter === f.key
+                                                        ? 'bg-slate-900 text-white border-slate-900'
+                                                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                                }`}
+                                            >
+                                                {f.label}
+                                            </button>
+                                        ))}
+                                    </div>
+
                                     <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
                                         {loading ? (
                                             <p className="text-slate-400 text-xs py-8 text-center">Loading DPR reports...</p>
-                                        ) : dprs.length === 0 ? (
-                                            <p className="text-slate-400 text-xs py-8 text-center">No DPR records found.</p>
+                                        ) : visibleDprs.length === 0 ? (
+                                            <p className="text-slate-400 text-xs py-8 text-center">No DPR records match the selected date/status filter.</p>
                                         ) : (
-                                            dprs.map((item) => {
+                                            visibleDprs.map((item) => {
                                                 const itemManpower = item.manpower_total ?? (item.manpower_data || []).reduce((s, m) => s + (parseInt(m.available, 10) || 0), 0);
                                                 const itemEditable = canUpdate && item.can_modify !== false;
                                                 const itemDeletable = canDelete && item.can_modify !== false;
+                                                const dateBadge = getDateBadgeParts(item.report_date);
+                                                const appMeta = getApprovalBadgeMeta(item);
                                                 return (
                                                     <div
                                                         key={item.dpr_id}
                                                         onClick={() => setSelectedDprForView(item)}
-                                                        className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                                        className={`p-3 rounded-xl border transition-all cursor-pointer ${
                                                             selectedDprForView?.dpr_id === item.dpr_id
                                                                 ? 'border-primary-500 bg-primary-50/50 shadow-xs ring-1 ring-primary-500/20'
                                                                 : 'border-slate-200 bg-white hover:border-slate-300'
                                                         }`}
                                                     >
-                                                        <div className="flex items-center justify-between gap-2">
-                                                            <div className="flex items-center gap-1.5 min-w-0">
-                                                                <span className="font-bold text-sm text-slate-900 truncate">{item.report_no}</span>
-                                                                {item.is_locked && (
-                                                                    <span
-                                                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold shrink-0"
-                                                                        title={item.lock_reason || 'Old DPR Locked (View Only)'}
-                                                                    >
-                                                                        <Lock size={10} /> Locked
-                                                                    </span>
-                                                                )}
+                                                        <div className="flex items-start gap-2.5">
+                                                            {/* Prominent Calendar Date Chip */}
+                                                            <div className="w-11 rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center py-1.5 px-1 shrink-0 shadow-2xs">
+                                                                <span className="text-[9px] font-bold text-emerald-300 leading-none">{dateBadge.month}</span>
+                                                                <span className="text-sm font-black leading-tight">{dateBadge.day}</span>
+                                                                <span className="text-[8px] text-slate-300 leading-none">{dateBadge.year}</span>
                                                             </div>
-                                                            <span className="text-xs font-semibold text-primary-600 bg-primary-50 px-2 py-0.5 rounded shrink-0">
-                                                                {formatIstDate(item.report_date)}
-                                                            </span>
+
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="flex items-center justify-between gap-1">
+                                                                    <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">{item.report_no}</span>
+                                                                    {item.is_locked && (
+                                                                        <span
+                                                                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-bold shrink-0"
+                                                                            title={item.lock_reason || 'Old DPR Locked (View Only)'}
+                                                                        >
+                                                                            <Lock size={9} /> Locked
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                                <p className="text-[11px] text-slate-500 truncate mt-0.5">{item.site_name || item.client_name}</p>
+                                                                <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                                                                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-bold ${appMeta.cls}`}>
+                                                                        {appMeta.status === 'APPROVED' ? <CheckCircle2 size={9} /> : appMeta.status === 'REJECTED' ? <XCircle size={9} /> : <Clock size={9} />}
+                                                                        {appMeta.shortLabel}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
                                                         </div>
-                                                        <p className="text-xs text-slate-500 mt-1 truncate">{item.site_name || item.client_name}</p>
-                                                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-400">
-                                                            <span>Billing: {item.billing_progress_pct || 0}%</span>
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="text-emerald-600 font-medium">Manpower: {itemManpower}</span>
+
+                                                        <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+                                                            <span className="text-emerald-600 font-semibold">Manpower: {itemManpower}</span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                {canCreate && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={(e) => openNextDayDpr(item, e)}
+                                                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-[10px] border border-sky-200 cursor-pointer"
+                                                                        title={`Prepare Next Day DPR (${addDaysToDateStr(item.report_date, 1)})`}
+                                                                    >
+                                                                        <Copy size={10} /> Next Day
+                                                                    </button>
+                                                                )}
                                                                 {itemEditable && (
                                                                     <button
                                                                         type="button"
                                                                         onClick={(e) => openEditDpr(item, e)}
-                                                                        className="text-slate-400 hover:text-primary-600 p-0.5"
+                                                                        className="text-slate-400 hover:text-primary-600 p-0.5 cursor-pointer"
                                                                         title="Edit DPR"
                                                                     >
                                                                         <Edit2 size={12} />
@@ -1377,7 +1678,7 @@ const DPRManagementHub = () => {
                                                                     <button
                                                                         type="button"
                                                                         onClick={(e) => handleDeleteDpr(item.dpr_id, e, item)}
-                                                                        className="text-slate-400 hover:text-rose-600 p-0.5"
+                                                                        className="text-slate-400 hover:text-rose-600 p-0.5 cursor-pointer"
                                                                         title="Delete DPR"
                                                                     >
                                                                         <Trash2 size={12} />
@@ -1409,6 +1710,15 @@ const DPRManagementHub = () => {
                                                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                                                         {formatIstDate(selectedDprForView.report_date)}
                                                     </span>
+                                                    {(() => {
+                                                        const meta = getApprovalBadgeMeta(selectedDprForView);
+                                                        return (
+                                                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${meta.cls}`}>
+                                                                {meta.status === 'APPROVED' ? <CheckCircle2 size={12} /> : meta.status === 'REJECTED' ? <XCircle size={12} /> : <Clock size={12} />}
+                                                                {meta.label}
+                                                            </span>
+                                                        );
+                                                    })()}
                                                     {selectedDprForView.is_locked && (
                                                         <span
                                                             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300"
@@ -1421,10 +1731,52 @@ const DPRManagementHub = () => {
                                                 </div>
                                                 <p className="text-xs text-slate-500 mt-1">
                                                     End Client: <strong className="text-slate-800">{selectedDprForView.client_name || 'N/A'}</strong> | Site: <strong className="text-slate-800">{selectedDprForView.site_name || 'N/A'}</strong>
+                                                    {selectedDprForView.submitted_by_name && (
+                                                        <> • Submitted by: <strong className="text-slate-700">{selectedDprForView.submitted_by_name}</strong></>
+                                                    )}
                                                 </p>
                                             </div>
 
                                             <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                                                {canApproveDpr && String(selectedDprForView.approval_status || 'APPROVED').toUpperCase() !== 'APPROVED' && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            disabled={processingApprovalId === selectedDprForView.dpr_id}
+                                                            onClick={() => handleApproveDpr(selectedDprForView)}
+                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                                                            title="Approve DPR and move it into Official Site Folders"
+                                                        >
+                                                            <CheckCircle2 size={14} />
+                                                            {processingApprovalId === selectedDprForView.dpr_id
+                                                                ? 'Approving...'
+                                                                : (selectedDprForView.reapproval_required ? 'Re-Approve -> Site Folder' : 'Approve -> Site Folder')}
+                                                        </button>
+                                                        {String(selectedDprForView.approval_status || '').toUpperCase() !== 'REJECTED' && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={processingApprovalId === selectedDprForView.dpr_id}
+                                                                onClick={() => {
+                                                                    setRejectModalDpr(selectedDprForView);
+                                                                    setRejectRemarks('');
+                                                                }}
+                                                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+                                                            >
+                                                                <XCircle size={14} /> Request Changes
+                                                            </button>
+                                                        )}
+                                                    </>
+                                                )}
+                                                {canCreate && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => openNextDayDpr(selectedDprForView, e)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold cursor-pointer"
+                                                        title={`Fill Next Day DPR (${addDaysToDateStr(selectedDprForView.report_date, 1)}) carrying forward details & planned activities`}
+                                                    >
+                                                        <Copy size={14} /> + Next Day DPR
+                                                    </button>
+                                                )}
                                                 {isSuperAdmin && (
                                                     <button
                                                         type="button"
@@ -1474,6 +1826,29 @@ const DPRManagementHub = () => {
                                                 )}
                                             </div>
                                         </div>
+
+                                        {/* Approval Remarks / Re-Approval Notice */}
+                                        {String(selectedDprForView.approval_status || 'APPROVED').toUpperCase() !== 'APPROVED' && (
+                                            <div className={`rounded-xl border px-4 py-3 text-xs flex items-start gap-2.5 ${
+                                                String(selectedDprForView.approval_status || '').toUpperCase() === 'REJECTED'
+                                                    ? 'bg-rose-50 border-rose-200 text-rose-900'
+                                                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                                            }`}>
+                                                <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                                                <div className="space-y-0.5">
+                                                    <p className="font-bold">
+                                                        {String(selectedDprForView.approval_status || '').toUpperCase() === 'REJECTED'
+                                                            ? 'Changes Requested by Admin / Super Admin'
+                                                            : (selectedDprForView.reapproval_required
+                                                                ? 'Re-Approval Pending: Approved DPR was edited & held outside Site Folders until Admin/Super Admin approves Revision #' + (selectedDprForView.revision_no || 2)
+                                                                : 'Awaiting Admin / Super Admin Approval — Will move to Official Site Folders once approved')}
+                                                    </p>
+                                                    {selectedDprForView.approval_remarks && (
+                                                        <p className="text-[11px] opacity-90">Note: {selectedDprForView.approval_remarks}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {/* Financial & Contract Snapshot */}
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
@@ -1649,16 +2024,18 @@ const DPRManagementHub = () => {
                                 )}
                             </div>
                         </div>
+                            );
+                        })()
                     ) : dprSubTab === 'archive' ? (
                         <div className="space-y-4">
                             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap justify-between items-center gap-3">
                                 <div>
                                     <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
                                         <FolderOpen className="text-primary-600" size={20} />
-                                        Site-Wise DPR Folders & Backdate Archive
+                                        Official Site Folders (Approved DPRs Only)
                                     </h3>
                                     <p className="text-xs text-slate-500 mt-0.5">
-                                        Browse past DPR records grouped by Site ➔ Year-Month. Add backdated DPRs with 1-click sample auto-fill.
+                                        Only Admin / Super Admin approved DPRs appear here (Site ➔ Month ➔ Date). If an approved DPR is edited again, it stays out until re-approved.
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -2492,6 +2869,38 @@ const DPRManagementHub = () => {
                                         )}
                                     </div>
                                 </div>
+
+                                {editingDpr && editingDpr.approval_status === 'APPROVED' && !canApproveDpr && (
+                                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 flex items-start gap-2 text-xs text-amber-950">
+                                        <AlertTriangle size={16} className="text-amber-700 shrink-0 mt-0.5" />
+                                        <span>
+                                            <strong>Re-Approval Required:</strong> This DPR is already <strong>Approved</strong> in Official Site Folders. Saving edits will send it back to <strong>Pending Re-Approval</strong> and remove it from Site Folders until Admin / Super Admin approves it again.
+                                        </span>
+                                    </div>
+                                )}
+
+                                {!editingDpr && dprForm.site_id && dprForm.report_date && (() => {
+                                    const sameDateMatch = dprs.find(
+                                        (d) => String(d.site_id) === String(dprForm.site_id) && String(d.report_date || '').slice(0, 10) === dprForm.report_date
+                                    );
+                                    if (!sameDateMatch) return null;
+                                    return (
+                                        <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-sky-950">
+                                            <span>
+                                                <strong>{sameDateMatch.report_no}</strong> already exists for this site on <strong>{formatIstDate(dprForm.report_date)}</strong> ({getApprovalBadgeMeta(sameDateMatch).shortLabel}).
+                                            </span>
+                                            {canUpdate && sameDateMatch.can_modify !== false && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEditDpr(sameDateMatch)}
+                                                    className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                                                >
+                                                    Edit Existing DPR Instead
+                                                </button>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
 
                                 {/* Collapsible Site Master Profile Accordion */}
                                 <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
@@ -3331,8 +3740,59 @@ const DPRManagementHub = () => {
                     setLockPolicy(updatedPolicy);
                     loadDprs();
                     loadArchive();
+                    loadSitesAndStats();
                 }}
             />
+
+            {/* MODAL: REJECT / REQUEST CHANGES */}
+            {rejectModalDpr && (
+                <ModalPortal>
+                    <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-hidden">
+                        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden animate-scale-in">
+                            <div className="bg-rose-950 text-white px-5 py-4 flex items-center justify-between">
+                                <div>
+                                    <h3 className="font-bold text-base">Request Changes on DPR</h3>
+                                    <p className="text-xs text-rose-200 mt-0.5">{rejectModalDpr.report_no} • {formatIstDate(rejectModalDpr.report_date)}</p>
+                                </div>
+                                <button type="button" onClick={() => setRejectModalDpr(null)} className="p-1.5 rounded-lg text-rose-200 hover:text-white cursor-pointer">
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <form onSubmit={handleRejectDprSubmit} className="p-5 space-y-4">
+                                <div>
+                                    <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                                        Feedback / Correction Note for Site Team
+                                    </label>
+                                    <textarea
+                                        rows={3}
+                                        value={rejectRemarks}
+                                        onChange={(e) => setRejectRemarks(e.target.value)}
+                                        placeholder="e.g. Please attach trench dewatering photos or verify helper manpower count..."
+                                        className="w-full text-sm border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                                        required
+                                    />
+                                </div>
+                                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                                    <button
+                                        type="button"
+                                        onClick={() => setRejectModalDpr(null)}
+                                        className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={processingApprovalId === rejectModalDpr.dpr_id}
+                                        className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {processingApprovalId === rejectModalDpr.dpr_id ? 'Sending...' : 'Send Back for Changes'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </ModalPortal>
+            )}
         </div>
     );
 };
