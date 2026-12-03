@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
-import { X, Save, User, Briefcase, CreditCard, FileText, CheckCircle, Upload, Eye, EyeOff, Trash2, Camera, Plus, Files, Download, RefreshCw, Copy } from 'lucide-react';
+import { X, Save, User, Briefcase, CreditCard, FileText, CheckCircle, Upload, Eye, EyeOff, Trash2, Camera, Plus, Files, Download, RefreshCw, Copy, Shield } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getFileUrl, extractApiError } from '../../services/api';
 import shiftService from '../../services/shiftService';
 import siteService from '../../services/siteService';
+import { useAuth } from '../../context/AuthContext';
 import ModalPortal from '../common/ModalPortal';
+import ModulePermissionsModal from '../users/ModulePermissionsModal';
 import { generateClientTempPassword } from '../../utils/passwordHelper';
 
 const getIstTodayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -26,7 +28,10 @@ const Wrapper = ({ children, isModal }) => isModal ? (
 ) : <>{children}</>;
 
 const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, viewOnly = false }) => {
+    const { getRoleCode } = useAuth();
+    const isSuperAdmin = String(getRoleCode?.() || '').toUpperCase() === 'SUPER_ADMIN';
     const isEdit = !!initialData;
+    const [showPermissionsModal, setShowPermissionsModal] = useState(false);
     const [shifts, setShifts] = useState([]);
     const [sites, setSites] = useState([]);
     const [roles, setRoles] = useState([]);
@@ -1142,18 +1147,30 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                                     </div>
                                                 </div>
 
-                                                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                                                    <h4 className="font-semibold text-amber-900 mb-1.5">Role Permissions Summary:</h4>
-                                                    <div className="text-sm text-amber-800">
-                                                        {activeRoleObj ? (
-                                                            <p>
-                                                                <strong>{activeRoleObj.role_name}:</strong>{' '}
-                                                                {activeRoleObj.description || 'Assigned module permissions enforced by RBAC policy.'}
-                                                            </p>
-                                                        ) : (
-                                                            <p className="text-slate-500">Select a role to see permissions</p>
-                                                        )}
+                                                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                    <div>
+                                                        <h4 className="font-semibold text-amber-900 mb-1.5">Role &amp; Module Permissions:</h4>
+                                                        <div className="text-sm text-amber-800">
+                                                            {activeRoleObj ? (
+                                                                <p>
+                                                                    <strong>{activeRoleObj.role_name}:</strong>{' '}
+                                                                    {activeRoleObj.description || 'Assigned module permissions enforced by RBAC policy.'}
+                                                                </p>
+                                                            ) : (
+                                                                <p className="text-slate-500">Select a role to see permissions</p>
+                                                            )}
+                                                        </div>
                                                     </div>
+                                                    {isEdit && initialData?.portal_user_id && isSuperAdmin && String(activeRoleObj?.role_code || '').toUpperCase() !== 'SUPER_ADMIN' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowPermissionsModal(true)}
+                                                            className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs cursor-pointer"
+                                                        >
+                                                            <Shield size={14} className="text-sky-400" />
+                                                            <span>Customize Module Permissions</span>
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}
@@ -1224,6 +1241,19 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                     </div>
                 </form>
             </div>
+            {showPermissionsModal && initialData?.portal_user_id && (
+                <ModulePermissionsModal
+                    isOpen={showPermissionsModal}
+                    userId={initialData.portal_user_id}
+                    userSummary={{
+                        first_name: initialData.first_name,
+                        last_name: initialData.last_name,
+                        employee_code: initialData.employee_code,
+                        role_name: activeRoleObj?.role_name || initialData.portal_role_name
+                    }}
+                    onClose={() => setShowPermissionsModal(false)}
+                />
+            )}
         </Wrapper>
     );
 };

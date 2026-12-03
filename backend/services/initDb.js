@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcrypt');
 const { pool } = require('../config/database');
-const { ensureRolesAndModules, seedDefaultPermissions } = require('./rbacDefaults');
+const { ensureRolesAndModules, seedDefaultPermissions, ensureUserPermissionsTable } = require('./rbacDefaults');
 
 const ensureCoreSchema = async () => {
     await pool.query(`
@@ -545,7 +545,8 @@ const runAuthMigration = async () => {
     `);
 
     await ensureRolesAndModules(pool);
-    await seedDefaultPermissions(pool, { overwriteAll: true });
+    await seedDefaultPermissions(pool, { overwriteAll: false });
+    await ensureUserPermissionsTable(pool);
 };
 
 const runExtendedModulesSchema = async () => {

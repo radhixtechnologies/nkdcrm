@@ -9,23 +9,51 @@ const { parseDeviceInfo } = require('../utils/deviceDetector');
 const router = express.Router();
 const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '7d';
 
-const getPermissions = async (roleId) => {
-    const result = await db.query(`
-        SELECT
-            m.module_code,
-            p.can_view,
-            p.can_create,
-            p.can_update,
-            p.can_delete,
-            p.can_approve,
-            p.can_export
-        FROM permissions p
-        INNER JOIN modules m ON m.module_id = p.module_id
-        WHERE p.role_id = $1
-        ORDER BY m.display_order, m.module_code
-    `, [roleId]);
+const getPermissions = async (roleId, userId = null) => {
+    try {
+        const result = await db.query(`
+            SELECT
+                m.module_code,
+                m.module_name,
+                COALESCE(up.can_view, rp.can_view, FALSE) AS can_view,
+                COALESCE(up.can_create, rp.can_create, FALSE) AS can_create,
+                COALESCE(up.can_update, rp.can_update, FALSE) AS can_update,
+                COALESCE(up.can_delete, rp.can_delete, FALSE) AS can_delete,
+                COALESCE(up.can_approve, rp.can_approve, FALSE) AS can_approve,
+                COALESCE(up.can_export, rp.can_export, FALSE) AS can_export,
+                (up.user_permission_id IS NOT NULL) AS is_custom_override
+            FROM modules m
+            LEFT JOIN permissions rp
+              ON rp.module_id = m.module_id
+             AND rp.role_id = $1
+            LEFT JOIN user_permissions up
+              ON up.module_id = m.module_id
+             AND up.user_id = $2
+            WHERE m.is_active = TRUE
+            ORDER BY m.display_order, m.module_code
+        `, [roleId || null, userId || null]);
 
-    return result.rows;
+        return result.rows;
+    } catch (err) {
+        if (err.code === '42P01') {
+            const fallback = await db.query(`
+                SELECT
+                    m.module_code,
+                    p.can_view,
+                    p.can_create,
+                    p.can_update,
+                    p.can_delete,
+                    p.can_approve,
+                    p.can_export
+                FROM permissions p
+                INNER JOIN modules m ON m.module_id = p.module_id
+                WHERE p.role_id = $1
+                ORDER BY m.display_order, m.module_code
+            `, [roleId]);
+            return fallback.rows;
+        }
+        throw err;
+    }
 };
 
 const getEmployeeSnapshot = async (employeeId) => {
@@ -213,7 +241,7 @@ router.post('/login', async (req, res, next) => {
         );
 
         const user = await buildUserPayload(userRow);
-        const permissions = await getPermissions(userRow.role_id);
+        const permissions = await getPermissions(userRow.role_id, userRow.user_id);
         const token = jwt.sign({
             userId: user.userId,
             email: user.email,
@@ -272,7 +300,7 @@ router.get('/me', authenticate, async (req, res, next) => {
             role_name: req.user.roleName
         };
         const user = await buildUserPayload(userRow);
-        const permissions = req.user.roleId ? await getPermissions(req.user.roleId) : [];
+        const permissions = req.user.roleId ? await getPermissions(req.user.roleId, req.user.userId) : [];
         const currentDevice = parseDeviceInfo(req.headers['user-agent'], null, req);
         return res.json({
             success: true,
@@ -410,6 +438,35 @@ router.post('/register', authenticate, requireRole('SUPER_ADMIN'), async (req, r
                 `UPDATE employees SET role_id = $1, password_hash = COALESCE(password_hash, $2), is_active = TRUE, updated_at = CURRENT_TIMESTAMP WHERE employee_id = $3`,
                 [selectedRoleId, passwordHash, selectedEmployeeId]
             );
+        }
+
+        const customPerms = Array.isArray(req.body?.customPermissions) ? req.body.customPermissions : null;
+        if (customPerms && customPerms.length > 0 && result.rows[0]?.user_id) {
+            const { ensureUserPermissionsTable } = require('../services/rbacDefaults');
+            await ensureUserPermissionsTable(db.pool);
+            for (const p of customPerms) {
+                const modId = parseInt(p.module_id, 10);
+                if (!modId || Number.isNaN(modId)) continue;
+                const cCreate = Boolean(p.can_create);
+                const cUpdate = Boolean(p.can_update);
+                const cDelete = Boolean(p.can_delete);
+                const cApprove = Boolean(p.can_approve);
+                const cExport = Boolean(p.can_export);
+                const cView = Boolean(p.can_view || cCreate || cUpdate || cDelete || cApprove || cExport);
+                await db.query(`
+                    INSERT INTO user_permissions (
+                        user_id, module_id, can_view, can_create, can_update, can_delete, can_approve, can_export
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                    ON CONFLICT (user_id, module_id) DO UPDATE SET
+                        can_view = EXCLUDED.can_view,
+                        can_create = EXCLUDED.can_create,
+                        can_update = EXCLUDED.can_update,
+                        can_delete = EXCLUDED.can_delete,
+                        can_approve = EXCLUDED.can_approve,
+                        can_export = EXCLUDED.can_export,
+                        updated_at = CURRENT_TIMESTAMP
+                `, [result.rows[0].user_id, modId, cView, cCreate, cUpdate, cDelete, cApprove, cExport]);
+            }
         }
 
         return res.status(201).json({

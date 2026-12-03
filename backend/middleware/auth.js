@@ -138,27 +138,43 @@ const checkUserPermission = async (user, moduleCode, action = 'can_view') => {
     if (roleCode === 'SUPER_ADMIN') return true;
     if (!VALID_ACTIONS.has(action)) return false;
 
-    const query = user.roleId
-        ? `
-            SELECT p.can_view, p.can_create, p.can_update, p.can_delete, p.can_approve, p.can_export
-            FROM permissions p
-            INNER JOIN modules m ON m.module_id = p.module_id
-            WHERE p.role_id = $1 AND m.module_code = $2
-            LIMIT 1
-        `
-        : `
-            SELECT p.can_view, p.can_create, p.can_update, p.can_delete, p.can_approve, p.can_export
-            FROM permissions p
-            INNER JOIN roles r ON r.role_id = p.role_id
-            INNER JOIN modules m ON m.module_id = p.module_id
-            WHERE r.role_code = $1 AND m.module_code = $2
-            LIMIT 1
-        `;
+    const cleanModule = String(moduleCode || '').toUpperCase();
+    let roleId = user.roleId || null;
+    if (!roleId && roleCode) {
+        const rRes = await db.query('SELECT role_id FROM roles WHERE role_code = $1 LIMIT 1', [roleCode]);
+        roleId = rRes.rows[0]?.role_id || null;
+    }
 
-    const param = user.roleId || roleCode;
-    const result = await db.query(query, [param, String(moduleCode).toUpperCase()]);
-    if (result.rows.length === 0) return false;
-    return Boolean(result.rows[0][action]);
+    try {
+        const result = await db.query(`
+            SELECT COALESCE(up.${action}, rp.${action}, FALSE) AS allowed
+            FROM modules m
+            LEFT JOIN permissions rp
+              ON rp.module_id = m.module_id
+             AND rp.role_id = $1
+            LEFT JOIN user_permissions up
+              ON up.module_id = m.module_id
+             AND up.user_id = $2
+            WHERE m.module_code = $3
+            LIMIT 1
+        `, [roleId, user.userId || null, cleanModule]);
+        if (result.rows.length === 0) return false;
+        return Boolean(result.rows[0].allowed);
+    } catch (err) {
+        // Fallback if user_permissions table hasn't finished creating on boot
+        if (err.code === '42P01') {
+            const fallback = await db.query(`
+                SELECT p.${action} AS allowed
+                FROM permissions p
+                INNER JOIN modules m ON m.module_id = p.module_id
+                WHERE p.role_id = $1 AND m.module_code = $2
+                LIMIT 1
+            `, [roleId, cleanModule]);
+            if (fallback.rows.length === 0) return false;
+            return Boolean(fallback.rows[0].allowed);
+        }
+        throw err;
+    }
 };
 
 const requirePermission = (moduleCode, action = 'can_view') => async (req, res, next) => {

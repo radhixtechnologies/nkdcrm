@@ -1,11 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-    ArrowLeft, FileText, ShieldCheck, FileCheck, Laptop, KeyRound, Edit,
+    ArrowLeft, FileText, ShieldCheck, Shield, FileCheck, Laptop, KeyRound, Edit,
     Phone, Mail, MapPin, Clock, Calendar, IndianRupee, Building2, Briefcase
 } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
 import ResetPasswordModal from '../components/employees/ResetPasswordModal';
+import ModulePermissionsModal from '../components/users/ModulePermissionsModal';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
@@ -40,6 +41,7 @@ const EmployeeDetails = () => {
     const { hasPermission, getRoleCode } = useAuth();
     const canUpdate = hasPermission('EMPLOYEES', 'can_update');
     const roleCode = String(getRoleCode?.() || '').toUpperCase();
+    const isSuperAdmin = roleCode === 'SUPER_ADMIN';
     const canResetPassword = ['SUPER_ADMIN', 'HR_ADMIN', 'ADMIN'].includes(roleCode);
 
     const [employee, setEmployee] = useState(null);
@@ -47,6 +49,7 @@ const EmployeeDetails = () => {
     const [photoError, setPhotoError] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showResetModal, setShowResetModal] = useState(false);
+    const [showPermissionsModal, setShowPermissionsModal] = useState(false);
 
     const fetchEmployee = useCallback(async () => {
         if (!id) return;
@@ -194,6 +197,17 @@ const EmployeeDetails = () => {
 
                     {/* Top Action Buttons */}
                     <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        {isSuperAdmin && employee.portal_user_id && String(employee.portal_role_name || '').toUpperCase() !== 'SUPER ADMIN' && (
+                            <button
+                                type="button"
+                                onClick={() => setShowPermissionsModal(true)}
+                                className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
+                                title="Configure custom module permissions for this employee"
+                            >
+                                <Shield size={15} className="text-indigo-300" />
+                                <span>Module Permissions</span>
+                            </button>
+                        )}
                         {canResetPassword && (
                             <button
                                 type="button"
@@ -324,6 +338,21 @@ const EmployeeDetails = () => {
                     initialTarget={employee}
                     onClose={() => setShowResetModal(false)}
                     onSuccess={fetchEmployee}
+                />
+            )}
+
+            {showPermissionsModal && employee.portal_user_id && (
+                <ModulePermissionsModal
+                    isOpen={showPermissionsModal}
+                    userId={employee.portal_user_id}
+                    userSummary={{
+                        first_name: employee.first_name,
+                        last_name: employee.last_name,
+                        employee_code: employee.employee_code,
+                        role_name: employee.portal_role_name
+                    }}
+                    onClose={() => setShowPermissionsModal(false)}
+                    onSaved={fetchEmployee}
                 />
             )}
         </div>

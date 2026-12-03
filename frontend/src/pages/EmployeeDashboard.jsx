@@ -35,7 +35,11 @@ const getIstTodayStr = () => new Intl.DateTimeFormat('en-CA', {
 }).format(new Date());
 
 const EmployeeDashboard = () => {
-    const { user } = useAuth();
+    const { user, hasPermission } = useAuth();
+    const canAttendance = hasPermission('ATTENDANCE', 'can_view');
+    const canLeaves = hasPermission('LEAVES', 'can_view');
+    const canPayroll = hasPermission('PAYROLL', 'can_view');
+    const canBenefits = hasPermission('BENEFITS', 'can_view');
     const [leaveBalance, setLeaveBalance] = useState({ remaining: 0, total: 0 });
     const [latestPayslip, setLatestPayslip] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -67,8 +71,12 @@ const EmployeeDashboard = () => {
 
             try {
                 const [balRes, payRes] = await Promise.all([
-                    leaveService.getEmployeeBalances(user.employeeCode).catch(() => ({ data: { data: [] } })),
-                    payrollService.getMyPayrollHistory(new Date().getFullYear()).catch(() => ({ data: { data: [] } }))
+                    canLeaves
+                        ? leaveService.getEmployeeBalances(user.employeeCode).catch(() => ({ data: { data: [] } }))
+                        : Promise.resolve({ data: { data: [] } }),
+                    canPayroll
+                        ? payrollService.getMyPayrollHistory(new Date().getFullYear()).catch(() => ({ data: { data: [] } }))
+                        : Promise.resolve({ data: { data: [] } })
                 ]);
 
                 const balances = balRes.data?.data || balRes.data || [];
@@ -98,7 +106,7 @@ const EmployeeDashboard = () => {
         };
 
         loadData();
-    }, [user]);
+    }, [user, canLeaves, canPayroll]);
 
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const todayDisplay = new Date().toLocaleDateString('en-IN', {
@@ -205,61 +213,67 @@ const EmployeeDashboard = () => {
 
             {/* Quick Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                <div className="md:col-span-2 animate-stagger-1">
-                    <AttendanceWidget />
-                </div>
+                {canAttendance && (
+                    <div className="md:col-span-2 animate-stagger-1">
+                        <AttendanceWidget />
+                    </div>
+                )}
 
                 {/* Leave Balance Card */}
-                <div className="enterprise-card card-glow-border animate-stagger-2 p-5 sm:p-6 flex flex-col justify-between group">
-                    <div className="space-y-3">
-                        <div className="flex justify-between items-start gap-2">
-                            <div>
-                                <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Leave Balance</p>
-                                <h3 className="text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{leaveBalance.remaining}</h3>
-                                <p className="text-xs text-slate-400 mt-0.5">of {leaveBalance.total || 0} Paid Days</p>
+                {canLeaves && (
+                    <div className="enterprise-card card-glow-border animate-stagger-2 p-5 sm:p-6 flex flex-col justify-between group">
+                        <div className="space-y-3">
+                            <div className="flex justify-between items-start gap-2">
+                                <div>
+                                    <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Leave Balance</p>
+                                    <h3 className="text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{leaveBalance.remaining}</h3>
+                                    <p className="text-xs text-slate-400 mt-0.5">of {leaveBalance.total || 0} Paid Days</p>
+                                </div>
+                                <div className="p-3 bg-orange-50 text-orange-600 border border-orange-100 rounded-xl group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white transition-all duration-200">
+                                    <Briefcase size={22} />
+                                </div>
                             </div>
-                            <div className="p-3 bg-orange-50 text-orange-600 border border-orange-100 rounded-xl group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white transition-all duration-200">
-                                <Briefcase size={22} />
+                            <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                    className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 progress-bar-fill"
+                                    style={{ width: `${leavePct}%` }}
+                                />
                             </div>
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                            <div
-                                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 progress-bar-fill"
-                                style={{ width: `${leavePct}%` }}
-                            />
-                        </div>
+                        <Link to="/leaves" className="mt-4 pt-3 border-t border-slate-100 text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1 group/link">
+                            Apply Leave <ChevronRight size={15} className="group-hover/link:translate-x-1 transition-transform" />
+                        </Link>
                     </div>
-                    <Link to="/leaves" className="mt-4 pt-3 border-t border-slate-100 text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1 group/link">
-                        Apply Leave <ChevronRight size={15} className="group-hover/link:translate-x-1 transition-transform" />
-                    </Link>
-                </div>
+                )}
 
                 {/* Payslip Card */}
-                <div className="enterprise-card card-glow-border animate-stagger-3 p-5 sm:p-6 flex flex-col justify-between group">
-                    <div className="flex justify-between items-start gap-2">
-                        <div>
-                            <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Latest Salary</p>
-                            {latestPayslip ? (
-                                <>
-                                    <h3 className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
-                                        ₹ {(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')}
-                                    </h3>
-                                    <p className="text-xs text-emerald-600 font-semibold mt-1">
-                                        {months[(Number(latestPayslip.month) || 1) - 1]} {latestPayslip.year} • {latestPayslip.payment_status || 'Processed'}
-                                    </p>
-                                </>
-                            ) : (
-                                <h3 className="text-xl font-bold text-slate-400 mt-2">No Data</h3>
-                            )}
+                {canPayroll && (
+                    <div className="enterprise-card card-glow-border animate-stagger-3 p-5 sm:p-6 flex flex-col justify-between group">
+                        <div className="flex justify-between items-start gap-2">
+                            <div>
+                                <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Latest Salary</p>
+                                {latestPayslip ? (
+                                    <>
+                                        <h3 className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">
+                                            ₹ {(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')}
+                                        </h3>
+                                        <p className="text-xs text-emerald-600 font-semibold mt-1">
+                                            {months[(Number(latestPayslip.month) || 1) - 1]} {latestPayslip.year} • {latestPayslip.payment_status || 'Processed'}
+                                        </p>
+                                    </>
+                                ) : (
+                                    <h3 className="text-xl font-bold text-slate-400 mt-2">No Data</h3>
+                                )}
+                            </div>
+                            <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-200">
+                                <DollarSign size={22} />
+                            </div>
                         </div>
-                        <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-200">
-                            <DollarSign size={22} />
-                        </div>
+                        <Link to="/payroll" className="mt-4 pt-3 border-t border-slate-100 text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1 group/link">
+                            View Payslips <ChevronRight size={15} className="group-hover/link:translate-x-1 transition-transform" />
+                        </Link>
                     </div>
-                    <Link to="/payroll" className="mt-4 pt-3 border-t border-slate-100 text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1 group/link">
-                        View Payslips <ChevronRight size={15} className="group-hover/link:translate-x-1 transition-transform" />
-                    </Link>
-                </div>
+                )}
             </div>
 
             {/* Bottom Section: Holidays & Quick Links */}
@@ -311,14 +325,18 @@ const EmployeeDashboard = () => {
                                 <span>Update Profile</span>
                                 <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
                             </Link>
-                            <Link to="/leaves" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
-                                <span>Request Time Off</span>
-                                <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
-                            </Link>
-                            <Link to="/benefits" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
-                                <span>My Benefits</span>
-                                <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
-                            </Link>
+                            {canLeaves && (
+                                <Link to="/leaves" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
+                                    <span>Request Time Off</span>
+                                    <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+                                </Link>
+                            )}
+                            {canBenefits && (
+                                <Link to="/benefits" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
+                                    <span>My Benefits</span>
+                                    <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+                                </Link>
+                            )}
                         </div>
                     </div>
 

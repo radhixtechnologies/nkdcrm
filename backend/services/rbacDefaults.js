@@ -221,10 +221,31 @@ async function seedDefaultPermissions(pool, { overwriteAll = true } = {}) {
     }
 }
 
+async function ensureUserPermissionsTable(pool) {
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS user_permissions (
+            user_permission_id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+            module_id INTEGER NOT NULL REFERENCES modules(module_id) ON DELETE CASCADE,
+            can_view BOOLEAN DEFAULT FALSE,
+            can_create BOOLEAN DEFAULT FALSE,
+            can_update BOOLEAN DEFAULT FALSE,
+            can_delete BOOLEAN DEFAULT FALSE,
+            can_approve BOOLEAN DEFAULT FALSE,
+            can_export BOOLEAN DEFAULT FALSE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, module_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_user_permissions_user ON user_permissions(user_id);
+    `);
+}
+
 module.exports = {
     ROLES,
     MODULES,
     ROLE_PERMISSION_MATRIX,
     ensureRolesAndModules,
-    seedDefaultPermissions
+    seedDefaultPermissions,
+    ensureUserPermissionsTable
 };

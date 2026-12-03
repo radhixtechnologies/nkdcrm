@@ -320,7 +320,22 @@ class EmployeeService {
                 s.state AS site_state,
                 sh.shift_name,
                 sh.start_time,
-                sh.end_time
+                sh.end_time,
+                (
+                    SELECT u.user_id
+                    FROM users u
+                    WHERE u.employee_id = e.employee_id
+                    ORDER BY u.user_id DESC
+                    LIMIT 1
+                ) AS portal_user_id,
+                (
+                    SELECT r.role_name
+                    FROM users u
+                    LEFT JOIN roles r ON r.role_id = u.role_id
+                    WHERE u.employee_id = e.employee_id
+                    ORDER BY u.user_id DESC
+                    LIMIT 1
+                ) AS portal_role_name
             FROM employees e
             LEFT JOIN sites s ON e.site_id = s.site_id
             LEFT JOIN shifts sh ON e.shift_id = sh.shift_id
