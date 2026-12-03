@@ -1,5 +1,6 @@
 const { pool } = require('../config/database');
 const PDFDocument = require('pdfkit');
+const dprLockService = require('./dprLockService');
 
 const cleanInt = (val, fallback = null) => {
     if (val === undefined || val === null || val === '') return fallback;
@@ -218,8 +219,10 @@ class TrenchDewateringService {
     /**
      * Get logs with optional filters
      */
-    async getLogs({ site_id, month, year, search, start_date, end_date } = {}) {
+    async getLogs({ site_id, month, year, search, start_date, end_date, user = null } = {}) {
         await this.ensureTable();
+        const rawPolicy = await dprLockService.getPolicy();
+        const effectivePolicy = rawPolicy.apply_to_trench_logs ? rawPolicy : { ...rawPolicy, enabled: false };
 
         let query = `
             SELECT
@@ -281,7 +284,11 @@ class TrenchDewateringService {
 
         query += ` ORDER BY l.log_date ASC`;
         const res = await pool.query(query, params);
-        return res.rows;
+        return res.rows.map((r) => dprLockService.annotateRecord(r, {
+            dateField: 'log_date',
+            user,
+            policy: effectivePolicy
+        }));
     }
 
     /**
@@ -355,7 +362,7 @@ class TrenchDewateringService {
     /**
      * Create single log entry
      */
-    async createLog(data, userId = null) {
+    async createLog(data, userId = null, user = null) {
         await this.ensureTable();
         const {
             site_id, project_name, log_date, work_description,
@@ -369,6 +376,15 @@ class TrenchDewateringService {
             err.status = 400;
             throw err;
         }
+
+        const rawPolicy = await dprLockService.assertEditable({
+            recordDate: cleanLogDate,
+            user,
+            actionLabel: 'create',
+            scope: 'trench',
+            isCreate: true
+        });
+        const effectivePolicy = rawPolicy.apply_to_trench_logs ? rawPolicy : { ...rawPolicy, enabled: false };
 
         const skilled = cleanInt(skilled_manpower, 0);
         const unskilled = cleanInt(unskilled_manpower, 0);
@@ -404,7 +420,11 @@ class TrenchDewateringService {
                 status || 'VERIFIED',
                 cleanInt(userId)
             ]);
-            return res.rows[0];
+            return dprLockService.annotateRecord(res.rows[0], {
+                dateField: 'log_date',
+                user,
+                policy: effectivePolicy
+            });
         } catch (err) {
             if (err.code === '23505') {
                 const dup = new Error(`A trench dewatering log already exists for ${cleanLogDate} on this site. Please edit the existing entry instead.`);
@@ -418,16 +438,38 @@ class TrenchDewateringService {
     /**
      * Update log entry
      */
-    async updateLog(logId, data) {
+    async updateLog(logId, data, user = null) {
         await this.ensureTable();
         const id = cleanInt(logId);
-        const existingRes = await pool.query('SELECT * FROM trench_dewatering_logs WHERE log_id = $1', [id]);
+        const existingRes = await pool.query(
+            `SELECT *, TO_CHAR(log_date, 'YYYY-MM-DD') AS log_date_str FROM trench_dewatering_logs WHERE log_id = $1`,
+            [id]
+        );
         if (existingRes.rows.length === 0) {
             const err = new Error('Dewatering log entry not found');
             err.status = 404;
             throw err;
         }
         const ex = existingRes.rows[0];
+        const existingDateStr = ex.log_date_str || cleanDate(ex.log_date);
+
+        const rawPolicy = await dprLockService.assertEditable({
+            recordDate: existingDateStr,
+            user,
+            actionLabel: 'update',
+            scope: 'trench'
+        });
+        const nextDateStr = data.log_date !== undefined ? (cleanDate(data.log_date) || existingDateStr) : existingDateStr;
+        if (nextDateStr && nextDateStr !== existingDateStr) {
+            await dprLockService.assertEditable({
+                recordDate: nextDateStr,
+                user,
+                actionLabel: 'move to old date',
+                scope: 'trench',
+                isCreate: true
+            });
+        }
+        const effectivePolicy = rawPolicy.apply_to_trench_logs ? rawPolicy : { ...rawPolicy, enabled: false };
 
         const skilled = data.skilled_manpower !== undefined ? cleanInt(data.skilled_manpower, ex.skilled_manpower) : ex.skilled_manpower;
         const unskilled = data.unskilled_manpower !== undefined ? cleanInt(data.unskilled_manpower, ex.unskilled_manpower) : ex.unskilled_manpower;
@@ -461,7 +503,7 @@ class TrenchDewateringService {
             const res = await pool.query(query, [
                 data.site_id !== undefined ? cleanInt(data.site_id, null) : ex.site_id,
                 data.project_name !== undefined ? data.project_name : ex.project_name,
-                data.log_date !== undefined ? (cleanDate(data.log_date) || ex.log_date) : ex.log_date,
+                nextDateStr,
                 data.work_description !== undefined ? data.work_description : ex.work_description,
                 skilled,
                 unskilled,
@@ -473,7 +515,11 @@ class TrenchDewateringService {
                 data.status !== undefined ? data.status : ex.status,
                 id
             ]);
-            return res.rows[0];
+            return dprLockService.annotateRecord(res.rows[0], {
+                dateField: 'log_date',
+                user,
+                policy: effectivePolicy
+            });
         } catch (err) {
             if (err.code === '23505') {
                 const dup = new Error('Another dewatering log already exists for this date and site.');
@@ -487,14 +533,26 @@ class TrenchDewateringService {
     /**
      * Delete log entry
      */
-    async deleteLog(logId) {
+    async deleteLog(logId, user = null) {
         await this.ensureTable();
-        const res = await pool.query('DELETE FROM trench_dewatering_logs WHERE log_id = $1 RETURNING log_id', [cleanInt(logId)]);
-        if (res.rows.length === 0) {
+        const id = cleanInt(logId);
+        const existingRes = await pool.query(
+            `SELECT log_id, TO_CHAR(log_date, 'YYYY-MM-DD') AS log_date_str FROM trench_dewatering_logs WHERE log_id = $1`,
+            [id]
+        );
+        if (existingRes.rows.length === 0) {
             const err = new Error('Dewatering log entry not found');
             err.status = 404;
             throw err;
         }
+        await dprLockService.assertEditable({
+            recordDate: existingRes.rows[0].log_date_str,
+            user,
+            actionLabel: 'delete',
+            scope: 'trench'
+        });
+
+        await pool.query('DELETE FROM trench_dewatering_logs WHERE log_id = $1', [id]);
         return { success: true };
     }
 

@@ -4,12 +4,13 @@ const express = require('express');
 const db = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/auth');
 const auditService = require('../services/auditService');
-const { ensureRolesAndModules, ensureUserPermissionsTable, ROLE_PERMISSION_MATRIX } = require('../services/rbacDefaults');
+const { ensureRolesAndModules, ensureUserPermissionsTable, seedDefaultPermissions, ROLE_PERMISSION_MATRIX } = require('../services/rbacDefaults');
 
 let rbacSchemaInitialized = false;
 const ensureRbacSchema = async () => {
     if (rbacSchemaInitialized) return;
     await ensureRolesAndModules(db.pool);
+    await seedDefaultPermissions(db.pool, { overwriteAll: false });
     await ensureUserPermissionsTable(db.pool);
     rbacSchemaInitialized = true;
 };

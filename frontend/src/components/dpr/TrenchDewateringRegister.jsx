@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     Droplets, Plus, Download, Search,
     Calendar, Users, Wrench, CheckCircle2,
-    RefreshCw, FileSpreadsheet, Edit2, Trash2, X
+    RefreshCw, FileSpreadsheet, Edit2, Trash2, X, Lock
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import trenchDewateringService from '../../services/trenchDewateringService';
@@ -138,6 +138,10 @@ const TrenchDewateringRegister = ({ selectedSiteId = 'ALL', sites = [] }) => {
 
     const handleOpenEditModal = (log) => {
         if (!canUpdate) return;
+        if (log?.can_modify === false) {
+            toast.error(log.lock_reason || 'This old dewatering log is locked (View Only).');
+            return;
+        }
         setEditingLog(log);
         setFormData({
             site_id: log.site_id ? String(log.site_id) : resolveDefaultSiteId(),
@@ -184,8 +188,12 @@ const TrenchDewateringRegister = ({ selectedSiteId = 'ALL', sites = [] }) => {
         }
     };
 
-    const handleDelete = async (id) => {
+    const handleDelete = async (id, log = null) => {
         if (!canDelete) return;
+        if (log?.can_modify === false) {
+            toast.error(log.lock_reason || 'This old dewatering log is locked and cannot be deleted.');
+            return;
+        }
         if (!window.confirm('Are you sure you want to delete this dewatering entry?')) return;
         try {
             await trenchDewateringService.deleteLog(id);
@@ -505,7 +513,7 @@ const TrenchDewateringRegister = ({ selectedSiteId = 'ALL', sites = [] }) => {
 
                             {(canUpdate || canDelete) && (
                                 <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
-                                    {canUpdate && (
+                                    {canUpdate && log.can_modify !== false && (
                                         <button
                                             type="button"
                                             onClick={() => handleOpenEditModal(log)}
@@ -514,14 +522,19 @@ const TrenchDewateringRegister = ({ selectedSiteId = 'ALL', sites = [] }) => {
                                             <Edit2 size={13} /> Edit
                                         </button>
                                     )}
-                                    {canDelete && (
+                                    {canDelete && log.can_modify !== false && (
                                         <button
                                             type="button"
-                                            onClick={() => handleDelete(log.log_id)}
+                                            onClick={() => handleDelete(log.log_id, log)}
                                             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-medium flex items-center gap-1"
                                         >
                                             <Trash2 size={13} /> Delete
                                         </button>
+                                    )}
+                                    {log.is_locked && log.can_modify === false && (
+                                        <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1 px-1.5 py-0.5" title={log.lock_reason || 'Locked (View Only)'}>
+                                            <Lock size={12} /> Locked (View Only)
+                                        </span>
                                     )}
                                 </div>
                             )}
@@ -611,7 +624,7 @@ const TrenchDewateringRegister = ({ selectedSiteId = 'ALL', sites = [] }) => {
                                         {(canUpdate || canDelete) && (
                                             <td className="px-4 py-3 text-right">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    {canUpdate && (
+                                                    {canUpdate && log.can_modify !== false && (
                                                         <button
                                                             type="button"
                                                             onClick={() => handleOpenEditModal(log)}
@@ -621,15 +634,20 @@ const TrenchDewateringRegister = ({ selectedSiteId = 'ALL', sites = [] }) => {
                                                             <Edit2 size={14} />
                                                         </button>
                                                     )}
-                                                    {canDelete && (
+                                                    {canDelete && log.can_modify !== false && (
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleDelete(log.log_id)}
+                                                            onClick={() => handleDelete(log.log_id, log)}
                                                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                                                             title="Delete Log"
                                                         >
                                                             <Trash2 size={14} />
                                                         </button>
+                                                    )}
+                                                    {log.is_locked && log.can_modify === false && (
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title={log.lock_reason || 'Locked (View Only)'}>
+                                                            <Lock size={10} /> View Only
+                                                        </span>
                                                     )}
                                                 </div>
                                             </td>

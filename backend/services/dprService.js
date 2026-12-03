@@ -3,6 +3,8 @@ const PDFDocument = require('pdfkit');
 const ExcelJS = require('exceljs');
 const fs = require('fs');
 const path = require('path');
+const dprLockService = require('./dprLockService');
+const auditService = require('./auditService');
 
 const cleanDate = (val) => {
     if (val === undefined || val === null) return null;
@@ -85,6 +87,7 @@ class DprService {
                     ALTER TABLE sites ADD COLUMN IF NOT EXISTS google_sheet_url TEXT;
                     ALTER TABLE sites ADD COLUMN IF NOT EXISTS excel_grid JSONB DEFAULT NULL;
                 `);
+                await dprLockService.ensureSchema();
 
                 // Seed sample GTPL LUMINA/124 report if table is empty
                 const cnt = await pool.query('SELECT COUNT(*)::int AS cnt FROM daily_progress_reports');
@@ -151,8 +154,9 @@ class DprService {
     /**
      * Get list of all DPRs with optional filters
      */
-    async getAllDprs({ site_id, search, start_date, end_date } = {}) {
+    async getAllDprs({ site_id, search, start_date, end_date, user = null } = {}) {
         await this.ensureDprTable();
+        const policy = await dprLockService.getPolicy();
         let query = `
             SELECT
                 d.dpr_id,
@@ -172,6 +176,9 @@ class DprService {
                 d.show_stoppers,
                 d.manpower_data,
                 d.photos,
+                d.manual_lock_override,
+                d.lock_note,
+                d.locked_at,
                 d.created_by,
                 d.created_at,
                 d.updated_at,
@@ -211,17 +218,18 @@ class DprService {
 
         query += ` ORDER BY d.report_date DESC, d.dpr_id DESC`;
         const result = await pool.query(query, params);
-        return result.rows.map(r => ({
+        return result.rows.map(r => dprLockService.annotateRecord({
             ...r,
             manpower_total: computeManpowerTotal(r.manpower_data)
-        }));
+        }, { dateField: 'report_date', user, policy }));
     }
 
     /**
      * Get single DPR by ID
      */
-    async getDprById(id) {
+    async getDprById(id, user = null) {
         await this.ensureDprTable();
+        const policy = await dprLockService.getPolicy();
         const query = `
             SELECT
                 d.dpr_id,
@@ -241,6 +249,9 @@ class DprService {
                 d.show_stoppers,
                 d.manpower_data,
                 d.photos,
+                d.manual_lock_override,
+                d.lock_note,
+                d.locked_at,
                 d.created_by,
                 d.created_at,
                 d.updated_at,
@@ -258,10 +269,10 @@ class DprService {
         const result = await pool.query(query, [cleanInt(id)]);
         const row = result.rows[0];
         if (!row) return null;
-        return {
+        return dprLockService.annotateRecord({
             ...row,
             manpower_total: computeManpowerTotal(row.manpower_data)
-        };
+        }, { dateField: 'report_date', user, policy });
     }
 
     async generateNextReportNo(siteId) {
@@ -290,8 +301,17 @@ class DprService {
     /**
      * Create new DPR
      */
-    async createDpr(data, userId = null) {
+    async createDpr(data, userId = null, user = null, req = null) {
         await this.ensureDprTable();
+        const finalReportDate = cleanDate(data.report_date) || getIstToday();
+        const policy = await dprLockService.assertEditable({
+            recordDate: finalReportDate,
+            user,
+            actionLabel: 'create',
+            scope: 'dpr',
+            isCreate: true
+        });
+
         const siteId = cleanInt(data.site_id);
         let reportNo = data.report_no && String(data.report_no).trim() !== ''
             ? String(data.report_no).trim()
@@ -326,7 +346,7 @@ class DprService {
         const values = [
             reportNo,
             siteId,
-            cleanDate(data.report_date) || getIstToday(),
+            finalReportDate,
             (data.client_name && String(data.client_name).trim()) || 'LUMINA',
             (data.contractor_name && String(data.contractor_name).trim()) || 'NKD POWER SOLUTIONS PVT LTD',
             data.po_number || '',
@@ -347,7 +367,19 @@ class DprService {
         try {
             const res = await pool.query(query, values);
             const row = res.rows[0];
-            return { ...row, manpower_total: computeManpowerTotal(row.manpower_data) };
+            auditService.logAction({
+                req,
+                userId,
+                action: 'CREATE',
+                module: 'DPR',
+                recordId: String(row.dpr_id),
+                recordTitle: `DPR ${row.report_no} (${row.report_date})`,
+                details: { site_id: row.site_id, report_date: row.report_date }
+            }).catch(() => {});
+            return dprLockService.annotateRecord({
+                ...row,
+                manpower_total: computeManpowerTotal(row.manpower_data)
+            }, { dateField: 'report_date', user, policy });
         } catch (err) {
             if (err.code === '23505') {
                 const dup = new Error(`DPR report number "${reportNo}" already exists`);
@@ -361,16 +393,40 @@ class DprService {
     /**
      * Update existing DPR
      */
-    async updateDpr(id, data) {
+    async updateDpr(id, data, user = null, req = null) {
         await this.ensureDprTable();
         const dprId = cleanInt(id);
-        const existingRes = await pool.query('SELECT * FROM daily_progress_reports WHERE dpr_id = $1', [dprId]);
+        const existingRes = await pool.query(
+            `SELECT *, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date_str FROM daily_progress_reports WHERE dpr_id = $1`,
+            [dprId]
+        );
         if (existingRes.rows.length === 0) {
             const err = new Error('DPR record not found');
             err.status = 404;
             throw err;
         }
         const ex = existingRes.rows[0];
+        const existingDateStr = ex.report_date_str || cleanDate(ex.report_date);
+
+        const policy = await dprLockService.assertEditable({
+            recordDate: existingDateStr,
+            manualOverride: ex.manual_lock_override,
+            user,
+            actionLabel: 'update',
+            scope: 'dpr'
+        });
+
+        const nextReportDate = data.report_date !== undefined ? (cleanDate(data.report_date) || existingDateStr) : existingDateStr;
+        if (nextReportDate && nextReportDate !== existingDateStr) {
+            await dprLockService.assertEditable({
+                recordDate: nextReportDate,
+                manualOverride: null,
+                user,
+                actionLabel: 'move to old date',
+                scope: 'dpr',
+                isCreate: true
+            });
+        }
 
         const poValue = data.po_value !== undefined ? cleanNum(data.po_value, 0) : parseFloat(ex.po_value || 0);
         const billingVal = data.current_billing_value !== undefined
@@ -413,7 +469,7 @@ class DprService {
         const values = [
             data.report_no !== undefined && String(data.report_no).trim() !== '' ? String(data.report_no).trim() : ex.report_no,
             data.site_id !== undefined ? cleanInt(data.site_id) : ex.site_id,
-            data.report_date !== undefined ? (cleanDate(data.report_date) || ex.report_date) : ex.report_date,
+            nextReportDate,
             data.client_name !== undefined ? (String(data.client_name).trim() || ex.client_name) : ex.client_name,
             data.contractor_name !== undefined ? (String(data.contractor_name).trim() || ex.contractor_name) : ex.contractor_name,
             data.po_number !== undefined ? (data.po_number || '') : ex.po_number,
@@ -434,7 +490,18 @@ class DprService {
         try {
             const res = await pool.query(query, values);
             const row = res.rows[0];
-            return { ...row, manpower_total: computeManpowerTotal(row.manpower_data) };
+            auditService.logAction({
+                req,
+                action: 'UPDATE',
+                module: 'DPR',
+                recordId: String(row.dpr_id),
+                recordTitle: `DPR ${row.report_no} (${row.report_date})`,
+                details: { site_id: row.site_id, report_date: row.report_date }
+            }).catch(() => {});
+            return dprLockService.annotateRecord({
+                ...row,
+                manpower_total: computeManpowerTotal(row.manpower_data)
+            }, { dateField: 'report_date', user, policy });
         } catch (err) {
             if (err.code === '23505') {
                 const dup = new Error('DPR report number already exists');
@@ -450,7 +517,10 @@ class DprService {
      */
     async deleteDpr(id, user = null, req = null) {
         await this.ensureDprTable();
-        const dprRes = await pool.query('SELECT * FROM daily_progress_reports WHERE dpr_id = $1', [cleanInt(id)]);
+        const dprRes = await pool.query(
+            `SELECT *, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date_str FROM daily_progress_reports WHERE dpr_id = $1`,
+            [cleanInt(id)]
+        );
         if (dprRes.rows.length === 0) {
             const err = new Error('DPR record not found');
             err.status = 404;
@@ -458,12 +528,20 @@ class DprService {
         }
         const dpr = dprRes.rows[0];
 
+        await dprLockService.assertEditable({
+            recordDate: dpr.report_date_str || dpr.report_date,
+            manualOverride: dpr.manual_lock_override,
+            user,
+            actionLabel: 'delete',
+            scope: 'dpr'
+        });
+
         // Archive into Recycle Bin & Audit Trail
         const recycleBinService = require('./recycleBinService');
         await recycleBinService.moveToBin({
             module: 'DPR',
             recordId: id,
-            recordTitle: `DPR Report: ${dpr.report_no || id} (${dpr.report_date ? String(dpr.report_date).slice(0, 10) : ''})`,
+            recordTitle: `DPR Report: ${dpr.report_no || id} (${dpr.report_date_str || ''})`,
             recordData: dpr,
             user,
             req
@@ -471,6 +549,46 @@ class DprService {
 
         await pool.query('DELETE FROM daily_progress_reports WHERE dpr_id = $1', [cleanInt(id)]);
         return { success: true, message: 'DPR moved to Recycle Bin' };
+    }
+
+    /**
+     * Toggle or clear manual per-DPR lock override (Super Admin)
+     */
+    async toggleDprLock(id, { overrideMode = null, lockNote = null } = {}, user = null, req = null) {
+        await this.ensureDprTable();
+        const dprId = cleanInt(id);
+        const existingRes = await pool.query(
+            `SELECT dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date FROM daily_progress_reports WHERE dpr_id = $1`,
+            [dprId]
+        );
+        if (existingRes.rows.length === 0) {
+            const err = new Error('DPR record not found');
+            err.status = 404;
+            throw err;
+        }
+
+        const modeNorm = overrideMode ? String(overrideMode).trim().toUpperCase() : null;
+        const validMode = modeNorm === 'LOCKED' || modeNorm === 'UNLOCKED' ? modeNorm : null;
+
+        await pool.query(`
+            UPDATE daily_progress_reports SET
+                manual_lock_override = $1,
+                lock_note = $2,
+                locked_at = CASE WHEN $1 IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END,
+                locked_by = $3
+            WHERE dpr_id = $4
+        `, [validMode, lockNote ? String(lockNote).trim() : null, user?.userId || null, dprId]);
+
+        auditService.logAction({
+            req,
+            action: validMode ? `SET_LOCK_${validMode}` : 'RESET_LOCK_AUTO',
+            module: 'DPR',
+            recordId: String(dprId),
+            recordTitle: `DPR ${existingRes.rows[0].report_no} (${existingRes.rows[0].report_date})`,
+            details: { manual_lock_override: validMode, lock_note: lockNote || null }
+        }).catch(() => {});
+
+        return this.getDprById(dprId, user);
     }
 
     /**
@@ -561,8 +679,9 @@ class DprService {
      * Get Site-wise Archive & Folders for Backdated DPRs
      * Groups reports by Site, Year-Month, and Date for dedicated site folders
      */
-    async getSiteWiseArchive({ site_id } = {}) {
+    async getSiteWiseArchive({ site_id, user = null } = {}) {
         await this.ensureDprTable();
+        const policy = await dprLockService.getPolicy();
         let whereClause = '';
         const params = [];
         if (site_id && site_id !== 'ALL') {
@@ -588,7 +707,9 @@ class DprService {
                 d.today_activities,
                 d.next_day_activities,
                 d.manpower_data,
-                d.photos
+                d.photos,
+                d.manual_lock_override,
+                d.lock_note
             FROM daily_progress_reports d
             LEFT JOIN sites s ON d.site_id = s.site_id
             ${whereClause}
@@ -619,20 +740,36 @@ class DprService {
                     reports: []
                 });
             }
-            siteGroup.monthsMap.get(mKey).reports.push({
+            const mpAvail = computeManpowerTotal(row.manpower_data);
+            const phCount = Array.isArray(row.photos) ? row.photos.length : 0;
+            const actCount = Array.isArray(row.today_activities) ? row.today_activities.length : 0;
+            siteGroup.monthsMap.get(mKey).reports.push(dprLockService.annotateRecord({
                 ...row,
-                manpower_total: computeManpowerTotal(row.manpower_data),
-                photos_count: Array.isArray(row.photos) ? row.photos.length : 0
-            });
+                manpower_total: mpAvail,
+                manpower_available: mpAvail,
+                photos_count: phCount,
+                photo_count: phCount,
+                has_photos: phCount > 0,
+                activities_count: actCount
+            }, { dateField: 'report_date', user, policy }));
         }
 
-        return Array.from(siteMap.values()).map(s => ({
-            site_id: s.site_id,
-            site_name: s.site_name,
-            site_code: s.site_code,
-            total_reports: s.total_reports,
-            months: Array.from(s.monthsMap.values())
-        }));
+        return Array.from(siteMap.values()).map(s => {
+            const months = Array.from(s.monthsMap.values()).map((m) => ({
+                ...m,
+                total_reports: m.reports.length
+            }));
+            const latestDate = months[0]?.reports?.[0]?.report_date || null;
+            return {
+                site_id: s.site_id,
+                site_name: s.site_name,
+                site_code: s.site_code,
+                total_reports: s.total_reports,
+                total_dprs: s.total_reports,
+                latest_report_date: latestDate,
+                months
+            };
+        });
     }
 
     /**

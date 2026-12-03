@@ -33,6 +33,7 @@ const vendorPaymentService = require('../services/vendorPaymentService');
 const assetService = require('../services/assetService');
 const aiService = require('../services/aiService');
 const dprService = require('../services/dprService');
+const dprLockService = require('../services/dprLockService');
 const trenchDewateringService = require('../services/trenchDewateringService');
 const procurementService = require('../services/procurementService');
 const siteOperationsService = require('../services/siteOperationsService');
@@ -2531,7 +2532,27 @@ router.get('/ai/compliance-prediction', requireAnyPermission('REPORTS.can_view',
 router.get('/dpr', requirePermission('DPR', 'can_view'), async (req, res, next) => {
     try {
         const { site_id, search, start_date, end_date } = req.query;
-        return sendData(res, await dprService.getAllDprs({ site_id, search, start_date, end_date }));
+        return sendData(res, await dprService.getAllDprs({ site_id, search, start_date, end_date, user: req.user }));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.get('/dpr/lock-policy', requirePermission('DPR', 'can_view'), async (req, res, next) => {
+    try {
+        const policy = await dprLockService.getPolicy();
+        return sendData(res, {
+            ...policy,
+            is_exempt: dprLockService.isRoleExempt(req.user?.roleCode, policy)
+        });
+    } catch (error) { return sendError(next, error); }
+});
+
+router.put('/dpr/lock-policy', requireRole('SUPER_ADMIN'), async (req, res, next) => {
+    try {
+        const updated = await dprLockService.updatePolicy(req.body, req.user, req);
+        return sendData(res, {
+            ...updated,
+            is_exempt: dprLockService.isRoleExempt(req.user?.roleCode, updated)
+        });
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2546,7 +2567,7 @@ router.get('/dpr/template/:siteId', requirePermission('DPR', 'can_view'), async 
 router.get('/dpr/archive/site-wise', requirePermission('DPR', 'can_view'), async (req, res, next) => {
     try {
         const { site_id } = req.query;
-        const archive = await dprService.getSiteWiseArchive({ site_id });
+        const archive = await dprService.getSiteWiseArchive({ site_id, user: req.user });
         return sendData(res, archive);
     } catch (error) { return sendError(next, error); }
 });
@@ -2604,7 +2625,7 @@ router.put('/dpr/site-sheet/:siteId', requireAnyPermission('DPR.can_create', 'DP
 
 router.get('/dpr/:id(\\d+)', requirePermission('DPR', 'can_view'), async (req, res, next) => {
     try {
-        const dpr = await dprService.getDprById(req.params.id);
+        const dpr = await dprService.getDprById(req.params.id, req.user);
         if (!dpr) return res.status(404).json({ success: false, message: 'DPR not found' });
         return sendData(res, dpr);
     } catch (error) { return sendError(next, error); }
@@ -2612,20 +2633,27 @@ router.get('/dpr/:id(\\d+)', requirePermission('DPR', 'can_view'), async (req, r
 
 router.post('/dpr', requirePermission('DPR', 'can_create'), async (req, res, next) => {
     try {
-        const dpr = await dprService.createDpr(req.body, req.user?.userId);
+        const dpr = await dprService.createDpr(req.body, req.user?.userId, req.user, req);
         return sendData(res, dpr, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/dpr/:id(\\d+)', requirePermission('DPR', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await dprService.updateDpr(req.params.id, req.body));
+        return sendData(res, await dprService.updateDpr(req.params.id, req.body, req.user, req));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.patch('/dpr/:id(\\d+)/lock', requireRole('SUPER_ADMIN'), async (req, res, next) => {
+    try {
+        const { overrideMode, lockNote } = req.body || {};
+        return sendData(res, await dprService.toggleDprLock(req.params.id, { overrideMode, lockNote }, req.user, req));
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/dpr/:id(\\d+)', requirePermission('DPR', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await dprService.deleteDpr(req.params.id));
+        return sendData(res, await dprService.deleteDpr(req.params.id, req.user, req));
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2665,27 +2693,27 @@ router.get('/dpr/trench-logs/stats', requirePermission('DPR', 'can_view'), async
 router.get('/dpr/trench-logs', requirePermission('DPR', 'can_view'), async (req, res, next) => {
     try {
         const { site_id, month, year, search, start_date, end_date } = req.query;
-        return sendData(res, await trenchDewateringService.getLogs({ site_id, month, year, search, start_date, end_date }));
+        return sendData(res, await trenchDewateringService.getLogs({ site_id, month, year, search, start_date, end_date, user: req.user }));
     } catch (error) { return sendError(next, error); }
 });
 
 router.post('/dpr/trench-logs', requirePermission('DPR', 'can_create'), async (req, res, next) => {
     try {
-        const log = await trenchDewateringService.createLog(req.body, req.user?.userId);
+        const log = await trenchDewateringService.createLog(req.body, req.user?.userId, req.user);
         return sendData(res, log, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/dpr/trench-logs/:id', requirePermission('DPR', 'can_update'), async (req, res, next) => {
     try {
-        const log = await trenchDewateringService.updateLog(req.params.id, req.body);
+        const log = await trenchDewateringService.updateLog(req.params.id, req.body, req.user);
         return sendData(res, log);
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/dpr/trench-logs/:id', requirePermission('DPR', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await trenchDewateringService.deleteLog(req.params.id));
+        return sendData(res, await trenchDewateringService.deleteLog(req.params.id, req.user));
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2771,25 +2799,25 @@ router.delete('/site-operations/concerns/:id', requirePermission('DPR', 'can_del
 router.get('/site-operations/measurements', requirePermission('DPR', 'can_view'), async (req, res, next) => {
     try {
         const { site_id, search, start_date, end_date, status } = req.query;
-        return sendData(res, await siteOperationsService.getMeasurements({ site_id, search, start_date, end_date, status }));
+        return sendData(res, await siteOperationsService.getMeasurements({ site_id, search, start_date, end_date, status, user: req.user }));
     } catch (error) { return sendError(next, error); }
 });
 
 router.post('/site-operations/measurements', requirePermission('DPR', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await siteOperationsService.createMeasurement(req.body), 201);
+        return sendData(res, await siteOperationsService.createMeasurement(req.body, req.user), 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/site-operations/measurements/:id', requirePermission('DPR', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await siteOperationsService.updateMeasurement(req.params.id, req.body));
+        return sendData(res, await siteOperationsService.updateMeasurement(req.params.id, req.body, req.user));
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/site-operations/measurements/:id', requirePermission('DPR', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await siteOperationsService.deleteMeasurement(req.params.id));
+        return sendData(res, await siteOperationsService.deleteMeasurement(req.params.id, req.user));
     } catch (error) { return sendError(next, error); }
 });
 

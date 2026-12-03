@@ -4,6 +4,7 @@ const ROLES = [
     { name: 'Compliance Officer', code: 'COMPLIANCE_OFFICER', description: 'Labour law, PF, ESIC, licensing & vendor statutory compliance' },
     { name: 'Accounts Team', code: 'ACCOUNTS_TEAM', description: 'Client billing, GST/TDS invoicing & payroll disbursement' },
     { name: 'Site Manager', code: 'SITE_MANAGER', description: 'Site allocation, DPR, procurement, shift scheduling & attendance' },
+    { name: 'Safety Incharge', code: 'SAFETY_INCHARGE', description: 'Site EHS/Safety supervision, DPR reporting, TPI tools & hazard compliance' },
     { name: 'Employee', code: 'EMPLOYEE', description: 'ESS self-service portal, attendance, leaves & payslips' },
     { name: 'Client Login', code: 'CLIENT_LOGIN', description: 'Client portal for DPRs, procurement tracking, sites & invoices' },
     { name: 'Finance Manager', code: 'FINANCE_MANAGER', description: 'Financial operations, invoicing & approvals' },
@@ -92,6 +93,15 @@ const ROLE_PERMISSION_MATRIX = {
         PROCUREMENT: perm('CUE'),
         ASSETS: perm('CU'),
         VENDORS: perm('U')
+    },
+    SAFETY_INCHARGE: {
+        DASHBOARD: perm(''),
+        ATTENDANCE: perm('E'),
+        SITES: perm(''),
+        EMPLOYEES: perm(''),
+        DPR: perm('CUE'),
+        ASSETS: perm('CU'),
+        VENDORS: perm('')
     },
     DEPT_MANAGER: {
         DASHBOARD: perm(''),

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     ClipboardList, Plus, Search, Download, Building2, Users,
     AlertTriangle, CheckCircle2, Trash2, Edit2, X, DollarSign, Droplets,
-    FileSpreadsheet
+    FileSpreadsheet, Lock, Eye
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import dprService from '../services/dprService';
@@ -137,6 +137,10 @@ const DPRReports = () => {
     const handleOpenEditModal = (dpr, e) => {
         if (e) e.stopPropagation();
         if (!canUpdate || !dpr) return;
+        if (dpr.can_modify === false) {
+            toast.error(dpr.lock_reason || 'This old DPR is locked (View Only).');
+            return;
+        }
         setEditingDpr(dpr);
         setFormData({
             site_id: dpr.site_id ? String(dpr.site_id) : '',
@@ -279,9 +283,13 @@ const DPRReports = () => {
         }
     };
 
-    const handleDeleteDpr = async (id, e) => {
+    const handleDeleteDpr = async (id, e, dprItem = null) => {
         if (e) e.stopPropagation();
         if (!canDelete) return;
+        if (dprItem?.can_modify === false) {
+            toast.error(dprItem.lock_reason || 'This old DPR is locked and cannot be deleted.');
+            return;
+        }
         if (!window.confirm('Are you sure you want to delete this Daily Progress Report?')) return;
         try {
             await dprService.deleteDpr(id);
@@ -511,6 +519,8 @@ const DPRReports = () => {
                                     <div className="space-y-2 max-h-[600px] overflow-y-auto scrollbar-thin pr-1">
                                         {filteredDprs.map((d) => {
                                             const isSelected = activeDpr?.dpr_id === d.dpr_id;
+                                            const itemEditable = canUpdate && d.can_modify !== false;
+                                            const itemDeletable = canDelete && d.can_modify !== false;
                                             return (
                                                 <div
                                                     key={d.dpr_id}
@@ -523,9 +533,19 @@ const DPRReports = () => {
                                                 >
                                                     <div className="flex items-start justify-between gap-2">
                                                         <div className="min-w-0">
-                                                            <span className="font-mono font-bold text-primary-700 text-xs">
-                                                                {d.report_no}
-                                                            </span>
+                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                <span className="font-mono font-bold text-primary-700 text-xs">
+                                                                    {d.report_no}
+                                                                </span>
+                                                                {d.is_locked && (
+                                                                    <span
+                                                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold"
+                                                                        title={d.lock_reason || 'Old DPR Locked (View Only)'}
+                                                                    >
+                                                                        <Lock size={9} /> Locked
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                             <h4 className="font-bold text-slate-900 mt-0.5 truncate">
                                                                 {d.site_name || 'Site Project'}
                                                             </h4>
@@ -543,7 +563,7 @@ const DPRReports = () => {
                                                             Manpower: <b className="text-slate-800">{(d.manpower_data || []).reduce((s, m) => s + (parseInt(m.available, 10) || 0), 0)}</b> on site
                                                         </span>
                                                         <div className="flex items-center gap-1">
-                                                            {canUpdate && (
+                                                            {itemEditable && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={(e) => handleOpenEditModal(d, e)}
@@ -553,15 +573,20 @@ const DPRReports = () => {
                                                                     <Edit2 size={13} />
                                                                 </button>
                                                             )}
-                                                            {canDelete && (
+                                                            {itemDeletable && (
                                                                 <button
                                                                     type="button"
-                                                                    onClick={(e) => handleDeleteDpr(d.dpr_id, e)}
+                                                                    onClick={(e) => handleDeleteDpr(d.dpr_id, e, d)}
                                                                     className="text-slate-400 hover:text-rose-600 transition-colors p-1"
                                                                     title="Delete DPR"
                                                                 >
                                                                     <Trash2 size={13} />
                                                                 </button>
+                                                            )}
+                                                            {d.is_locked && d.can_modify === false && (
+                                                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700" title={d.lock_reason || 'View Only'}>
+                                                                    <Eye size={11} /> View Only
+                                                                </span>
                                                             )}
                                                         </div>
                                                     </div>
@@ -598,7 +623,16 @@ const DPRReports = () => {
                                         </div>
 
                                         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                                            {canUpdate && (
+                                            {activeDpr.is_locked && (
+                                                <span
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold"
+                                                    title={activeDpr.lock_reason || 'Historical DPR Locked (View Only)'}
+                                                >
+                                                    <Lock size={13} />
+                                                    {activeDpr.can_modify === false ? 'Locked (View Only)' : 'Policy Locked'}
+                                                </span>
+                                            )}
+                                            {canUpdate && activeDpr.can_modify !== false && (
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenEditModal(activeDpr)}

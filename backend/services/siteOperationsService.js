@@ -1,4 +1,5 @@
 const { pool } = require('../config/database');
+const dprLockService = require('./dprLockService');
 
 const cleanInt = (val, fallback = null) => {
     if (val === undefined || val === null || val === '') return fallback;
@@ -433,8 +434,10 @@ class SiteOperationsService {
     // ==========================================
     // 3. MEASUREMENT SHEETS (M-BOOK)
     // ==========================================
-    async getMeasurements({ site_id, search, start_date, end_date, status } = {}) {
+    async getMeasurements({ site_id, search, start_date, end_date, status, user = null } = {}) {
         await this.ensureTables();
+        const rawPolicy = await dprLockService.getPolicy();
+        const effectivePolicy = rawPolicy.apply_to_measurements ? rawPolicy : { ...rawPolicy, enabled: false };
         let query = `
             SELECT m.measurement_id, m.site_id, m.item_no, m.description, m.location_ref,
                    m.nos, m.length, m.breadth, m.depth, m.quantity, m.unit,
@@ -474,10 +477,14 @@ class SiteOperationsService {
 
         query += ` ORDER BY m.measurement_date DESC, m.measurement_id DESC`;
         const res = await pool.query(query, params);
-        return res.rows;
+        return res.rows.map((r) => dprLockService.annotateRecord(r, {
+            dateField: 'measurement_date',
+            user,
+            policy: effectivePolicy
+        }));
     }
 
-    async createMeasurement(data) {
+    async createMeasurement(data, user = null) {
         await this.ensureTables();
         const siteId = cleanInt(data.site_id);
         if (!siteId || !data.description || String(data.description).trim() === '') {
@@ -485,6 +492,16 @@ class SiteOperationsService {
             err.status = 400;
             throw err;
         }
+
+        const measDate = cleanDate(data.measurement_date) || getIstToday();
+        const rawPolicy = await dprLockService.assertEditable({
+            recordDate: measDate,
+            user,
+            actionLabel: 'create',
+            scope: 'measurement',
+            isCreate: true
+        });
+        const effectivePolicy = rawPolicy.apply_to_measurements ? rawPolicy : { ...rawPolicy, enabled: false };
 
         const calc = calculateMeasurementQty(data.nos, data.length, data.breadth, data.depth);
 
@@ -509,25 +526,51 @@ class SiteOperationsService {
             calc.d,
             calc.quantity,
             (data.unit || 'MTR').toUpperCase(),
-            cleanDate(data.measurement_date) || getIstToday(),
+            measDate,
             data.measured_by || 'Site Engineer',
             data.verified_by || 'Client In-Charge',
             data.remarks || '',
             data.status || 'SUBMITTED'
         ]);
-        return res.rows[0];
+        return dprLockService.annotateRecord(res.rows[0], {
+            dateField: 'measurement_date',
+            user,
+            policy: effectivePolicy
+        });
     }
 
-    async updateMeasurement(id, data) {
+    async updateMeasurement(id, data, user = null) {
         await this.ensureTables();
         const measId = cleanInt(id);
-        const existingRes = await pool.query('SELECT * FROM site_measurement_sheets WHERE measurement_id = $1', [measId]);
+        const existingRes = await pool.query(
+            `SELECT *, TO_CHAR(measurement_date, 'YYYY-MM-DD') AS measurement_date_str FROM site_measurement_sheets WHERE measurement_id = $1`,
+            [measId]
+        );
         if (existingRes.rows.length === 0) {
             const err = new Error('Measurement entry not found');
             err.status = 404;
             throw err;
         }
         const ex = existingRes.rows[0];
+        const existingDateStr = ex.measurement_date_str || cleanDate(ex.measurement_date);
+
+        const rawPolicy = await dprLockService.assertEditable({
+            recordDate: existingDateStr,
+            user,
+            actionLabel: 'update',
+            scope: 'measurement'
+        });
+        const nextMeasDate = data.measurement_date !== undefined ? (cleanDate(data.measurement_date) || existingDateStr) : existingDateStr;
+        if (nextMeasDate && nextMeasDate !== existingDateStr) {
+            await dprLockService.assertEditable({
+                recordDate: nextMeasDate,
+                user,
+                actionLabel: 'move to old date',
+                scope: 'measurement',
+                isCreate: true
+            });
+        }
+        const effectivePolicy = rawPolicy.apply_to_measurements ? rawPolicy : { ...rawPolicy, enabled: false };
 
         const calc = calculateMeasurementQty(
             data.nos !== undefined ? data.nos : ex.nos,
@@ -569,24 +612,40 @@ class SiteOperationsService {
             calc.d,
             calc.quantity,
             data.unit ? String(data.unit).toUpperCase() : ex.unit,
-            data.measurement_date !== undefined ? (cleanDate(data.measurement_date) || ex.measurement_date) : ex.measurement_date,
+            nextMeasDate,
             data.measured_by !== undefined ? data.measured_by : ex.measured_by,
             data.verified_by !== undefined ? data.verified_by : ex.verified_by,
             data.remarks !== undefined ? (data.remarks || '') : ex.remarks,
             data.status !== undefined ? data.status : ex.status,
             measId
         ]);
-        return res.rows[0];
+        return dprLockService.annotateRecord(res.rows[0], {
+            dateField: 'measurement_date',
+            user,
+            policy: effectivePolicy
+        });
     }
 
-    async deleteMeasurement(id) {
+    async deleteMeasurement(id, user = null) {
         await this.ensureTables();
-        const res = await pool.query('DELETE FROM site_measurement_sheets WHERE measurement_id = $1 RETURNING measurement_id', [cleanInt(id)]);
-        if (res.rows.length === 0) {
+        const measId = cleanInt(id);
+        const existingRes = await pool.query(
+            `SELECT measurement_id, TO_CHAR(measurement_date, 'YYYY-MM-DD') AS measurement_date_str FROM site_measurement_sheets WHERE measurement_id = $1`,
+            [measId]
+        );
+        if (existingRes.rows.length === 0) {
             const err = new Error('Measurement entry not found');
             err.status = 404;
             throw err;
         }
+        await dprLockService.assertEditable({
+            recordDate: existingRes.rows[0].measurement_date_str,
+            user,
+            actionLabel: 'delete',
+            scope: 'measurement'
+        });
+
+        await pool.query('DELETE FROM site_measurement_sheets WHERE measurement_id = $1', [measId]);
         return { success: true };
     }
 
