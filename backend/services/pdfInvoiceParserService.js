@@ -1,5 +1,17 @@
-const { PDFParse } = require('pdf-parse');
+const path = require('path');
 const db = require('../config/database');
+
+const loadPdfParseModule = () => {
+    try {
+        return require('pdf-parse');
+    } catch {
+        try {
+            return require(path.resolve(__dirname, '../node_modules/pdf-parse'));
+        } catch {
+            return null;
+        }
+    }
+};
 
 const parseDateToIso = (raw) => {
     if (!raw) return null;
@@ -395,11 +407,21 @@ const pdfInvoiceParserService = {
      */
     async extractText(buffer) {
         try {
-            const parser = new PDFParse({ data: buffer });
-            await parser.load();
-            const res = await parser.getText();
-            await parser.destroy();
-            return res?.text || '';
+            const mod = loadPdfParseModule();
+            if (!mod) return '';
+            if (typeof mod.PDFParse === 'function') {
+                const parser = new mod.PDFParse({ data: buffer });
+                await parser.load();
+                const res = await parser.getText();
+                await parser.destroy();
+                return res?.text || '';
+            }
+            const legacyFn = typeof mod === 'function' ? mod : mod.default;
+            if (typeof legacyFn === 'function') {
+                const parsed = await legacyFn(buffer);
+                return parsed?.text || '';
+            }
+            return '';
         } catch (err) {
             console.error('PDF text extraction error:', err.message);
             return '';
