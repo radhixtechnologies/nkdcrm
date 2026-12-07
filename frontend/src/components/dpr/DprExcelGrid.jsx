@@ -15,6 +15,7 @@ const DEFAULT_COLUMNS = [
     { key: 'col_5', title: 'Executed Qty', width: 100 },
     { key: 'col_6', title: 'Unit', width: 80 },
     { key: 'col_7', title: 'Status', width: 120 },
+    { key: 'col_concern', title: 'Concern / Blocker', width: 200 },
     { key: 'col_8', title: 'Responsible / Remarks', width: 180 }
 ];
 
@@ -296,8 +297,14 @@ const DprExcelGrid = ({
                                                     value={editingColTitle}
                                                     onChange={(e) => setEditingColTitle(e.target.value)}
                                                     onKeyDown={(e) => {
-                                                        if (e.key === 'Enter') handleSaveRenameCol(col.key);
-                                                        if (e.key === 'Escape') setEditingColKey(null);
+                                                        if (e.key === 'Enter') {
+                                                            e.preventDefault();
+                                                            handleSaveRenameCol(col.key);
+                                                        }
+                                                        if (e.key === 'Escape') {
+                                                            e.preventDefault();
+                                                            setEditingColKey(null);
+                                                        }
                                                     }}
                                                     className="text-xs px-1.5 py-0.5 rounded bg-white text-slate-900 font-bold w-full outline-none"
                                                     autoFocus

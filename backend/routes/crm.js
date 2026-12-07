@@ -40,12 +40,33 @@ const procurementService = require('../services/procurementService');
 const siteOperationsService = require('../services/siteOperationsService');
 const bulkImportService = require('../services/bulkImportService');
 const pdfInvoiceParserService = require('../services/pdfInvoiceParserService');
+const invoiceAttachmentService = require('../services/invoiceAttachmentService');
 
 const router = express.Router();
 router.use(authenticate);
 
 const sendData = (res, data, status = 200) => res.status(status).json({ success: true, data });
 const sendError = (next, error) => next(error);
+
+const streamInvoiceDocumentPdf = async (res, invoiceRecord, mode, queryMode) => {
+    const disposition = String(queryMode || '').toLowerCase() === 'download' ? 'attachment' : 'inline';
+    if (invoiceRecord?.attachment_id) {
+        try {
+            const att = await invoiceAttachmentService.getAttachmentById(invoiceRecord.attachment_id);
+            if (att && att.file_data) {
+                const safeName = (att.file_name || `${invoiceRecord.invoice_number || 'invoice'}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
+                res.setHeader('Content-Type', att.mime_type || 'application/pdf');
+                res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+                res.setHeader('X-Invoice-Pdf-Source', 'original-attachment');
+                return res.send(att.file_data);
+            }
+        } catch (attErr) {
+            console.warn('Attachment fetch fallback to generated PDF:', attErr.message);
+        }
+    }
+    res.setHeader('X-Invoice-Pdf-Source', 'generated-summary');
+    return pdfService.generateInvoiceDocumentPdf(invoiceRecord, { mode }, res, disposition);
+};
 
 // Helper to resolve employee by code or id
 const resolveEmployee = async (codeOrId) => {
@@ -1955,8 +1976,20 @@ router.post('/invoices/parse-pdf', requirePermission('INVOICES', 'can_create'), 
         const data = await pdfInvoiceParserService.processInvoiceUpload(
             req.file.buffer,
             req.file.mimetype,
-            req.file.originalname
+            req.file.originalname,
+            { mode: 'SALES' }
         );
+        try {
+            const savedAtt = await invoiceAttachmentService.saveAttachment({
+                module: 'SALES_INVOICE',
+                fileName: req.file.originalname,
+                mimeType: req.file.mimetype,
+                buffer: req.file.buffer
+            });
+            Object.assign(data, savedAtt);
+        } catch (attErr) {
+            console.warn('Attachment persistence warning during sales PDF parse:', attErr.message);
+        }
         return res.json({ success: true, data });
     } catch (error) { return sendError(next, error); }
 });
@@ -1969,9 +2002,50 @@ router.post('/vendor-payments/parse-pdf', requirePermission('VENDORS', 'can_crea
         const data = await pdfInvoiceParserService.processInvoiceUpload(
             req.file.buffer,
             req.file.mimetype,
-            req.file.originalname
+            req.file.originalname,
+            { mode: 'VENDOR' }
         );
+        try {
+            const savedAtt = await invoiceAttachmentService.saveAttachment({
+                module: 'VENDOR_INVOICE',
+                fileName: req.file.originalname,
+                mimeType: req.file.mimetype,
+                buffer: req.file.buffer
+            });
+            Object.assign(data, savedAtt);
+        } catch (attErr) {
+            console.warn('Attachment persistence warning during vendor PDF parse:', attErr.message);
+        }
         return res.json({ success: true, data });
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/invoice-attachments', requireAnyPermission('INVOICES.can_create', 'INVOICES.can_update', 'VENDORS.can_create', 'VENDORS.can_update'), upload.uploadMemory.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please attach a PDF or image file' });
+        }
+        const savedAtt = await invoiceAttachmentService.saveAttachment({
+            module: req.body?.module || 'INVOICE',
+            fileName: req.file.originalname,
+            mimeType: req.file.mimetype,
+            buffer: req.file.buffer
+        });
+        return sendData(res, savedAtt, 201);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.get('/invoice-attachments/:id(\\d+)', requireAnyPermission('INVOICES.can_view', 'VENDORS.can_view', 'PROCUREMENT.can_view'), async (req, res, next) => {
+    try {
+        const att = await invoiceAttachmentService.getAttachmentById(req.params.id);
+        if (!att || !att.file_data) {
+            return res.status(404).json({ success: false, message: 'Attachment not found' });
+        }
+        const disposition = String(req.query.mode || '').toLowerCase() === 'download' ? 'attachment' : 'inline';
+        const safeName = (att.file_name || 'invoice.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+        res.setHeader('Content-Type', att.mime_type || 'application/pdf');
+        res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+        return res.send(att.file_data);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2145,6 +2219,14 @@ router.get('/invoices/:id(\\d+)', requirePermission('INVOICES', 'can_view'), asy
     } catch (error) { return sendError(next, error); }
 });
 
+router.get('/invoices/:id(\\d+)/pdf', requirePermission('INVOICES', 'can_view'), async (req, res, next) => {
+    try {
+        const invoice = await invoiceService.getInvoiceById(req.params.id);
+        if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
+        return await streamInvoiceDocumentPdf(res, invoice, 'SALES', req.query.mode);
+    } catch (error) { return sendError(next, error); }
+});
+
 router.post('/invoices', requirePermission('INVOICES', 'can_create'), async (req, res, next) => {
     try {
         return sendData(res, await invoiceService.createInvoice(req.body), 201);
@@ -2313,6 +2395,12 @@ router.get('/vendors/stats', requireAnyPermission('VENDORS.can_view', 'DPR.can_v
     } catch (error) { return sendError(next, error); }
 });
 
+router.get('/vendors/categories', requireAnyPermission('VENDORS.can_view', 'DPR.can_view', 'PROCUREMENT.can_view'), async (req, res, next) => {
+    try {
+        return sendData(res, await vendorService.getVendorCategories());
+    } catch (error) { return sendError(next, error); }
+});
+
 router.get('/vendors/agreements', requirePermission('VENDORS', 'can_view'), async (req, res, next) => {
     try {
         return sendData(res, await vendorService.getAgreements(req.query.vendor_id));
@@ -2388,6 +2476,13 @@ router.get('/vendor-payments/invoices', requireAnyPermission('VENDORS.can_view',
 router.get('/vendor-payments/invoices/:id(\\d+)', requireAnyPermission('VENDORS.can_view', 'PROCUREMENT.can_view'), async (req, res, next) => {
     try {
         return sendData(res, await vendorPaymentService.getInvoiceById(req.params.id));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.get('/vendor-payments/invoices/:id(\\d+)/pdf', requireAnyPermission('VENDORS.can_view', 'PROCUREMENT.can_view'), async (req, res, next) => {
+    try {
+        const invoice = await vendorPaymentService.getInvoiceById(req.params.id);
+        return await streamInvoiceDocumentPdf(res, invoice, 'VENDOR', req.query.mode);
     } catch (error) { return sendError(next, error); }
 });
 

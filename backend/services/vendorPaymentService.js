@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const xlsx = require('xlsx');
+const { ensureAttachmentSchema, normalizeLineItems } = require('./invoiceAttachmentService');
 
 const cleanNum = (val, fallback = 0) => {
     if (val === undefined || val === null || val === '') return fallback;
@@ -116,6 +117,7 @@ const vendorPaymentService = {
 
     // 2. Fetch Invoices with Filtering & Pagination/Search
     async getInvoices(filters = {}) {
+        await ensureAttachmentSchema();
         let query = `
             SELECT
                 i.*,
@@ -176,6 +178,7 @@ const vendorPaymentService = {
 
     // 3. Get single invoice with complete payment history
     async getInvoiceById(id) {
+        await ensureAttachmentSchema();
         const invRes = await db.query(`
             SELECT
                 i.*,
@@ -216,6 +219,7 @@ const vendorPaymentService = {
 
     // 4. Create new Invoice
     async createInvoice(data) {
+        await ensureAttachmentSchema();
         const basic = cleanNum(data.basic_amount, 0);
         const gstRate = cleanNum(data.gst_rate, 18.00);
         const gstAmount = (data.gst_amount !== undefined && data.gst_amount !== null && data.gst_amount !== '')
@@ -250,13 +254,20 @@ const vendorPaymentService = {
         }
 
         const vendorId = (data.vendor_id && data.vendor_id !== '') ? (cleanNum(data.vendor_id, null) || null) : null;
+        const attachmentId = (data.attachment_id && data.attachment_id !== '') ? (cleanNum(data.attachment_id, null) || null) : null;
+        const lineItemsJson = JSON.stringify(normalizeLineItems(data.line_items, gstRate));
+
         const query = `
             INSERT INTO vendor_invoices (
                 vendor_id, site_id, vendor_name, site_name,
                 invoice_number, invoice_date, due_date, po_number,
                 category, basic_amount, gst_rate, gst_amount, tds_rate, tds_amount,
-                invoice_value, total_payable, paid_amount, outstanding_amount, status, remarks
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+                invoice_value, total_payable, paid_amount, outstanding_amount, status, remarks,
+                attachment_id, attachment_name, attachment_url, line_items, vendor_gstin, customer_gstin
+            ) VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+                $21, $22, $23, $24::jsonb, $25, $26
+            )
             RETURNING *,
                 TO_CHAR(invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date
@@ -270,7 +281,7 @@ const vendorPaymentService = {
             invoiceDate,
             cleanDate(data.due_date),
             data.po_number || null,
-            data.category || 'MATERIAL',
+            data.category || 'Purchase Materials',
             basic,
             gstRate,
             gstAmount,
@@ -281,7 +292,13 @@ const vendorPaymentService = {
             paid,
             outstanding,
             status,
-            data.remarks || null
+            data.remarks || null,
+            attachmentId,
+            data.attachment_name || null,
+            data.attachment_url || (attachmentId ? `/api/invoice-attachments/${attachmentId}` : null),
+            lineItemsJson,
+            data.vendor_gstin || null,
+            data.customer_gstin || null
         ];
 
         const res = await db.query(query, params);
@@ -313,6 +330,7 @@ const vendorPaymentService = {
 
     // 5. Update Invoice
     async updateInvoice(id, data) {
+        await ensureAttachmentSchema();
         const exRes = await db.query('SELECT * FROM vendor_invoices WHERE invoice_id = $1', [id]);
         if (exRes.rows.length === 0) {
             const err = new Error('Invoice not found');
@@ -371,8 +389,14 @@ const vendorPaymentService = {
                 outstanding_amount = $18,
                 status = $19,
                 remarks = $20,
+                attachment_id = $21,
+                attachment_name = $22,
+                attachment_url = $23,
+                line_items = $24::jsonb,
+                vendor_gstin = $25,
+                customer_gstin = $26,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE invoice_id = $21
+            WHERE invoice_id = $27
             RETURNING *,
                 TO_CHAR(invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date
@@ -401,6 +425,14 @@ const vendorPaymentService = {
             outstanding,
             status,
             data.remarks !== undefined ? data.remarks : ex.remarks,
+            data.attachment_id !== undefined ? (cleanNum(data.attachment_id, null) || null) : ex.attachment_id,
+            data.attachment_name !== undefined ? (data.attachment_name || null) : ex.attachment_name,
+            data.attachment_url !== undefined ? (data.attachment_url || null) : ex.attachment_url,
+            data.line_items !== undefined
+                ? JSON.stringify(normalizeLineItems(data.line_items, gstRate))
+                : JSON.stringify(Array.isArray(ex.line_items) ? ex.line_items : []),
+            data.vendor_gstin !== undefined ? (data.vendor_gstin || null) : ex.vendor_gstin,
+            data.customer_gstin !== undefined ? (data.customer_gstin || null) : ex.customer_gstin,
             id
         ];
 

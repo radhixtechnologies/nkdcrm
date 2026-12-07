@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { ensureAttachmentSchema, normalizeLineItems } = require('./invoiceAttachmentService');
 
 const cleanInt = (val) => {
     if (val === undefined || val === null || val === '') return null;
@@ -119,6 +120,7 @@ const invoiceService = {
 
     // --- Invoices (Billing & Deployment Invoices) ---
     async getInvoices(filters = {}) {
+        await ensureAttachmentSchema();
         let query = `
             SELECT i.*,
                    TO_CHAR(i.issue_date, 'YYYY-MM-DD') AS issue_date,
@@ -155,11 +157,19 @@ const invoiceService = {
     },
 
     async getInvoiceById(invoiceId) {
+        await ensureAttachmentSchema();
         const query = `
-            SELECT i.*, c.client_name, c.email AS client_email, c.phone AS client_phone,
+            SELECT i.*,
+                   TO_CHAR(i.issue_date, 'YYYY-MM-DD') AS issue_date,
+                   TO_CHAR(i.due_date, 'YYYY-MM-DD') AS due_date,
+                   TO_CHAR(i.paid_date, 'YYYY-MM-DD') AS paid_date,
+                   TO_CHAR(i.po_date, 'YYYY-MM-DD') AS po_date,
+                   TO_CHAR(i.bank_received_date, 'YYYY-MM-DD') AS bank_received_date,
+                   TO_CHAR(i.transfer_date, 'YYYY-MM-DD') AS transfer_date,
+                   c.client_name, c.email AS client_email, c.phone AS client_phone,
                    c.gstin AS client_gstin, c.state AS client_state, s.site_name, s.site_code
             FROM invoices i
-            JOIN clients c ON i.client_id = c.client_id
+            LEFT JOIN clients c ON i.client_id = c.client_id
             LEFT JOIN sites s ON i.site_id = s.site_id
             WHERE i.invoice_id = $1
         `;
@@ -168,6 +178,7 @@ const invoiceService = {
     },
 
     async createInvoice(data) {
+        await ensureAttachmentSchema();
         const invoiceNumber = (data.invoice_number && String(data.invoice_number).trim())
             ? String(data.invoice_number).trim()
             : `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
@@ -204,19 +215,24 @@ const invoiceService = {
         const dueDate = cleanDate(data.due_date)
             || new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
+        const lineItemsJson = JSON.stringify(normalizeLineItems(data.line_items, safeTaxRate));
+        const attachmentId = cleanInt(data.attachment_id);
+
         const query = `
             INSERT INTO invoices (
                 invoice_number, client_id, site_id, billing_month, billing_year,
                 po_number, po_date, ra_number,
                 subtotal, cgst, sgst, igst, tax_amount, total_amount, tds_rate, tds_amount, net_receivable,
                 received_in_bank, bank_received_date, transfer_date, retention_amount,
-                status, issue_date, due_date, paid_date, notes
+                status, issue_date, due_date, paid_date, notes,
+                attachment_id, attachment_name, attachment_url, line_items, vendor_gstin, customer_gstin
             ) VALUES (
                 $1, $2, $3, $4, $5,
                 $6, $7, $8,
                 $9, $10, $11, $12, $13, $14, $15, $16, $17,
                 $18, $19, $20, $21,
-                $22, $23, $24, $25, $26
+                $22, $23, $24, $25, $26,
+                $27, $28, $29, $30::jsonb, $31, $32
             )
             RETURNING *,
               TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date,
@@ -252,7 +268,13 @@ const invoiceService = {
             issueDate,
             dueDate,
             status === 'PAID' ? (cleanDate(data.bank_received_date) || istNowStr) : null,
-            data.notes || null
+            data.notes || null,
+            attachmentId,
+            data.attachment_name || null,
+            data.attachment_url || (attachmentId ? `/api/invoice-attachments/${attachmentId}` : null),
+            lineItemsJson,
+            data.vendor_gstin || null,
+            data.customer_gstin || null
         ];
         try {
             const res = await db.query(query, params);
@@ -268,6 +290,7 @@ const invoiceService = {
     },
 
     async updateInvoice(invoiceId, data) {
+        await ensureAttachmentSchema();
         const existingRes = await db.query('SELECT * FROM invoices WHERE invoice_id = $1', [invoiceId]);
         if (existingRes.rows.length === 0) {
             const err = new Error('Invoice not found');
@@ -351,8 +374,14 @@ const invoiceService = {
                     due_date = $24,
                     paid_date = $25,
                     notes = $26,
+                    attachment_id = $27,
+                    attachment_name = $28,
+                    attachment_url = $29,
+                    line_items = $30::jsonb,
+                    vendor_gstin = $31,
+                    customer_gstin = $32,
                     updated_at = CURRENT_TIMESTAMP
-                WHERE invoice_id = $27
+                WHERE invoice_id = $33
                 RETURNING *,
                   TO_CHAR(issue_date, 'YYYY-MM-DD') AS issue_date,
                   TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date,
@@ -387,6 +416,14 @@ const invoiceService = {
                 data.due_date !== undefined ? cleanDate(data.due_date) : cleanDate(ex.due_date),
                 paidDate,
                 data.notes !== undefined ? (data.notes || null) : ex.notes,
+                data.attachment_id !== undefined ? cleanInt(data.attachment_id) : ex.attachment_id,
+                data.attachment_name !== undefined ? (data.attachment_name || null) : ex.attachment_name,
+                data.attachment_url !== undefined ? (data.attachment_url || null) : ex.attachment_url,
+                data.line_items !== undefined
+                    ? JSON.stringify(normalizeLineItems(data.line_items, safeTaxRate))
+                    : JSON.stringify(Array.isArray(ex.line_items) ? ex.line_items : []),
+                data.vendor_gstin !== undefined ? (data.vendor_gstin || null) : ex.vendor_gstin,
+                data.customer_gstin !== undefined ? (data.customer_gstin || null) : ex.customer_gstin,
                 invoiceId
             ]);
             return res.rows[0];

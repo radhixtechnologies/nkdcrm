@@ -4,7 +4,7 @@ import {
     Building2, CheckCircle2, Clock, AlertTriangle, AlertCircle,
     FileSpreadsheet, CreditCard, ChevronRight, X, Edit2, Trash2,
     History, ArrowUpRight, Check, FileText, PieChart, BarChart3,
-    TrendingUp, ExternalLink, Calendar, Layers, ShieldCheck, Upload, Sparkles
+    TrendingUp, ExternalLink, Calendar, Layers, ShieldCheck, Upload, Sparkles, Eye
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import vendorPaymentService from '../services/vendorPaymentService';
@@ -15,6 +15,7 @@ import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
 import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
+import InvoiceDocumentPreviewModal from '../components/common/InvoiceDocumentPreviewModal';
 
 const formatINR = (val) => {
     if (val === undefined || val === null || val === '') return '₹0';
@@ -68,7 +69,10 @@ const emptyInvoiceForm = () => ({
     bank_name: 'HDFC Bank',
     payment_remarks: '',
     status: 'OUTSTANDING',
-    remarks: ''
+    remarks: '',
+    attachment_id: null,
+    attachment_name: '',
+    attachment_url: ''
 });
 
 const emptyPaymentForm = (invoice = null) => ({
@@ -118,10 +122,18 @@ const VendorPaymentTracker = () => {
 
     const [submitting, setSubmitting] = useState(false);
     const [exporting, setExporting] = useState(false);
+    const [uploadingBillPdf, setUploadingBillPdf] = useState(false);
+    const [previewInvoice, setPreviewInvoice] = useState(null);
+    const [previewPdfUrl, setPreviewPdfUrl] = useState('');
+    const [previewMimeType, setPreviewMimeType] = useState('application/pdf');
+    const [loadingPreview, setLoadingPreview] = useState(false);
 
     // Vendor Invoice Categories (Requirement 16)
     const DEFAULT_CATEGORIES = [
         'Purchase Materials',
+        'Electrical Items',
+        'Cables & Wires',
+        'Scaffolding & Shuttering',
         'TPI Equipment',
         'Consumables',
         'Tools',
@@ -247,6 +259,13 @@ const VendorPaymentTracker = () => {
         const initialPayments = Array.isArray(inv.payments) ? inv.payments : [];
         setEditingPayments(initialPayments);
 
+        const resolvedCategory = inv.category === 'MATERIAL'
+            ? 'Purchase Materials'
+            : (inv.category || 'Purchase Materials');
+        if (resolvedCategory && !categories.includes(resolvedCategory)) {
+            setCategories(prev => [...prev, resolvedCategory]);
+        }
+
         setInvoiceForm({
             vendor_name: inv.vendor_name || '',
             site_name: inv.site_name || '',
@@ -254,7 +273,7 @@ const VendorPaymentTracker = () => {
             invoice_date: inv.invoice_date || getIstToday(),
             due_date: inv.due_date || '',
             po_number: inv.po_number || '',
-            category: inv.category || 'Purchase Materials',
+            category: resolvedCategory,
             basic_amount: basic,
             gst_rate: normGstRate,
             gst_amount: gstAmt,
@@ -269,7 +288,10 @@ const VendorPaymentTracker = () => {
             bank_name: 'HDFC Bank',
             payment_remarks: '',
             status: inv.status || 'OUTSTANDING',
-            remarks: inv.remarks || ''
+            remarks: inv.remarks || '',
+            attachment_id: inv.attachment_id || null,
+            attachment_name: inv.attachment_name || '',
+            attachment_url: inv.attachment_url || ''
         });
         setShowInvoiceModal(true);
 
@@ -282,7 +304,10 @@ const VendorPaymentTracker = () => {
                 setEditingPayments(Array.isArray(full.payments) ? full.payments : []);
                 setInvoiceForm(prev => ({
                     ...prev,
-                    paid_amount: toNum(full.paid_amount, prev.paid_amount)
+                    paid_amount: toNum(full.paid_amount, prev.paid_amount),
+                    attachment_id: full.attachment_id || prev.attachment_id,
+                    attachment_name: full.attachment_name || prev.attachment_name,
+                    attachment_url: full.attachment_url || prev.attachment_url
                 }));
             }
         } catch {
@@ -355,6 +380,80 @@ const VendorPaymentTracker = () => {
         }
     };
 
+    const handleAttachPdfInForm = async (fileObj) => {
+        if (!fileObj) return;
+        setUploadingBillPdf(true);
+        try {
+            const res = await vendorPaymentService.uploadAttachment(fileObj, 'VENDOR_INVOICE');
+            const att = res.data?.data;
+            if (att?.attachment_id) {
+                setInvoiceForm(prev => ({
+                    ...prev,
+                    attachment_id: att.attachment_id,
+                    attachment_name: att.attachment_name,
+                    attachment_url: att.attachment_url
+                }));
+                toast.success(`Attached "${att.attachment_name}"`);
+            }
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to attach PDF file'));
+        } finally {
+            setUploadingBillPdf(false);
+        }
+    };
+
+    const handleViewVendorInvoicePdf = async (inv) => {
+        if (previewPdfUrl) {
+            try { URL.revokeObjectURL(previewPdfUrl); } catch { /* ignore */ }
+        }
+        setPreviewInvoice(inv);
+        setPreviewPdfUrl('');
+        setPreviewMimeType('application/pdf');
+        setLoadingPreview(true);
+        try {
+            const res = await vendorPaymentService.getPdfBlob(inv.invoice_id, 'view');
+            const contentType = res.headers?.['content-type'] || res.data?.type || 'application/pdf';
+            const blob = new Blob([res.data], { type: contentType });
+            setPreviewMimeType(contentType);
+            setPreviewPdfUrl(URL.createObjectURL(blob));
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to load vendor bill preview'));
+        } finally {
+            setLoadingPreview(false);
+        }
+    };
+
+    const closePreviewModal = () => {
+        if (previewPdfUrl) {
+            try { URL.revokeObjectURL(previewPdfUrl); } catch { /* ignore */ }
+        }
+        setPreviewInvoice(null);
+        setPreviewPdfUrl('');
+    };
+
+    const handleDownloadVendorInvoicePdf = async (inv) => {
+        const toastId = toast.loading('Preparing vendor bill PDF download...');
+        try {
+            const res = await vendorPaymentService.getPdfBlob(inv.invoice_id, 'download');
+            const contentType = res.headers?.['content-type'] || res.data?.type || 'application/pdf';
+            const blob = new Blob([res.data], { type: contentType });
+            const url = URL.createObjectURL(blob);
+            const ext = contentType.includes('image/png') ? '.png' : contentType.includes('image/jpeg') ? '.jpg' : '.pdf';
+            const fallbackName = `${String(inv.invoice_number || `VendorBill_${inv.invoice_id}`).replace(/[^a-zA-Z0-9._-]/g, '_')}${ext}`;
+            const fileName = inv.attachment_name || fallbackName;
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', fileName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            toast.success('Vendor bill PDF downloaded', { id: toastId });
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to download vendor bill PDF'), { id: toastId });
+        }
+    };
+
     // Save Invoice
     const handleSaveInvoice = async (e) => {
         e.preventDefault();
@@ -363,8 +462,17 @@ const VendorPaymentTracker = () => {
             return;
         }
 
+        const matchedVendor = vendorsList.find(
+            v => (v.vendor_name || '').trim().toLowerCase() === invoiceForm.vendor_name.trim().toLowerCase()
+        );
+        const matchedSite = sitesList.find(
+            s => (s.site_name || '').trim().toLowerCase() === invoiceForm.site_name.trim().toLowerCase()
+        );
+
         const payload = {
             ...invoiceForm,
+            vendor_id: matchedVendor?.vendor_id || editingInvoice?.vendor_id || null,
+            site_id: matchedSite?.site_id || editingInvoice?.site_id || null,
             due_date: invoiceForm.due_date && String(invoiceForm.due_date).trim() !== '' ? String(invoiceForm.due_date).trim() : null,
             invoice_date: invoiceForm.invoice_date && String(invoiceForm.invoice_date).trim() !== '' ? String(invoiceForm.invoice_date).trim() : getIstToday()
         };
@@ -1445,12 +1553,20 @@ const VendorPaymentTracker = () => {
                                             return (
                                                 <tr key={inv.invoice_id} className="table-row-luxury">
                                                     <td className="py-3.5 px-4">
-                                                        <div className="font-bold text-slate-900">
-                                                            {inv.invoice_number}
+                                                        <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                                                            <span>{inv.invoice_number}</span>
+                                                            {inv.attachment_id && (
+                                                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">PDF</span>
+                                                            )}
                                                         </div>
-                                                        <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                                            <Calendar size={12} />
-                                                            <span>{formatIstDate(inv.invoice_date)}</span>
+                                                        <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                                                            <span className="inline-flex items-center gap-1">
+                                                                <Calendar size={12} />
+                                                                {formatIstDate(inv.invoice_date)}
+                                                            </span>
+                                                            {Array.isArray(inv.line_items) && inv.line_items.length > 0 && (
+                                                                <span className="text-[10px] font-semibold text-primary-600">{inv.line_items.length} item{inv.line_items.length === 1 ? '' : 's'}</span>
+                                                            )}
                                                         </div>
                                                     </td>
                                                     <td className="py-3.5 px-4">
@@ -1458,7 +1574,7 @@ const VendorPaymentTracker = () => {
                                                             {inv.vendor_name}
                                                         </div>
                                                         <div className="text-[11px] text-slate-400">
-                                                            {inv.category || 'MATERIAL'}
+                                                            {inv.category === 'MATERIAL' ? 'Purchase Materials' : (inv.category || 'Purchase Materials')}
                                                         </div>
                                                     </td>
                                                     <td className="py-3.5 px-4">
@@ -1522,6 +1638,20 @@ const VendorPaymentTracker = () => {
                                                     </td>
                                                     <td className="py-3.5 px-4 text-center">
                                                         <div className="flex items-center justify-center gap-1">
+                                                            <button
+                                                                onClick={() => handleViewVendorInvoicePdf(inv)}
+                                                                className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded transition cursor-pointer"
+                                                                title="View Bill PDF & Line Items"
+                                                            >
+                                                                <Eye size={15} />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDownloadVendorInvoicePdf(inv)}
+                                                                className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded transition cursor-pointer"
+                                                                title="Download Bill PDF"
+                                                            >
+                                                                <Download size={15} />
+                                                            </button>
                                                             {/* Pay Button */}
                                                             {inv.status !== 'PAID' && canUpdate && (
                                                                 <button
@@ -1633,14 +1763,30 @@ const VendorPaymentTracker = () => {
                                             </div>
                                         )}
 
-                                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOpenHistory(inv)}
-                                                className="text-xs text-primary-600 hover:text-primary-700 font-semibold flex items-center gap-1 cursor-pointer"
-                                            >
-                                                <History size={13} /> History
-                                            </button>
+                                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 flex-wrap">
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleViewVendorInvoicePdf(inv)}
+                                                    className="text-xs text-sky-600 hover:text-sky-700 font-semibold flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <Eye size={13} /> View
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDownloadVendorInvoicePdf(inv)}
+                                                    className="text-xs text-emerald-600 hover:text-emerald-700 font-semibold flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <Download size={13} /> PDF
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenHistory(inv)}
+                                                    className="text-xs text-primary-600 hover:text-primary-700 font-semibold flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <History size={13} /> History
+                                                </button>
+                                            </div>
                                             <div className="flex items-center gap-1.5">
                                                 {inv.status !== 'PAID' && canUpdate && (
                                                     <button
@@ -2209,6 +2355,29 @@ const VendorPaymentTracker = () => {
 
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                        Attach Original Bill PDF / Scan (Optional)
+                                    </label>
+                                    <div className="flex items-center gap-2 flex-wrap mb-3">
+                                        <label className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer inline-flex items-center gap-1.5">
+                                            <Upload size={13} />
+                                            <span>{uploadingBillPdf ? 'Uploading...' : (invoiceForm.attachment_name ? 'Replace Bill PDF' : 'Upload Bill PDF / Image')}</span>
+                                            <input
+                                                type="file"
+                                                accept=".pdf,image/*"
+                                                className="hidden"
+                                                onChange={(e) => handleAttachPdfInForm(e.target.files?.[0])}
+                                            />
+                                        </label>
+                                        {invoiceForm.attachment_name && (
+                                            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                                                {invoiceForm.attachment_name}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                                         Remarks / Notes
                                     </label>
                                     <textarea
@@ -2517,8 +2686,45 @@ const VendorPaymentTracker = () => {
                                                 <div className="text-xs text-slate-500 uppercase font-semibold">Site & PO</div>
                                                 <div className="text-sm font-bold text-slate-900">{historyInvoice.site_name}</div>
                                                 <div className="text-xs font-mono text-slate-600 mt-1">{historyInvoice.po_number || 'No PO'}</div>
+                                                <div className="flex justify-end gap-2 mt-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleViewVendorInvoicePdf(historyInvoice)}
+                                                        className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                    >
+                                                        <Eye size={12} /> View PDF
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDownloadVendorInvoicePdf(historyInvoice)}
+                                                        className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                    >
+                                                        <Download size={12} /> Download
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
+
+                                        {/* Line Items Summary if present */}
+                                        {Array.isArray(historyInvoice.line_items) && historyInvoice.line_items.length > 0 && (
+                                            <div className="border border-slate-200 rounded-xl overflow-hidden">
+                                                <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase">
+                                                    Invoice Line Items ({historyInvoice.line_items.length})
+                                                </div>
+                                                <div className="divide-y divide-slate-100 max-h-40 overflow-y-auto text-xs">
+                                                    {historyInvoice.line_items.map((it, idx) => (
+                                                        <div key={idx} className="px-3.5 py-2 flex items-center justify-between gap-2">
+                                                            <div className="text-slate-700">
+                                                                <span className="font-mono text-slate-400 mr-1.5">#{it.item_no || idx + 1}</span>
+                                                                <span className="font-medium">{it.description}</span>
+                                                                <span className="text-slate-400 ml-2 font-mono">({it.qty} {it.unit || 'NOS'})</span>
+                                                            </div>
+                                                            <span className="font-mono font-bold text-slate-900 shrink-0">{formatINR(it.amount)}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {/* Financial Breakdown Table */}
                                         <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -2649,8 +2855,24 @@ const VendorPaymentTracker = () => {
                 onClose={() => setShowPdfExtractModal(false)}
                 mode="VENDOR"
                 vendorsList={vendorsList}
-                sitesList={availableSites.map(s => ({ site_id: s, site_name: s }))}
+                sitesList={
+                    sitesList.length > 0
+                        ? sitesList
+                        : availableSites.map(s => ({ site_id: null, site_name: s }))
+                }
                 onSuccess={() => loadData()}
+            />
+
+            {/* Vendor Bill Document & Multi-Item Preview Modal */}
+            <InvoiceDocumentPreviewModal
+                isOpen={Boolean(previewInvoice)}
+                onClose={closePreviewModal}
+                invoice={previewInvoice}
+                mode="VENDOR"
+                previewUrl={previewPdfUrl}
+                previewMimeType={previewMimeType}
+                loading={loadingPreview}
+                onDownload={handleDownloadVendorInvoicePdf}
             />
         </div>
     );

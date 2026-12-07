@@ -178,6 +178,7 @@ class DprService {
                 d.show_stoppers,
                 d.manpower_data,
                 d.photos,
+                d.excel_grid,
                 d.manual_lock_override,
                 d.lock_note,
                 d.locked_at,
@@ -279,6 +280,7 @@ class DprService {
                 d.show_stoppers,
                 d.manpower_data,
                 d.photos,
+                d.excel_grid,
                 d.manual_lock_override,
                 d.lock_note,
                 d.locked_at,
@@ -337,8 +339,8 @@ class DprService {
             }
         }
         const existingRes = await pool.query(
-            'SELECT report_no FROM daily_progress_reports WHERE site_id IS NOT DISTINCT FROM $1 OR report_no ILIKE $2',
-            [siteId, `${sitePrefix}/%`]
+            'SELECT report_no FROM daily_progress_reports WHERE site_id IS NOT DISTINCT FROM $1::integer OR report_no ILIKE $2',
+            [cleanInt(siteId), `${sitePrefix}/%`]
         );
         let maxNum = 0;
         for (const r of existingRes.rows) {
@@ -380,6 +382,8 @@ class DprService {
         let billingPct = cleanNum(data.billing_progress_pct, null);
         if (billingPct === null) {
             billingPct = poValue > 0 ? Math.min(100, Math.round((billingVal / poValue) * 10000) / 100) : 0;
+        } else {
+            billingPct = Math.max(0, Math.min(999.99, Math.round(billingPct * 100) / 100));
         }
 
         const query = `
@@ -544,6 +548,8 @@ class DprService {
             : parseFloat(ex.billing_progress_pct || 0);
         if (billingPct === null) {
             billingPct = poValue > 0 ? Math.min(100, Math.round((billingVal / poValue) * 10000) / 100) : 0;
+        } else {
+            billingPct = Math.max(0, Math.min(999.99, Math.round(billingPct * 100) / 100));
         }
 
         const diff = dprNotificationService.computeDprDiff(ex, {
@@ -893,19 +899,8 @@ class DprService {
             LIMIT 1
         `, [id]);
 
-        let nextReportNo = '';
+        let nextReportNo = await this.generateNextReportNo(id);
         if (lastDprRes.rows.length > 0) {
-            const lastNo = String(lastDprRes.rows[0].report_no || '').trim();
-            const match = lastNo.match(/^(.*?)(\d+)$/);
-            if (match) {
-                const prefix = match[1];
-                const numStr = match[2];
-                const nextNum = parseInt(numStr, 10) + 1;
-                nextReportNo = `${prefix}${String(nextNum).padStart(numStr.length, '0')}`;
-            } else {
-                nextReportNo = `${lastNo}/001`;
-            }
-
             const last = lastDprRes.rows[0];
             return {
                 has_prior_dpr: true,
@@ -989,6 +984,7 @@ class DprService {
                 d.next_day_activities,
                 d.manpower_data,
                 d.photos,
+                d.excel_grid,
                 d.manual_lock_override,
                 d.lock_note,
                 COALESCE(d.approval_status, 'APPROVED') AS approval_status,

@@ -1,17 +1,21 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Briefcase, Plus, Search,
     CheckCircle, AlertTriangle, Clock,
     Star, Trash2, Edit3, ShieldAlert,
-    ShieldCheck, Calendar, Phone, Mail, MapPin, X, IndianRupee, Upload
+    ShieldCheck, Calendar, Phone, Mail, MapPin, X, IndianRupee, Upload,
+    Receipt, Sparkles
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import vendorService from '../services/vendorService';
+import vendorPaymentService from '../services/vendorPaymentService';
+import siteService from '../services/siteService';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
+import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
 
 const getIstToday = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -34,8 +38,17 @@ const formatIstDate = (d) => {
     });
 };
 
-const CATEGORIES = [
+const PRESET_CATEGORIES = [
     { value: 'ALL', label: 'All Categories' },
+    { value: 'ELECTRICAL_ITEMS', label: 'Electrical Items' },
+    { value: 'CABLES', label: 'Cables & Wires' },
+    { value: 'SCAFFOLDING', label: 'Scaffolding & Shuttering' },
+    { value: 'SWITCHGEAR_PANELS', label: 'Switchgear & Panels' },
+    { value: 'TRANSFORMER_DG', label: 'Transformers & DG' },
+    { value: 'EARTHING_LIGHTNING', label: 'Earthing & Lightning' },
+    { value: 'CIVIL_TRENCHING', label: 'Civil & Trenching Work' },
+    { value: 'TESTING_COMMISSIONING', label: 'Testing & Commissioning' },
+    { value: 'HARDWARE_FASTENERS', label: 'Hardware & Fasteners' },
     { value: 'MANPOWER', label: 'Manpower Supply' },
     { value: 'SECURITY', label: 'Security Guard Services' },
     { value: 'UNIFORM', label: 'Uniform & PPE Manufacturer' },
@@ -44,6 +57,34 @@ const CATEGORIES = [
     { value: 'CLEANING_SUPPLIES', label: 'Housekeeping Supplies' },
     { value: 'OTHER', label: 'Other Contractor' }
 ];
+
+const getCategoryLabel = (val) => {
+    if (!val) return 'Other';
+    const match = PRESET_CATEGORIES.find(
+        c => c.value.toLowerCase() === String(val).trim().toLowerCase()
+            || c.label.toLowerCase() === String(val).trim().toLowerCase()
+    );
+    return match ? match.label : val;
+};
+
+const emptyQuickInvoiceForm = (vendor = null) => ({
+    vendor_id: vendor?.vendor_id ? String(vendor.vendor_id) : '',
+    vendor_name: vendor?.vendor_name || '',
+    site_id: '',
+    site_name: '',
+    invoice_number: '',
+    invoice_date: getIstToday(),
+    due_date: '',
+    po_number: '',
+    category: vendor?.category ? getCategoryLabel(vendor.category) : 'Purchase Materials',
+    basic_amount: '',
+    gst_rate: 18,
+    tds_rate: 2,
+    remarks: '',
+    attachment_id: null,
+    attachment_name: '',
+    attachment_url: ''
+});
 
 const COMPLIANCE_STATUSES = [
     { value: 'ALL', label: 'All Compliance Status' },
@@ -113,24 +154,62 @@ const Vendors = () => {
     const [editingAgreement, setEditingAgreement] = useState(null);
     const [showImportVendorsModal, setShowImportVendorsModal] = useState(false);
 
+    const [dbCategories, setDbCategories] = useState([]);
+    const [sitesList, setSitesList] = useState([]);
+    const [isCustomCategory, setIsCustomCategory] = useState(false);
+    const [showVendorInvoiceModal, setShowVendorInvoiceModal] = useState(false);
+    const [invoiceTargetVendor, setInvoiceTargetVendor] = useState(null);
+    const [quickInvoiceForm, setQuickInvoiceForm] = useState(() => emptyQuickInvoiceForm());
+    const [savingInvoice, setSavingInvoice] = useState(false);
+    const [uploadingInvoicePdf, setUploadingInvoicePdf] = useState(false);
+    const [showPdfExtractModal, setShowPdfExtractModal] = useState(false);
+
     const [vendorForm, setVendorForm] = useState(emptyVendorForm);
     const [agreementForm, setAgreementForm] = useState(() => defaultAgreementForm());
+
+    const mergedCategories = useMemo(() => {
+        const list = [...PRESET_CATEGORIES];
+        const seen = new Set(
+            PRESET_CATEGORIES.flatMap(c => [c.value.toLowerCase(), c.label.toLowerCase()])
+        );
+        const candidates = [
+            ...(Array.isArray(dbCategories) ? dbCategories : []),
+            ...(Array.isArray(vendors) ? vendors.map(v => v.category) : [])
+        ];
+        candidates.forEach((raw) => {
+            const clean = String(raw || '').trim();
+            if (!clean) return;
+            if (!seen.has(clean.toLowerCase())) {
+                seen.add(clean.toLowerCase());
+                list.push({ value: clean, label: clean, isCustom: true });
+            }
+        });
+        return list;
+    }, [dbCategories, vendors]);
+
+    useEffect(() => {
+        siteService.getAllSites()
+            .then(res => setSitesList(res.data?.data || res.data || []))
+            .catch(() => {});
+    }, []);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-            const [vRes, aRes, sRes] = await Promise.all([
+            const [vRes, aRes, sRes, catRes] = await Promise.all([
                 vendorService.getVendors({
                     category: categoryFilter,
                     compliance_status: complianceFilter
                 }),
                 vendorService.getAgreements(),
-                vendorService.getVendorStats()
+                vendorService.getVendorStats(),
+                vendorService.getCategories().catch(() => ({ data: { data: [] } }))
             ]);
 
             setVendors(vRes.data?.data || vRes.data || []);
             setAgreements(aRes.data?.data || aRes.data || []);
             setStats(sRes.data?.data || sRes.data || {});
+            setDbCategories(catRes.data?.data || catRes.data || []);
         } catch (err) {
             console.error('Failed to load vendors:', err);
             toast.error(extractApiError(err, 'Failed to load vendor data'));
@@ -145,19 +224,115 @@ const Vendors = () => {
 
     const handleCreateOrUpdateVendor = async (e) => {
         e.preventDefault();
+        const trimmedCategory = String(vendorForm.category || '').trim();
+        if (!trimmedCategory) {
+            toast.error('Please select or enter a vendor category');
+            return;
+        }
         try {
+            const payload = { ...vendorForm, category: trimmedCategory };
             if (editingVendor) {
-                await vendorService.updateVendor(editingVendor.vendor_id, vendorForm);
+                await vendorService.updateVendor(editingVendor.vendor_id, payload);
                 toast.success('Vendor updated successfully');
             } else {
-                await vendorService.createVendor(vendorForm);
+                await vendorService.createVendor(payload);
                 toast.success('Vendor added successfully');
             }
             setShowVendorModal(false);
             setEditingVendor(null);
+            setIsCustomCategory(false);
             fetchData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to save vendor'));
+        }
+    };
+
+    const openAddVendorInvoiceModal = (vendor = null) => {
+        const target = vendor || null;
+        setInvoiceTargetVendor(target);
+        setQuickInvoiceForm(emptyQuickInvoiceForm(target));
+        setShowVendorInvoiceModal(true);
+    };
+
+    const handleAttachQuickInvoicePdf = async (fileObj) => {
+        if (!fileObj) return;
+        setUploadingInvoicePdf(true);
+        try {
+            const res = await vendorPaymentService.uploadAttachment(fileObj, 'VENDOR_INVOICE');
+            const att = res.data?.data;
+            if (att?.attachment_id) {
+                setQuickInvoiceForm(prev => ({
+                    ...prev,
+                    attachment_id: att.attachment_id,
+                    attachment_name: att.attachment_name,
+                    attachment_url: att.attachment_url
+                }));
+                toast.success(`Attached "${att.attachment_name}"`);
+            }
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to attach PDF'));
+        } finally {
+            setUploadingInvoicePdf(false);
+        }
+    };
+
+    const handleSaveQuickVendorInvoice = async (e) => {
+        e.preventDefault();
+        const matchedVendor = vendors.find(v => String(v.vendor_id) === String(quickInvoiceForm.vendor_id))
+            || vendors.find(v => (v.vendor_name || '').trim().toLowerCase() === String(quickInvoiceForm.vendor_name || '').trim().toLowerCase());
+        const resolvedVendorName = (matchedVendor?.vendor_name || quickInvoiceForm.vendor_name || '').trim();
+        const resolvedSite = sitesList.find(s => String(s.site_id) === String(quickInvoiceForm.site_id))
+            || sitesList.find(s => (s.site_name || '').trim().toLowerCase() === String(quickInvoiceForm.site_name || '').trim().toLowerCase());
+        const resolvedSiteName = (resolvedSite?.site_name || quickInvoiceForm.site_name || '').trim();
+
+        if (!resolvedVendorName || !quickInvoiceForm.invoice_number.trim() || !resolvedSiteName) {
+            toast.error('Please select Vendor, Project Site, and enter Invoice Number');
+            return;
+        }
+
+        const basic = parseFloat(quickInvoiceForm.basic_amount) || 0;
+        const gstRate = parseFloat(quickInvoiceForm.gst_rate) || 0;
+        const tdsRate = parseFloat(quickInvoiceForm.tds_rate) || 0;
+        const gstAmt = Math.round(basic * (gstRate / 100) * 100) / 100;
+        const tdsAmt = Math.round(basic * (tdsRate / 100) * 100) / 100;
+        const invVal = Math.round((basic + gstAmt) * 100) / 100;
+        const netPayable = Math.max(0, Math.round((invVal - tdsAmt) * 100) / 100);
+
+        setSavingInvoice(true);
+        try {
+            await vendorPaymentService.createInvoice({
+                vendor_id: matchedVendor?.vendor_id || null,
+                vendor_name: resolvedVendorName,
+                vendor_gstin: matchedVendor?.gstin || null,
+                site_id: resolvedSite?.site_id || null,
+                site_name: resolvedSiteName,
+                invoice_number: quickInvoiceForm.invoice_number.trim(),
+                invoice_date: quickInvoiceForm.invoice_date || getIstToday(),
+                due_date: quickInvoiceForm.due_date || null,
+                po_number: quickInvoiceForm.po_number || null,
+                category: quickInvoiceForm.category || 'Purchase Materials',
+                basic_amount: basic,
+                gst_rate: gstRate,
+                gst_amount: gstAmt,
+                tds_rate: tdsRate,
+                tds_amount: tdsAmt,
+                invoice_value: invVal,
+                total_payable: netPayable,
+                paid_amount: 0,
+                status: 'OUTSTANDING',
+                remarks: quickInvoiceForm.remarks || null,
+                attachment_id: quickInvoiceForm.attachment_id || null,
+                attachment_name: quickInvoiceForm.attachment_name || null,
+                attachment_url: quickInvoiceForm.attachment_url || null
+            });
+            toast.success(`Invoice #${quickInvoiceForm.invoice_number.trim()} added for ${resolvedVendorName}!`);
+            setShowVendorInvoiceModal(false);
+            setInvoiceTargetVendor(null);
+            fetchData();
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to add vendor invoice'));
+        } finally {
+            setSavingInvoice(false);
         }
     };
 
@@ -208,9 +383,14 @@ const Vendors = () => {
 
     const openEditVendor = (v) => {
         setEditingVendor(v);
+        const catStr = v.category || 'MANPOWER';
+        const isKnownPresetOrList = mergedCategories.some(
+            c => c.value !== 'ALL' && (c.value.toLowerCase() === catStr.toLowerCase() || c.label.toLowerCase() === catStr.toLowerCase())
+        );
+        setIsCustomCategory(!isKnownPresetOrList);
         setVendorForm({
             vendor_name: v.vendor_name || '',
-            category: v.category || 'MANPOWER',
+            category: catStr,
             contact_person: v.contact_person || '',
             email: v.email || '',
             phone: v.phone || '',
@@ -256,6 +436,8 @@ const Vendors = () => {
         return (
             v.vendor_name?.toLowerCase().includes(q) ||
             v.vendor_code?.toLowerCase().includes(q) ||
+            v.category?.toLowerCase().includes(q) ||
+            getCategoryLabel(v.category).toLowerCase().includes(q) ||
             v.contact_person?.toLowerCase().includes(q) ||
             v.city?.toLowerCase().includes(q) ||
             v.gstin?.toLowerCase().includes(q)
@@ -289,6 +471,25 @@ const Vendors = () => {
 
                         {canCreate && (
                             <div className="flex items-center gap-2 flex-wrap shrink-0 self-start">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setInvoiceTargetVendor(null);
+                                        setShowPdfExtractModal(true);
+                                    }}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md cursor-pointer"
+                                >
+                                    <Sparkles size={15} />
+                                    <span>Import PDF Invoice</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => openAddVendorInvoiceModal(null)}
+                                    className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md cursor-pointer"
+                                >
+                                    <Receipt size={15} className="text-amber-300" />
+                                    <span>Add Invoice</span>
+                                </button>
                                 <Link
                                     to="/vendor-payments"
                                     className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md"
@@ -299,6 +500,7 @@ const Vendors = () => {
                                 <button
                                     onClick={() => {
                                         setEditingVendor(null);
+                                        setIsCustomCategory(false);
                                         setVendorForm(emptyVendorForm());
                                         setShowVendorModal(true);
                                     }}
@@ -409,7 +611,7 @@ const Vendors = () => {
                             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                             <input
                                 type="text"
-                                placeholder="Search by name, GSTIN, code, city..."
+                                placeholder="Search by name, category, GSTIN, city..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="pl-9 pr-4 py-2 w-full text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
@@ -422,7 +624,7 @@ const Vendors = () => {
                                 onChange={(e) => setCategoryFilter(e.target.value)}
                                 className="flex-1 sm:flex-none px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 cursor-pointer"
                             >
-                                {CATEGORIES.map(c => (
+                                {mergedCategories.map(c => (
                                     <option key={c.value} value={c.value}>{c.label}</option>
                                 ))}
                             </select>
@@ -470,7 +672,14 @@ const Vendors = () => {
                                             <tr key={v.vendor_id} className="table-row-luxury">
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900">{v.vendor_name}</div>
-                                                    <div className="text-xs text-slate-400 font-mono mt-0.5">{v.vendor_code}</div>
+                                                    <div className="text-xs text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                                                        <span>{v.vendor_code}</span>
+                                                        {Number(v.invoice_count) > 0 && (
+                                                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-sans text-[10px] font-bold">
+                                                                {v.invoice_count} Bill{Number(v.invoice_count) === 1 ? '' : 's'}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     {v.city && (
                                                         <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                                                             <MapPin size={11} /> {v.city}, {v.state}
@@ -478,8 +687,8 @@ const Vendors = () => {
                                                     )}
                                                 </td>
                                                 <td className="py-3 px-4">
-                                                    <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md text-xs font-medium">
-                                                        {v.category}
+                                                    <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md text-xs font-medium inline-block">
+                                                        {getCategoryLabel(v.category)}
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-4">
@@ -526,6 +735,16 @@ const Vendors = () => {
                                                 {(canCreate || canUpdate || canDelete) && (
                                                     <td className="py-3 px-4 text-right">
                                                         <div className="flex items-center justify-end gap-1.5">
+                                                            {canCreate && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openAddVendorInvoiceModal(v)}
+                                                                    title="Add Invoice for this Vendor"
+                                                                    className="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                                                >
+                                                                    <Receipt size={13} /> Invoice
+                                                                </button>
+                                                            )}
                                                             {canCreate && (
                                                                 <button
                                                                     onClick={() => openAddAgreementModal(v.vendor_id)}
@@ -576,7 +795,7 @@ const Vendors = () => {
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="font-bold text-slate-900 text-sm">{v.vendor_name}</div>
-                                            <div className="text-[11px] font-mono text-slate-400">{v.vendor_code} • {v.category}</div>
+                                            <div className="text-[11px] font-mono text-slate-400">{v.vendor_code} • {getCategoryLabel(v.category)}</div>
                                         </div>
                                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                                             v.compliance_status === 'COMPLIANT' ? 'bg-emerald-50 text-emerald-700' :
@@ -601,7 +820,12 @@ const Vendors = () => {
                                         </span>
                                     </div>
                                     {(canCreate || canUpdate || canDelete) && (
-                                        <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                                        <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 flex-wrap">
+                                            {canCreate && (
+                                                <button onClick={() => openAddVendorInvoiceModal(v)} className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold inline-flex items-center gap-1">
+                                                    <Receipt size={12} /> + Invoice
+                                                </button>
+                                            )}
                                             {canCreate && (
                                                 <button onClick={() => openAddAgreementModal(v.vendor_id)} className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 font-semibold">
                                                     + SLA
@@ -806,18 +1030,70 @@ const Vendors = () => {
                                     </div>
 
                                     <div>
-                                        <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                                            Category *
-                                        </label>
-                                        <select
-                                            value={vendorForm.category}
-                                            onChange={(e) => setVendorForm({ ...vendorForm, category: e.target.value })}
-                                            className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500/20"
-                                        >
-                                            {CATEGORIES.filter(c => c.value !== 'ALL').map(c => (
-                                                <option key={c.value} value={c.value}>{c.label}</option>
-                                            ))}
-                                        </select>
+                                        <div className="flex items-center justify-between mb-1">
+                                            <label className="block text-xs font-semibold text-slate-600 uppercase">
+                                                Category *
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setIsCustomCategory(prev => !prev);
+                                                    if (!isCustomCategory) {
+                                                        setVendorForm(f => ({ ...f, category: '' }));
+                                                    } else {
+                                                        setVendorForm(f => ({ ...f, category: 'ELECTRICAL_ITEMS' }));
+                                                    }
+                                                }}
+                                                className="text-[11px] font-bold text-primary-600 hover:text-primary-700 cursor-pointer"
+                                            >
+                                                {isCustomCategory ? 'Choose from List' : '+ Custom Category'}
+                                            </button>
+                                        </div>
+                                        {isCustomCategory ? (
+                                            <div className="space-y-1.5">
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={vendorForm.category}
+                                                    onChange={(e) => setVendorForm({ ...vendorForm, category: e.target.value })}
+                                                    placeholder="e.g. Copper Cable, Scaffold Rental, Switchgear..."
+                                                    className="w-full text-sm px-3 py-2 border border-primary-300 rounded-lg focus:ring-2 focus:ring-primary-500/20 bg-white"
+                                                    autoFocus
+                                                />
+                                                <div className="flex flex-wrap gap-1">
+                                                    {['Electrical Items', 'Cable', 'Scaffold', 'Panels', 'DG / Transformer'].map(chip => (
+                                                        <button
+                                                            key={chip}
+                                                            type="button"
+                                                            onClick={() => setVendorForm({ ...vendorForm, category: chip })}
+                                                            className="px-2 py-0.5 rounded bg-slate-100 hover:bg-primary-50 hover:text-primary-700 text-[10px] font-semibold text-slate-600 cursor-pointer"
+                                                        >
+                                                            {chip}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <select
+                                                value={vendorForm.category}
+                                                onChange={(e) => {
+                                                    if (e.target.value === '__CUSTOM__') {
+                                                        setIsCustomCategory(true);
+                                                        setVendorForm({ ...vendorForm, category: '' });
+                                                    } else {
+                                                        setVendorForm({ ...vendorForm, category: e.target.value });
+                                                    }
+                                                }}
+                                                className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500/20"
+                                            >
+                                                {mergedCategories.filter(c => c.value !== 'ALL').map(c => (
+                                                    <option key={c.value} value={c.value}>
+                                                        {c.label}{c.isCustom ? ' (Custom)' : ''}
+                                                    </option>
+                                                ))}
+                                                <option value="__CUSTOM__">+ Add Custom Category...</option>
+                                            </select>
+                                        )}
                                     </div>
                                 </div>
 
@@ -1142,6 +1418,294 @@ const Vendors = () => {
                 templateUrl="/vendors/template/excel"
                 uploadUrl="/vendors/import-excel"
                 templateFileName="Vendors_Import_Template.xlsx"
+                onSuccess={() => fetchData()}
+            />
+
+            {/* MODAL 3: Add Vendor Invoice directly from Vendors Directory */}
+            {showVendorInvoiceModal && (
+                <ModalPortal>
+                    <div className="fixed inset-0 z-[65] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                        <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in duration-150">
+                            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between gap-3 shrink-0">
+                                <div className="min-w-0">
+                                    <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+                                        <Receipt size={18} className="text-emerald-400" />
+                                        <span>Add Vendor Invoice / Bill</span>
+                                    </h2>
+                                    <p className="text-xs text-slate-400 truncate">
+                                        {invoiceTargetVendor
+                                            ? `Billing for ${invoiceTargetVendor.vendor_name} (${getCategoryLabel(invoiceTargetVendor.category)})`
+                                            : 'Register vendor purchase bill directly into Vendor Payment Tracker'}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowVendorInvoiceModal(false);
+                                            setShowPdfExtractModal(true);
+                                        }}
+                                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                        <Sparkles size={13} /> Auto-Extract PDF
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowVendorInvoiceModal(false)}
+                                        className="p-1 text-slate-400 hover:text-white rounded-lg"
+                                    >
+                                        <X size={18} />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <form onSubmit={handleSaveQuickVendorInvoice} className="p-6 overflow-y-auto space-y-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Vendor / Supplier *</label>
+                                        <select
+                                            required
+                                            value={quickInvoiceForm.vendor_id}
+                                            onChange={(e) => {
+                                                const v = vendors.find(x => String(x.vendor_id) === String(e.target.value));
+                                                setQuickInvoiceForm(prev => ({
+                                                    ...prev,
+                                                    vendor_id: e.target.value,
+                                                    vendor_name: v?.vendor_name || '',
+                                                    category: v?.category ? getCategoryLabel(v.category) : prev.category
+                                                }));
+                                                setInvoiceTargetVendor(v || null);
+                                            }}
+                                            className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                                        >
+                                            <option value="">Choose Vendor...</option>
+                                            {vendors.map(v => (
+                                                <option key={v.vendor_id} value={v.vendor_id}>
+                                                    {v.vendor_name} ({getCategoryLabel(v.category)})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Project Site *</label>
+                                        <input
+                                            type="text"
+                                            required
+                                            list="vendor-invoice-sites"
+                                            value={quickInvoiceForm.site_name}
+                                            onChange={(e) => {
+                                                const s = sitesList.find(x => (x.site_name || '').toLowerCase() === e.target.value.trim().toLowerCase());
+                                                setQuickInvoiceForm(prev => ({
+                                                    ...prev,
+                                                    site_name: e.target.value,
+                                                    site_id: s?.site_id ? String(s.site_id) : ''
+                                                }));
+                                            }}
+                                            placeholder="Select or type site name..."
+                                            className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                        <datalist id="vendor-invoice-sites">
+                                            {sitesList.map(s => (
+                                                <option key={s.site_id} value={s.site_name} />
+                                            ))}
+                                        </datalist>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Invoice Number *</label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={quickInvoiceForm.invoice_number}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, invoice_number: e.target.value }))}
+                                            placeholder="INV/26-27/..."
+                                            className="w-full text-sm font-mono font-bold px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Invoice Date *</label>
+                                        <input
+                                            type="date"
+                                            required
+                                            value={quickInvoiceForm.invoice_date}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, invoice_date: e.target.value }))}
+                                            className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Due Date</label>
+                                        <input
+                                            type="date"
+                                            value={quickInvoiceForm.due_date}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, due_date: e.target.value }))}
+                                            className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">PO Number</label>
+                                        <input
+                                            type="text"
+                                            value={quickInvoiceForm.po_number}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, po_number: e.target.value }))}
+                                            placeholder="Optional PO Ref"
+                                            className="w-full text-sm font-mono px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Expense Category</label>
+                                        <input
+                                            type="text"
+                                            list="vendor-invoice-categories"
+                                            value={quickInvoiceForm.category}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, category: e.target.value }))}
+                                            placeholder="Purchase Materials / Cable / Electrical Items"
+                                            className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                        <datalist id="vendor-invoice-categories">
+                                            {[
+                                                'Purchase Materials',
+                                                'Electrical Items',
+                                                'Cables & Wires',
+                                                'Scaffolding & Shuttering',
+                                                'Equipment Rental',
+                                                'Sub-Contractor',
+                                                'Transport & Logistics',
+                                                ...mergedCategories.filter(c => c.value !== 'ALL').map(c => c.label)
+                                            ].filter((v, i, a) => a.indexOf(v) === i).map(cat => (
+                                                <option key={cat} value={cat} />
+                                            ))}
+                                        </datalist>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Basic Amount (₹) *</label>
+                                        <input
+                                            type="number"
+                                            step="any"
+                                            required
+                                            value={quickInvoiceForm.basic_amount}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, basic_amount: e.target.value }))}
+                                            placeholder="0.00"
+                                            className="w-full text-sm font-mono font-bold px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">GST Rate (%)</label>
+                                        <input
+                                            type="number"
+                                            step="any"
+                                            value={quickInvoiceForm.gst_rate}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, gst_rate: e.target.value }))}
+                                            className="w-full text-sm font-mono px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">TDS Rate (%)</label>
+                                        <input
+                                            type="number"
+                                            step="any"
+                                            value={quickInvoiceForm.tds_rate}
+                                            onChange={(e) => setQuickInvoiceForm(p => ({ ...p, tds_rate: e.target.value }))}
+                                            className="w-full text-sm font-mono px-3 py-2 border border-slate-200 rounded-lg"
+                                        />
+                                    </div>
+                                </div>
+
+                                {quickInvoiceForm.basic_amount !== '' && (() => {
+                                    const b = parseFloat(quickInvoiceForm.basic_amount) || 0;
+                                    const g = Math.round(b * ((parseFloat(quickInvoiceForm.gst_rate) || 0) / 100) * 100) / 100;
+                                    const t = Math.round(b * ((parseFloat(quickInvoiceForm.tds_rate) || 0) / 100) * 100) / 100;
+                                    const net = Math.max(0, Math.round((b + g - t) * 100) / 100);
+                                    return (
+                                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-3 gap-2 text-xs">
+                                            <div>
+                                                <span className="text-slate-500 block">GST</span>
+                                                <span className="font-mono font-bold text-indigo-700">+₹{g.toLocaleString('en-IN')}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-500 block">TDS</span>
+                                                <span className="font-mono font-bold text-rose-600">-₹{t.toLocaleString('en-IN')}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-500 block">Net Payable</span>
+                                                <span className="font-mono font-black text-emerald-700">₹{net.toLocaleString('en-IN')}</span>
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Attach Bill PDF / Image (Optional)</label>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <label className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer inline-flex items-center gap-1.5">
+                                            <Upload size={13} />
+                                            <span>{uploadingInvoicePdf ? 'Uploading...' : (quickInvoiceForm.attachment_name ? 'Replace PDF' : 'Choose Bill PDF')}</span>
+                                            <input
+                                                type="file"
+                                                accept=".pdf,image/*"
+                                                className="hidden"
+                                                onChange={(e) => handleAttachQuickInvoicePdf(e.target.files?.[0])}
+                                            />
+                                        </label>
+                                        {quickInvoiceForm.attachment_name && (
+                                            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                                                {quickInvoiceForm.attachment_name}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Remarks</label>
+                                    <input
+                                        type="text"
+                                        value={quickInvoiceForm.remarks}
+                                        onChange={(e) => setQuickInvoiceForm(p => ({ ...p, remarks: e.target.value }))}
+                                        placeholder="Optional material / supply note..."
+                                        className="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg"
+                                    />
+                                </div>
+
+                                <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowVendorInvoiceModal(false)}
+                                        className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 cursor-pointer"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={savingInvoice}
+                                        className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                                    >
+                                        {savingInvoice ? 'Saving...' : 'Save Vendor Invoice'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </ModalPortal>
+            )}
+
+            {/* Smart Multi-Item PDF Vendor Invoice Import directly inside Vendors Page */}
+            <PdfInvoiceImportModal
+                isOpen={showPdfExtractModal}
+                onClose={() => {
+                    setShowPdfExtractModal(false);
+                    setInvoiceTargetVendor(null);
+                }}
+                mode="VENDOR"
+                vendorsList={vendors}
+                sitesList={sitesList}
+                initialVendor={invoiceTargetVendor}
                 onSuccess={() => fetchData()}
             />
         </div>

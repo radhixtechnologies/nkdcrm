@@ -607,6 +607,23 @@ const runExtendedModulesSchema = async () => {
         ALTER TABLE invoices ADD COLUMN IF NOT EXISTS transfer_date DATE;
         ALTER TABLE invoices ADD COLUMN IF NOT EXISTS retention_amount NUMERIC(15, 2) DEFAULT 0;
 
+        CREATE TABLE IF NOT EXISTS invoice_attachments (
+            attachment_id SERIAL PRIMARY KEY,
+            module VARCHAR(30) DEFAULT 'INVOICE',
+            file_name VARCHAR(255) NOT NULL,
+            mime_type VARCHAR(120) DEFAULT 'application/pdf',
+            file_size INTEGER DEFAULT 0,
+            file_data BYTEA NOT NULL,
+            disk_path TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS attachment_id INTEGER REFERENCES invoice_attachments(attachment_id) ON DELETE SET NULL;
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255);
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS attachment_url TEXT;
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS line_items JSONB DEFAULT '[]'::jsonb;
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS vendor_gstin VARCHAR(30);
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS customer_gstin VARCHAR(30);
+
         CREATE TABLE IF NOT EXISTS fnf_settlements (
             settlement_id SERIAL PRIMARY KEY,
             settlement_code VARCHAR(50) UNIQUE NOT NULL,
@@ -888,6 +905,12 @@ const runExtendedModulesSchema = async () => {
             created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS idx_vendor_payments_inv ON vendor_payments(invoice_id);
+        ALTER TABLE vendor_invoices ADD COLUMN IF NOT EXISTS attachment_id INTEGER REFERENCES invoice_attachments(attachment_id) ON DELETE SET NULL;
+        ALTER TABLE vendor_invoices ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255);
+        ALTER TABLE vendor_invoices ADD COLUMN IF NOT EXISTS attachment_url TEXT;
+        ALTER TABLE vendor_invoices ADD COLUMN IF NOT EXISTS line_items JSONB DEFAULT '[]'::jsonb;
+        ALTER TABLE vendor_invoices ADD COLUMN IF NOT EXISTS vendor_gstin VARCHAR(30);
+        ALTER TABLE vendor_invoices ADD COLUMN IF NOT EXISTS customer_gstin VARCHAR(30);
     `);
 
     // Ensure GTPL LUMINA site exists and seed sample DPR if none exist

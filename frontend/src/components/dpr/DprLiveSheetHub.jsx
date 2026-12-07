@@ -35,6 +35,7 @@ const INDUSTRY_TEMPLATES = {
             { key: 'today_qty', label: 'Today Executed', type: 'number', width: '120px' },
             { key: 'cum_qty', label: 'Cumulative Done', type: 'number', width: '130px' },
             { key: 'status', label: 'Testing / Status', type: 'status', width: '130px' },
+            { key: 'concern', label: 'Concern / Blocker', type: 'text', width: '190px' },
             { key: 'team', label: 'Contractor / Vendor Team', type: 'text', width: '170px' },
             { key: 'remarks', label: 'Site Engineer Remarks', type: 'text', width: '200px' }
         ],
@@ -58,6 +59,7 @@ const INDUSTRY_TEMPLATES = {
             { key: 'cum_len', label: 'Total Executed', type: 'number', width: '120px' },
             { key: 'pumps_active', label: 'Pumps Used', type: 'number', width: '100px' },
             { key: 'status', label: 'Excavation Status', type: 'status', width: '130px' },
+            { key: 'concern', label: 'Concern / Blocker', type: 'text', width: '190px' },
             { key: 'remarks', label: 'Joint Verification Remarks', type: 'text', width: '210px' }
         ],
         rows: [
@@ -77,6 +79,7 @@ const INDUSTRY_TEMPLATES = {
             { key: 'today_qty', label: 'Today Executed', type: 'number', width: '120px' },
             { key: 'cum_qty', label: 'Total Done', type: 'number', width: '120px' },
             { key: 'status', label: 'Erection Status', type: 'status', width: '130px' },
+            { key: 'concern', label: 'Concern / Blocker', type: 'text', width: '190px' },
             { key: 'test_report', label: 'Megger / Voc Check', type: 'text', width: '150px' },
             { key: 'remarks', label: 'QA / Client Remarks', type: 'text', width: '200px' }
         ],
@@ -96,6 +99,7 @@ const INDUSTRY_TEMPLATES = {
             { key: 'target', label: 'Target Qty', type: 'number', width: '110px' },
             { key: 'executed', label: 'Executed Qty', type: 'number', width: '120px' },
             { key: 'status', label: 'Status', type: 'status', width: '130px' },
+            { key: 'concern', label: 'Concern / Blocker', type: 'text', width: '190px' },
             { key: 'remarks', label: 'Engineer Remarks', type: 'text', width: '220px' }
         ],
         rows: [

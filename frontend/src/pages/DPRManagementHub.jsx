@@ -5,7 +5,7 @@ import {
     Phone, Mail, MapPin, Users, Droplets, Activity, ExternalLink,
     Folder, FolderOpen, Calendar, Image as ImageIcon, FileSpreadsheet,
     ChevronRight, ChevronDown, Sparkles, UploadCloud, Eye, Lock, Unlock,
-    ShieldCheck, Copy, XCircle, Bell, MessageSquare
+    ShieldCheck, Copy, XCircle, Bell, MessageSquare, LayoutGrid, Table2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import siteOperationsService from '../services/siteOperationsService';
@@ -221,11 +221,13 @@ const DPRManagementHub = () => {
     const [expandedMonths, setExpandedMonths] = useState({});
     const [uploadingDprPhoto, setUploadingDprPhoto] = useState(false);
     const [showMasterDetails, setShowMasterDetails] = useState(false);
+    const [dprViewMode, setDprViewMode] = useState('split'); // 'split' | 'table'
 
     // Module 2: Concerns State
     const [concerns, setConcerns] = useState([]);
     const [concernSearch, setConcernSearch] = useState('');
     const [concernStatusFilter, setConcernStatusFilter] = useState('ALL');
+    const [concernViewMode, setConcernViewMode] = useState('cards'); // 'cards' | 'table'
     const [showConcernModal, setShowConcernModal] = useState(false);
     const [editingConcern, setEditingConcern] = useState(null);
     const [concernForm, setConcernForm] = useState(createEmptyConcernForm);
@@ -647,14 +649,37 @@ const DPRManagementHub = () => {
             toast.error('Please select a project site');
             return;
         }
+        if (!dprForm.report_date) {
+            toast.error('Please select a report date');
+            return;
+        }
+        const parsedSiteId = parseInt(dprForm.site_id, 10);
+        if (Number.isNaN(parsedSiteId)) {
+            toast.error('Invalid project site selected');
+            return;
+        }
+        const cleanPoValue = dprForm.po_value === '' || dprForm.po_value === null ? 0 : (parseFloat(dprForm.po_value) || 0);
+        const cleanBillingPct = Math.max(0, Math.min(999.99, parseFloat(dprForm.billing_progress_pct) || 0));
+
         setSavingDpr(true);
         try {
             const payload = {
                 ...dprForm,
-                site_id: parseInt(dprForm.site_id, 10),
+                site_id: parsedSiteId,
+                report_no: dprForm.report_no ? String(dprForm.report_no).trim() : '',
+                po_value: cleanPoValue,
+                billing_progress_pct: cleanBillingPct,
+                start_date: dprForm.start_date || null,
+                completion_date: dprForm.completion_date || null,
                 today_activities: dprForm.today_activities.filter((a) => String(a.description || '').trim()),
                 next_day_activities: dprForm.next_day_activities.filter((a) => String(a.description || '').trim()),
-                show_stoppers: dprForm.show_stoppers.filter((s) => String(s.concern_area || '').trim()),
+                show_stoppers: dprForm.show_stoppers
+                    .filter((s) => String(s.concern_area || '').trim())
+                    .map((s, idx) => ({
+                        id: s.id || idx + 1,
+                        concern_area: String(s.concern_area || '').trim(),
+                        intimation_date: s.intimation_date || getIstToday()
+                    })),
                 photos: (dprForm.photos || []).filter((p) => p.url),
                 excel_grid: dprForm.excel_grid || null
             };
@@ -1667,6 +1692,139 @@ const DPRManagementHub = () => {
                                 return true;
                             });
                             return (
+                        <div className="space-y-4">
+                            <div className="bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 text-xs text-slate-600">
+                                    <span className="font-bold text-slate-800">Showing {visibleDprs.length} DPR{visibleDprs.length === 1 ? '' : 's'}</span>
+                                    {dprViewMode === 'table' && (
+                                        <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-semibold border border-amber-200">
+                                            Including Concern Column
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-100">
+                                    <button
+                                        type="button"
+                                        onClick={() => setDprViewMode('split')}
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                                            dprViewMode === 'split' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                    >
+                                        <LayoutGrid size={13} /> Sheet Preview
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setDprViewMode('table')}
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                                            dprViewMode === 'table' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                    >
+                                        <Table2 size={13} /> Table & Concern View
+                                    </button>
+                                </div>
+                            </div>
+
+                            {dprViewMode === 'table' ? (
+                                <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-xs text-left">
+                                            <thead className="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                                                <tr>
+                                                    <th className="px-3.5 py-3">Date</th>
+                                                    <th className="px-3.5 py-3">Report No</th>
+                                                    <th className="px-3.5 py-3">Site / Client</th>
+                                                    <th className="px-3.5 py-3 min-w-[200px]">Today Work Summary</th>
+                                                    <th className="px-3.5 py-3 min-w-[220px]">Concern / Show Stoppers</th>
+                                                    <th className="px-3.5 py-3 text-center">Manpower</th>
+                                                    <th className="px-3.5 py-3 text-center">Status</th>
+                                                    <th className="px-3.5 py-3 text-right">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100">
+                                                {visibleDprs.length === 0 ? (
+                                                    <tr>
+                                                        <td colSpan="8" className="px-4 py-10 text-center text-slate-400">
+                                                            No DPR records found.
+                                                        </td>
+                                                    </tr>
+                                                ) : visibleDprs.map((item) => {
+                                                    const stoppersList = (Array.isArray(item.show_stoppers) ? item.show_stoppers : [])
+                                                        .filter(s => String(s.concern_area || '').trim());
+                                                    const itemManpower = item.manpower_total ?? (item.manpower_data || []).reduce((s, m) => s + (parseInt(m.available, 10) || 0), 0);
+                                                    const itemEditable = canUpdate && item.can_modify !== false;
+                                                    const appMeta = getApprovalBadgeMeta(item);
+                                                    return (
+                                                        <tr key={item.dpr_id} className="hover:bg-slate-50/80">
+                                                            <td className="px-3.5 py-3 whitespace-nowrap font-medium text-slate-700">
+                                                                {formatIstDate(item.report_date)}
+                                                            </td>
+                                                            <td className="px-3.5 py-3 font-mono font-bold text-primary-700 whitespace-nowrap">
+                                                                {item.report_no}
+                                                            </td>
+                                                            <td className="px-3.5 py-3">
+                                                                <div className="font-semibold text-slate-800">{item.site_name || 'Site'}</div>
+                                                                <div className="text-[11px] text-slate-400">{item.client_name || ''}</div>
+                                                            </td>
+                                                            <td className="px-3.5 py-3 text-slate-700">
+                                                                {(item.today_activities || []).length > 0 ? (
+                                                                    <div className="line-clamp-2">
+                                                                        {(item.today_activities || []).map(a => a.description).filter(Boolean).join('; ')}
+                                                                    </div>
+                                                                ) : <span className="text-slate-400 italic">None</span>}
+                                                            </td>
+                                                            <td className="px-3.5 py-3">
+                                                                {stoppersList.length > 0 ? (
+                                                                    <div className="space-y-1">
+                                                                        {stoppersList.map((st, sIdx) => (
+                                                                            <div key={sIdx} className="inline-flex items-start gap-1 bg-rose-50 border border-rose-200 text-rose-800 px-2 py-0.5 rounded text-[11px] font-medium mr-1">
+                                                                                <AlertTriangle size={11} className="shrink-0 mt-0.5 text-rose-600" />
+                                                                                <span>{st.concern_area}</span>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                ) : (
+                                                                    <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-[10px] font-semibold">
+                                                                        No Concern
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td className="px-3.5 py-3 text-center font-bold text-emerald-700">
+                                                                {itemManpower}
+                                                            </td>
+                                                            <td className="px-3.5 py-3 text-center">
+                                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-bold ${appMeta.cls}`}>
+                                                                    {appMeta.shortLabel}
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                                                                <div className="inline-flex items-center gap-1">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => { setSelectedDprForView(item); setDprViewMode('split'); }}
+                                                                        className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
+                                                                    >
+                                                                        View
+                                                                    </button>
+                                                                    {itemEditable && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={(e) => openEditDpr(item, e)}
+                                                                            className="p-1.5 rounded text-slate-500 hover:text-primary-600 hover:bg-slate-100 cursor-pointer"
+                                                                            title="Edit DPR"
+                                                                        >
+                                                                            <Edit2 size={13} />
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            ) : (
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                             {/* Left List — Date-Wise DPR Log */}
                             <div className="lg:col-span-1 space-y-3">
@@ -1774,6 +1932,14 @@ const DPRManagementHub = () => {
                                                                         {appMeta.status === 'APPROVED' ? <CheckCircle2 size={9} /> : appMeta.status === 'REJECTED' ? <XCircle size={9} /> : <Clock size={9} />}
                                                                         {appMeta.shortLabel}
                                                                     </span>
+                                                                    {Array.isArray(item.show_stoppers) && item.show_stoppers.filter(s => String(s.concern_area || '').trim()).length > 0 && (
+                                                                        <span
+                                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border bg-rose-50 text-rose-700 border-rose-200 text-[9px] font-bold"
+                                                                            title={item.show_stoppers.map(s => s.concern_area).filter(Boolean).join(', ')}
+                                                                        >
+                                                                            <AlertTriangle size={9} /> Concern ({item.show_stoppers.filter(s => String(s.concern_area || '').trim()).length})
+                                                                        </span>
+                                                                    )}
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -1784,12 +1950,15 @@ const DPRManagementHub = () => {
                                                                 {isAdminReviewer && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => setReviewModalDpr(selectedDprForView)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold cursor-pointer"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setReviewModalDpr(item);
+                                                        }}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[10px] font-bold cursor-pointer"
                                                         title="Add or view Admin / Super Admin Review Notes on this DPR"
                                                     >
-                                                        <MessageSquare size={14} />
-                                                        <span>Review{selectedDprForView.review_count > 0 ? ` (${selectedDprForView.review_count})` : ''}</span>
+                                                        <MessageSquare size={11} />
+                                                        <span>Review{item.review_count > 0 ? ` (${item.review_count})` : ''}</span>
                                                     </button>
                                                 )}
                                                 {canCreate && (
@@ -2118,6 +2287,44 @@ const DPRManagementHub = () => {
                                             </div>
                                         </div>
 
+                                        {/* Show Stoppers / Concern Areas */}
+                                        <div className="border border-rose-200 rounded-xl overflow-hidden bg-white">
+                                            <div className="bg-rose-50/80 px-4 py-2.5 border-b border-rose-200 font-bold text-xs text-rose-800 flex justify-between items-center">
+                                                <span className="flex items-center gap-1.5 uppercase tracking-wider">
+                                                    <AlertTriangle size={15} className="text-rose-600" />
+                                                    Concern Areas / Show Stoppers ({Array.isArray(selectedDprForView.show_stoppers) ? selectedDprForView.show_stoppers.filter(s => String(s.concern_area || '').trim()).length : 0})
+                                                </span>
+                                            </div>
+                                            {Array.isArray(selectedDprForView.show_stoppers) && selectedDprForView.show_stoppers.filter(s => String(s.concern_area || '').trim()).length > 0 ? (
+                                                <div className="overflow-x-auto">
+                                                    <table className="w-full text-xs text-left">
+                                                        <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-100">
+                                                            <tr>
+                                                                <th className="px-3 py-2 w-10">#</th>
+                                                                <th className="px-3 py-2">Concern / Blocker Description</th>
+                                                                <th className="px-3 py-2 text-right w-36">1st Intimation Date</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-slate-100">
+                                                            {selectedDprForView.show_stoppers
+                                                                .filter(s => String(s.concern_area || '').trim())
+                                                                .map((st, sIdx) => (
+                                                                    <tr key={sIdx} className="hover:bg-rose-50/30">
+                                                                        <td className="px-3 py-2 font-mono text-slate-400">{sIdx + 1}</td>
+                                                                        <td className="px-3 py-2 font-medium text-slate-800">{st.concern_area}</td>
+                                                                        <td className="px-3 py-2 text-right font-mono text-slate-600">
+                                                                            {st.intimation_date ? formatIstDate(st.intimation_date) : '—'}
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            ) : (
+                                                <p className="text-xs text-slate-400 italic p-3.5">No concerns or show stoppers reported for this DPR.</p>
+                                            )}
+                                        </div>
+
                                         {/* Live Manpower Breakdown Table */}
                                         <div className="border border-slate-200 rounded-xl overflow-hidden">
                                             <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 font-bold text-xs text-slate-700 flex justify-between items-center">
@@ -2222,6 +2429,8 @@ const DPRManagementHub = () => {
                                 )}
                             </div>
                         </div>
+                            )}
+                        </div>
                             );
                         })()
                     ) : dprSubTab === 'archive' ? (
@@ -2283,7 +2492,7 @@ const DPRManagementHub = () => {
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-3">
-                                                        {isAdminReviewer && (
+                                                        {isAdminReviewer && selectedDprForView && (
                                                     <button
                                                         type="button"
                                                         onClick={() => setReviewModalDpr(selectedDprForView)}
@@ -2477,8 +2686,92 @@ const DPRManagementHub = () => {
                             <option value="IN_PROGRESS">In Progress</option>
                             <option value="RESOLVED">Resolved</option>
                         </select>
+                        <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-100 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setConcernViewMode('cards')}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                                    concernViewMode === 'cards' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
+                                }`}
+                            >
+                                <LayoutGrid size={13} /> Cards
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setConcernViewMode('table')}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                                    concernViewMode === 'table' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
+                                }`}
+                            >
+                                <Table2 size={13} /> Table
+                            </button>
+                        </div>
                     </div>
 
+                    {concernViewMode === 'table' ? (
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-x-auto">
+                            <table className="w-full text-xs text-left">
+                                <thead className="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                                    <tr>
+                                        <th className="px-4 py-3">Severity</th>
+                                        <th className="px-4 py-3">Concern Title</th>
+                                        <th className="px-4 py-3">Concern Area</th>
+                                        <th className="px-4 py-3">Responsible Party</th>
+                                        <th className="px-4 py-3">1st Intimation</th>
+                                        <th className="px-4 py-3">Status</th>
+                                        {(canUpdate || canDelete) && <th className="px-4 py-3 text-right">Actions</th>}
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {concerns.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="7" className="px-4 py-10 text-center text-slate-400">
+                                                No concerns reported for this filter.
+                                            </td>
+                                        </tr>
+                                    ) : concerns.map((item) => (
+                                        <tr key={item.concern_id} className="hover:bg-slate-50">
+                                            <td className="px-4 py-3 whitespace-nowrap">
+                                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                                    item.severity === 'CRITICAL_SHOWSTOPPER' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
+                                                }`}>
+                                                    {item.severity?.replace(/_/g, ' ')}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3 font-semibold text-slate-800">{item.concern_title}</td>
+                                            <td className="px-4 py-3 text-slate-700">{item.concern_area || 'Site Wide'}</td>
+                                            <td className="px-4 py-3 font-semibold text-primary-700">{item.responsible_party}</td>
+                                            <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatIstDate(item.first_intimation_date)}</td>
+                                            <td className="px-4 py-3">
+                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                                    item.status === 'OPEN' ? 'bg-rose-100 text-rose-800' :
+                                                    item.status === 'IN_PROGRESS' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                                                }`}>
+                                                    {item.status}
+                                                </span>
+                                            </td>
+                                            {(canUpdate || canDelete) && (
+                                                <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        {canUpdate && (
+                                                            <button type="button" onClick={() => openEditConcern(item)} className="p-1 text-slate-500 hover:text-primary-600 cursor-pointer" title="Edit">
+                                                                <Edit2 size={13} />
+                                                            </button>
+                                                        )}
+                                                        {canDelete && (
+                                                            <button type="button" onClick={() => handleDeleteConcern(item.concern_id)} className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer" title="Delete">
+                                                                <Trash2 size={13} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {concerns.length === 0 ? (
                             <div className="col-span-full bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
@@ -2583,6 +2876,7 @@ const DPRManagementHub = () => {
                             ))
                         )}
                     </div>
+                    )}
                 </div>
             )}
 
@@ -3033,7 +3327,7 @@ const DPRManagementHub = () => {
                                 </button>
                             </div>
 
-                            <form onSubmit={handleSaveDpr} className="flex-1 overflow-y-auto p-6 space-y-4">
+                            <form noValidate onSubmit={handleSaveDpr} className="flex-1 overflow-y-auto p-6 space-y-4">
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <div>
                                         <label className="text-xs font-semibold text-slate-700 block mb-1">Select Site / Project *</label>
@@ -3066,7 +3360,7 @@ const DPRManagementHub = () => {
                                         <input
                                             type="date"
                                             value={dprForm.report_date}
-                                            min={(!isSuperAdmin && lockPolicy?.enabled && lockPolicy?.block_backdated_create && lockPolicy?.cutoff_date) ? lockPolicy.cutoff_date : undefined}
+                                            min={(!editingDpr && !isSuperAdmin && lockPolicy?.enabled && lockPolicy?.block_backdated_create && lockPolicy?.cutoff_date) ? lockPolicy.cutoff_date : undefined}
                                             onChange={(e) => setDprForm((prev) => ({ ...prev, report_date: e.target.value }))}
                                             required
                                             className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2"
@@ -3160,6 +3454,7 @@ const DPRManagementHub = () => {
                                                 <div className="grid grid-cols-2 gap-2">
                                                     <input
                                                         type="number"
+                                                        step="any"
                                                         placeholder="PO Value ₹"
                                                         value={dprForm.po_value}
                                                         onChange={(e) => setDprForm((prev) => ({ ...prev, po_value: e.target.value }))}
@@ -3169,7 +3464,7 @@ const DPRManagementHub = () => {
                                                         type="number"
                                                         min="0"
                                                         max="100"
-                                                        step="0.01"
+                                                        step="any"
                                                         placeholder="Progress %"
                                                         value={dprForm.billing_progress_pct}
                                                         onChange={(e) => setDprForm((prev) => ({ ...prev, billing_progress_pct: e.target.value }))}
@@ -3305,6 +3600,74 @@ const DPRManagementHub = () => {
                                             )}
                                         </div>
                                     ))}
+                                </div>
+
+                                {/* Concern Areas / Show Stoppers Section */}
+                                <div className="space-y-2 p-3.5 rounded-xl border border-rose-200 bg-rose-50/40">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+                                            <AlertTriangle size={14} className="text-rose-600" />
+                                            Concern Areas / Show Stoppers ({(dprForm.show_stoppers || []).length})
+                                        </label>
+                                        <button
+                                            type="button"
+                                            onClick={() => setDprForm((p) => ({
+                                                ...p,
+                                                show_stoppers: [
+                                                    ...(p.show_stoppers || []),
+                                                    { id: (p.show_stoppers?.length || 0) + 1, concern_area: '', intimation_date: getIstToday() }
+                                                ]
+                                            }))}
+                                            className="text-xs font-bold text-rose-700 hover:text-rose-900 bg-white border border-rose-200 px-2.5 py-1 rounded-lg cursor-pointer"
+                                        >
+                                            + Add Concern
+                                        </button>
+                                    </div>
+                                    {(dprForm.show_stoppers || []).length === 0 ? (
+                                        <p className="text-[11px] text-slate-500 italic">
+                                            No concerns logged for this DPR. Click "+ Add Concern" if there are site blockers, delays, or client dependencies.
+                                        </p>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {(dprForm.show_stoppers || []).map((st, sIdx) => (
+                                                <div key={sIdx} className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                                                    <input
+                                                        type="text"
+                                                        placeholder={`Concern #${sIdx + 1}: e.g. Front not cleared / Material pending...`}
+                                                        value={st.concern_area || ''}
+                                                        onChange={(e) => {
+                                                            const next = [...(dprForm.show_stoppers || [])];
+                                                            next[sIdx] = { ...next[sIdx], concern_area: e.target.value };
+                                                            setDprForm((p) => ({ ...p, show_stoppers: next }));
+                                                        }}
+                                                        className="flex-1 text-sm border border-rose-200 bg-white rounded-xl px-3 py-1.5"
+                                                    />
+                                                    <input
+                                                        type="date"
+                                                        value={st.intimation_date || ''}
+                                                        onChange={(e) => {
+                                                            const next = [...(dprForm.show_stoppers || [])];
+                                                            next[sIdx] = { ...next[sIdx], intimation_date: e.target.value };
+                                                            setDprForm((p) => ({ ...p, show_stoppers: next }));
+                                                        }}
+                                                        className="text-xs border border-rose-200 bg-white rounded-xl px-2.5 py-1.5"
+                                                        title="1st Intimation Date"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDprForm((p) => ({
+                                                            ...p,
+                                                            show_stoppers: (p.show_stoppers || []).filter((_, i) => i !== sIdx)
+                                                        }))}
+                                                        className="p-2 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                                                        title="Remove concern row"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Manpower Trade Grid */}

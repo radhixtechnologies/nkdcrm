@@ -2,6 +2,7 @@ import api from './api';
 
 const vendorService = {
     getVendors: (params) => api.get('/vendors', { params }),
+    getCategories: () => api.get('/vendors/categories'),
     getVendorStats: () => api.get('/vendors/stats'),
     createVendor: (data) => api.post('/vendors', data),
     updateVendor: (id, data) => api.put(`/vendors/${id}`, data),

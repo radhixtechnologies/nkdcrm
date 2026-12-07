@@ -17,13 +17,37 @@ const cleanDate = (val) => {
     return s.slice(0, 10);
 };
 
+const CATEGORY_FILTER_KEYWORDS = {
+    ELECTRICAL_ITEMS: ['%electrical%', '%switchgear%', '%transformer%', '%panel%', '%earthing%'],
+    CABLES: ['%cable%', '%wire%'],
+    SCAFFOLDING: ['%scaffold%', '%shuttering%'],
+    SWITCHGEAR_PANELS: ['%switchgear%', '%panel%', '%vcb%', '%acb%'],
+    TRANSFORMER_DG: ['%transformer%', '%dg%', '%generator%'],
+    EARTHING_LIGHTNING: ['%earthing%', '%lightning%'],
+    CIVIL_TRENCHING: ['%civil%', '%trench%'],
+    TESTING_COMMISSIONING: ['%testing%', '%commission%', '%ceig%'],
+    HARDWARE_FASTENERS: ['%hardware%', '%fastener%']
+};
+
 const vendorService = {
     // --- 1. Vendor Master ---
+    async getVendorCategories() {
+        const res = await db.query(`
+            SELECT DISTINCT TRIM(category) AS category
+            FROM vendors
+            WHERE category IS NOT NULL AND TRIM(category) <> ''
+            ORDER BY 1 ASC
+        `);
+        return res.rows.map(r => r.category).filter(Boolean);
+    },
+
     async getVendors(filters = {}) {
         let query = `
             SELECT v.*,
-                   COUNT(a.agreement_id)::int AS agreement_count,
-                   COUNT(CASE WHEN a.status = 'ACTIVE' THEN 1 END)::int AS active_agreements
+                   COUNT(DISTINCT a.agreement_id)::int AS agreement_count,
+                   COUNT(DISTINCT CASE WHEN a.status = 'ACTIVE' THEN a.agreement_id END)::int AS active_agreements,
+                   COALESCE((SELECT COUNT(*)::int FROM vendor_invoices vi WHERE vi.vendor_id = v.vendor_id), 0) AS invoice_count,
+                   COALESCE((SELECT SUM(vi.invoice_value)::numeric(14,2) FROM vendor_invoices vi WHERE vi.vendor_id = v.vendor_id), 0) AS total_invoiced
             FROM vendors v
             LEFT JOIN vendor_agreements a ON a.vendor_id = v.vendor_id
             WHERE 1=1
@@ -31,8 +55,22 @@ const vendorService = {
         const params = [];
 
         if (filters.category && filters.category !== 'ALL') {
-            params.push(filters.category);
-            query += ` AND v.category = $${params.length}`;
+            const catVal = String(filters.category).trim();
+            const kwPatterns = CATEGORY_FILTER_KEYWORDS[catVal.toUpperCase()];
+            params.push(catVal);
+            const exactIdx = params.length;
+
+            if (kwPatterns && kwPatterns.length > 0) {
+                const kwClauses = kwPatterns.map((pat) => {
+                    params.push(pat);
+                    return `v.category ILIKE $${params.length}`;
+                });
+                query += ` AND (LOWER(TRIM(v.category)) = LOWER(TRIM($${exactIdx})) OR ${kwClauses.join(' OR ')})`;
+            } else {
+                params.push(`%${catVal}%`);
+                const likeIdx = params.length;
+                query += ` AND (LOWER(TRIM(v.category)) = LOWER(TRIM($${exactIdx})) OR v.category ILIKE $${likeIdx})`;
+            }
         }
         if (filters.compliance_status && filters.compliance_status !== 'ALL') {
             params.push(filters.compliance_status);

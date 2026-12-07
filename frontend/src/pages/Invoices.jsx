@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     Receipt, Building2, Plus, Search, Filter,
     CheckCircle, AlertTriangle, Clock, Download, Upload,
-    Check, X, Phone, Mail, MapPin, Edit3, Trash2, CreditCard, Sparkles
+    Check, X, Phone, Mail, MapPin, Edit3, Trash2, CreditCard, Sparkles, Eye
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import invoiceService from '../services/invoiceService';
@@ -12,6 +12,7 @@ import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
 import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
+import InvoiceDocumentPreviewModal from '../components/common/InvoiceDocumentPreviewModal';
 
 const getIstOffsetDate = (days) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
@@ -78,7 +79,10 @@ const defaultInvoiceForm = () => {
         bank_received_date: '',
         transfer_date: '',
         retention_amount: '0',
-        notes: ''
+        notes: '',
+        attachment_id: null,
+        attachment_name: '',
+        attachment_url: ''
     };
 };
 
@@ -122,6 +126,11 @@ const Invoices = () => {
     const [showBillsImportModal, setShowBillsImportModal] = useState(false);
     const [showClientsImportModal, setShowClientsImportModal] = useState(false);
     const [showPdfExtractModal, setShowPdfExtractModal] = useState(false);
+    const [previewInvoice, setPreviewInvoice] = useState(null);
+    const [previewPdfUrl, setPreviewPdfUrl] = useState('');
+    const [previewMimeType, setPreviewMimeType] = useState('application/pdf');
+    const [loadingPreview, setLoadingPreview] = useState(false);
+    const [uploadingBillPdf, setUploadingBillPdf] = useState(false);
 
     // Payment Form state
     const [paymentAmount, setPaymentAmount] = useState('');
@@ -231,9 +240,86 @@ const Invoices = () => {
             bank_received_date: inv.bank_received_date ? String(inv.bank_received_date).slice(0, 10) : '',
             transfer_date: inv.transfer_date ? String(inv.transfer_date).slice(0, 10) : '',
             retention_amount: inv.retention_amount ?? '0',
-            notes: inv.notes || ''
+            notes: inv.notes || '',
+            attachment_id: inv.attachment_id || null,
+            attachment_name: inv.attachment_name || '',
+            attachment_url: inv.attachment_url || ''
         });
         setShowInvoiceModal(true);
+    };
+
+    const handleAttachPdfInForm = async (fileObj) => {
+        if (!fileObj) return;
+        setUploadingBillPdf(true);
+        try {
+            const res = await invoiceService.uploadAttachment(fileObj, 'SALES_INVOICE');
+            const att = res.data?.data;
+            if (att?.attachment_id) {
+                setInvoiceForm(prev => ({
+                    ...prev,
+                    attachment_id: att.attachment_id,
+                    attachment_name: att.attachment_name,
+                    attachment_url: att.attachment_url
+                }));
+                toast.success(`Attached "${att.attachment_name}"`);
+            }
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to attach PDF file'));
+        } finally {
+            setUploadingBillPdf(false);
+        }
+    };
+
+    const handleViewInvoicePdf = async (inv) => {
+        if (previewPdfUrl) {
+            try { URL.revokeObjectURL(previewPdfUrl); } catch { /* ignore */ }
+        }
+        setPreviewInvoice(inv);
+        setPreviewPdfUrl('');
+        setPreviewMimeType('application/pdf');
+        setLoadingPreview(true);
+        try {
+            const res = await invoiceService.getPdfBlob(inv.invoice_id, 'view');
+            const contentType = res.headers?.['content-type'] || res.data?.type || 'application/pdf';
+            const blob = new Blob([res.data], { type: contentType });
+            setPreviewMimeType(contentType);
+            setPreviewPdfUrl(URL.createObjectURL(blob));
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to load invoice PDF preview'));
+        } finally {
+            setLoadingPreview(false);
+        }
+    };
+
+    const closePreviewModal = () => {
+        if (previewPdfUrl) {
+            try { URL.revokeObjectURL(previewPdfUrl); } catch { /* ignore */ }
+        }
+        setPreviewInvoice(null);
+        setPreviewPdfUrl('');
+    };
+
+    const handleDownloadInvoicePdf = async (inv) => {
+        const toastId = toast.loading('Preparing invoice PDF download...');
+        try {
+            const res = await invoiceService.getPdfBlob(inv.invoice_id, 'download');
+            const contentType = res.headers?.['content-type'] || res.data?.type || 'application/pdf';
+            const blob = new Blob([res.data], { type: contentType });
+            const url = URL.createObjectURL(blob);
+            const ext = contentType.includes('image/png') ? '.png' : contentType.includes('image/jpeg') ? '.jpg' : '.pdf';
+            const fallbackName = `${String(inv.invoice_number || `Invoice_${inv.invoice_id}`).replace(/[^a-zA-Z0-9._-]/g, '_')}${ext}`;
+            const fileName = inv.attachment_name || fallbackName;
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', fileName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            toast.success('Invoice PDF downloaded', { id: toastId });
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to download invoice PDF'), { id: toastId });
+        }
     };
 
     const handleSaveInvoice = async (e) => {
@@ -592,6 +678,16 @@ const Invoices = () => {
                                                         {inv.po_number && (
                                                             <p className="text-[10px] text-slate-400 mt-0.5">PO: {inv.po_number}</p>
                                                         )}
+                                                        {(inv.attachment_id || (Array.isArray(inv.line_items) && inv.line_items.length > 0)) && (
+                                                            <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                                                                {inv.attachment_id && (
+                                                                    <span className="text-[9px] font-bold px-1 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">PDF</span>
+                                                                )}
+                                                                {Array.isArray(inv.line_items) && inv.line_items.length > 0 && (
+                                                                    <span className="text-[9px] font-semibold text-slate-500">{inv.line_items.length} item{inv.line_items.length === 1 ? '' : 's'}</span>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </td>
                                                     <td className="px-3 py-3 text-slate-700 whitespace-nowrap">
                                                         {formatIstDate(inv.issue_date)}
@@ -638,6 +734,20 @@ const Invoices = () => {
                                                     </td>
                                                     <td className="px-3 py-3 text-right">
                                                         <div className="inline-flex items-center gap-1">
+                                                            <button
+                                                                onClick={() => handleViewInvoicePdf(inv)}
+                                                                title="View Invoice & Line Items"
+                                                                className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-md transition-colors cursor-pointer"
+                                                            >
+                                                                <Eye size={14} />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDownloadInvoicePdf(inv)}
+                                                                title="Download Invoice PDF"
+                                                                className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                                                            >
+                                                                <Download size={14} />
+                                                            </button>
                                                             {canUpdate && (
                                                                 <button
                                                                     onClick={() => openPaymentModal(inv)}
@@ -741,8 +851,19 @@ const Invoices = () => {
                                             </div>
                                         </div>
 
-                                        {(canUpdate || canDelete) && (
-                                            <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-slate-100">
+                                            <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-slate-100 flex-wrap">
+                                                <button
+                                                    onClick={() => handleViewInvoicePdf(inv)}
+                                                    className="px-2.5 py-1.5 rounded-lg border border-sky-200 text-sky-700 font-semibold inline-flex items-center gap-1"
+                                                >
+                                                    <Eye size={12} /> View
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDownloadInvoicePdf(inv)}
+                                                    className="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 font-semibold inline-flex items-center gap-1"
+                                                >
+                                                    <Download size={12} /> Download
+                                                </button>
                                                 {canUpdate && (
                                                     <button
                                                         onClick={() => openPaymentModal(inv)}
@@ -768,7 +889,6 @@ const Invoices = () => {
                                                     </button>
                                                 )}
                                             </div>
-                                        )}
                                     </div>
                                 );
                             })
@@ -1254,6 +1374,27 @@ const Invoices = () => {
                                     />
                                 </div>
 
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Attach Original Invoice PDF / Scan (Optional)</label>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <label className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer inline-flex items-center gap-1.5">
+                                            <Upload size={13} />
+                                            <span>{uploadingBillPdf ? 'Uploading...' : (invoiceForm.attachment_name ? 'Replace PDF' : 'Choose PDF / Image')}</span>
+                                            <input
+                                                type="file"
+                                                accept=".pdf,image/*"
+                                                className="hidden"
+                                                onChange={(e) => handleAttachPdfInForm(e.target.files?.[0])}
+                                            />
+                                        </label>
+                                        {invoiceForm.attachment_name && (
+                                            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                                                {invoiceForm.attachment_name}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
                                 {invoiceForm.subtotal !== '' && (
                                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
                                         <div className="flex justify-between text-slate-600">
@@ -1416,6 +1557,18 @@ const Invoices = () => {
                 clientsList={clients}
                 sitesList={sites}
                 onSuccess={() => loadData()}
+            />
+
+            {/* Invoice Document & Multi-Item Preview Modal */}
+            <InvoiceDocumentPreviewModal
+                isOpen={Boolean(previewInvoice)}
+                onClose={closePreviewModal}
+                invoice={previewInvoice}
+                mode="SALES"
+                previewUrl={previewPdfUrl}
+                previewMimeType={previewMimeType}
+                loading={loadingPreview}
+                onDownload={handleDownloadInvoicePdf}
             />
         </div>
     );

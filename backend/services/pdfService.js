@@ -1782,6 +1782,188 @@ class PDFService {
         );
     }
 
+    generateInvoiceDocumentPdf(invoiceData, options = {}, res, disposition = 'inline') {
+        return new Promise((resolve, reject) => {
+            try {
+                const mode = String(options.mode || 'SALES').toUpperCase();
+                const isVendor = mode === 'VENDOR';
+                const doc = new PDFDocument({ margin: 36, size: 'A4' });
+
+                const invNo = String(invoiceData.invoice_number || `INV-${invoiceData.invoice_id || 'DOC'}`);
+                const safeFilename = invNo.replace(/[^a-zA-Z0-9._-]/g, '_') + '.pdf';
+
+                res.setHeader('Content-Type', 'application/pdf');
+                res.setHeader('Content-Disposition', `${disposition === 'attachment' ? 'attachment' : 'inline'}; filename="${safeFilename}"`);
+
+                doc.pipe(res);
+
+                const fmtCur = (v) => `Rs. ${Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                const fmtDate = (d) => {
+                    if (!d) return '-';
+                    try {
+                        const dt = new Date(d);
+                        return Number.isNaN(dt.getTime()) ? String(d).slice(0, 10) : dt.toLocaleDateString('en-IN');
+                    } catch {
+                        return String(d).slice(0, 10);
+                    }
+                };
+
+                // Header Banner
+                doc.rect(36, 32, 523, 56).fill('#0f172a');
+                doc.font('Helvetica-Bold').fontSize(15).fillColor('#ffffff').text('NKD POWER SOLUTIONS PVT. LTD.', 48, 42);
+                doc.font('Helvetica').fontSize(8).fillColor('#cbd5e1').text('Electrical Engineering & Turnkey Execution • NKD CRM Billing Record', 48, 60);
+                doc.font('Helvetica-Bold').fontSize(11).fillColor('#38bdf8').text(
+                    isVendor ? 'VENDOR PURCHASE BILL SUMMARY' : 'TAX INVOICE / BILL REGISTER RECORD',
+                    300, 44, { width: 247, align: 'right' }
+                );
+                doc.font('Helvetica').fontSize(8).fillColor('#e2e8f0').text(`Doc Ref: ${invNo}`, 300, 62, { width: 247, align: 'right' });
+
+                let curY = 98;
+
+                // Metadata Grid Box
+                doc.roundedRect(36, curY, 523, 86, 4).strokeColor('#cbd5e1').lineWidth(0.75).stroke();
+                doc.font('Helvetica-Bold').fontSize(8).fillColor('#475569');
+
+                const partyLabel = isVendor ? 'Vendor / Supplier:' : 'Client / Billed To:';
+                const partyName = isVendor ? (invoiceData.vendor_name || '-') : (invoiceData.customer_name || invoiceData.client_name || '-');
+                const siteLabel = isVendor ? 'Site / Project:' : 'Project Site:';
+                const siteName = invoiceData.site_name || '-';
+
+                const pairsLeft = [
+                    ['Invoice / Bill No:', invNo],
+                    ['Invoice Date:', fmtDate(invoiceData.invoice_date)],
+                    [partyLabel, partyName],
+                    [siteLabel, siteName]
+                ];
+                const pairsRight = [
+                    ['PO Reference:', invoiceData.po_number || '-'],
+                    ['Due Date:', fmtDate(invoiceData.due_date)],
+                    [isVendor ? 'Vendor GSTIN:' : 'Client GSTIN:', (isVendor ? invoiceData.vendor_gstin : invoiceData.customer_gstin) || invoiceData.gstin || '-'],
+                    ['Category / Status:', `${invoiceData.category || '-'} / ${invoiceData.status || 'PENDING'}`]
+                ];
+
+                pairsLeft.forEach(([k, v], i) => {
+                    const rowY = curY + 8 + i * 19;
+                    doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#64748b').text(k, 46, rowY);
+                    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a').text(String(v).slice(0, 42), 128, rowY, { width: 170 });
+                });
+                pairsRight.forEach(([k, v], i) => {
+                    const rowY = curY + 8 + i * 19;
+                    doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#64748b').text(k, 312, rowY);
+                    doc.font('Helvetica').fontSize(8.5).fillColor('#0f172a').text(String(v).slice(0, 38), 394, rowY, { width: 158 });
+                });
+
+                curY += 98;
+
+                // Line Items Section
+                doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1e293b').text('DESCRIPTION OF GOODS / SERVICES & LINE ITEMS', 36, curY);
+                curY += 14;
+
+                let items = invoiceData.line_items;
+                if (typeof items === 'string') {
+                    try { items = JSON.parse(items); } catch { items = []; }
+                }
+                if (!Array.isArray(items) || items.length === 0) {
+                    const baseAmt = Number(invoiceData.basic_amount ?? invoiceData.base_amount ?? 0);
+                    items = [{
+                        item_no: '1',
+                        description: invoiceData.description || `${isVendor ? 'Vendor Supply / Service' : 'Project Billing'} — Ref ${invNo}`,
+                        hsn_sac: '-',
+                        qty: 1,
+                        unit: 'LS',
+                        rate: baseAmt,
+                        amount: baseAmt
+                    }];
+                }
+
+                const drawTableHeader = (yPos) => {
+                    doc.rect(36, yPos, 523, 18).fill('#1e293b');
+                    doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#ffffff');
+                    doc.text('#', 42, yPos + 5, { width: 22 });
+                    doc.text('Description', 66, yPos + 5, { width: 214 });
+                    doc.text('HSN/SAC', 282, yPos + 5, { width: 52 });
+                    doc.text('Qty', 336, yPos + 5, { width: 38, align: 'right' });
+                    doc.text('Unit', 378, yPos + 5, { width: 34, align: 'center' });
+                    doc.text('Rate', 414, yPos + 5, { width: 65, align: 'right' });
+                    doc.text('Amount', 482, yPos + 5, { width: 70, align: 'right' });
+                    return yPos + 18;
+                };
+
+                curY = drawTableHeader(curY);
+
+                items.forEach((it, idx) => {
+                    const desc = String(it.description || '-');
+                    doc.font('Helvetica').fontSize(8);
+                    const descH = doc.heightOfString(desc, { width: 212 });
+                    const rowH = Math.max(18, Math.ceil(descH) + 8);
+
+                    if (curY + rowH > 720) {
+                        doc.addPage();
+                        curY = drawTableHeader(36);
+                    }
+
+                    doc.rect(36, curY, 523, rowH).fill(idx % 2 === 0 ? '#ffffff' : '#f8fafc');
+                    doc.rect(36, curY, 523, rowH).strokeColor('#cbd5e1').lineWidth(0.4).stroke();
+
+                    doc.font('Helvetica').fontSize(7.8).fillColor('#0f172a');
+                    doc.text(String(it.item_no || idx + 1), 42, curY + 4, { width: 22 });
+                    doc.text(desc, 66, curY + 4, { width: 212 });
+                    doc.text(String(it.hsn_sac || '-'), 282, curY + 4, { width: 52 });
+                    doc.text(String(it.qty ?? 1), 336, curY + 4, { width: 38, align: 'right' });
+                    doc.text(String(it.unit || 'NOS'), 378, curY + 4, { width: 34, align: 'center' });
+                    doc.text(Number(it.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 414, curY + 4, { width: 65, align: 'right' });
+                    doc.font('Helvetica-Bold').text(Number(it.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 482, curY + 4, { width: 70, align: 'right' });
+                    curY += rowH;
+                });
+
+                curY += 12;
+                if (curY > 680) {
+                    doc.addPage();
+                    curY = 40;
+                }
+
+                // Financial Totals Summary
+                const basicAmt = Number(invoiceData.basic_amount ?? invoiceData.base_amount ?? 0);
+                const gstAmt = Number(invoiceData.gst_amount ?? 0);
+                const totalAmt = Number(invoiceData.total_amount ?? 0);
+                const tdsAmt = Number(invoiceData.tds_deducted ?? invoiceData.tds_amount ?? 0);
+                const paidAmt = Number(invoiceData.paid_amount ?? invoiceData.amount_received ?? 0);
+                const balanceAmt = Math.max(0, totalAmt - paidAmt - tdsAmt);
+
+                const sumRows = [
+                    ['Basic / Taxable Amount', fmtCur(basicAmt)],
+                    ['GST / Tax Amount', fmtCur(gstAmt)],
+                    ['Gross Total Amount', fmtCur(totalAmt), true],
+                    ...(tdsAmt > 0 ? [['TDS Deducted', `- ${fmtCur(tdsAmt)}`]] : []),
+                    ['Paid / Received Amount', fmtCur(paidAmt)],
+                    ['Balance Outstanding', fmtCur(balanceAmt), true]
+                ];
+
+                const boxX = 310;
+                const boxW = 249;
+                sumRows.forEach(([label, val, isBold], idx) => {
+                    const bg = idx === sumRows.length - 1 ? '#eff6ff' : (idx % 2 === 0 ? '#f8fafc' : '#ffffff');
+                    doc.rect(boxX, curY, boxW, 18).fill(bg);
+                    doc.rect(boxX, curY, boxW, 18).strokeColor('#cbd5e1').lineWidth(0.5).stroke();
+                    doc.font(isBold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5).fillColor('#0f172a').text(label, boxX + 8, curY + 5, { width: 130 });
+                    doc.font(isBold ? 'Helvetica-Bold' : 'Helvetica').text(val, boxX + 138, curY + 5, { width: 103, align: 'right' });
+                    curY += 18;
+                });
+
+                doc.font('Helvetica-Oblique').fontSize(7.5).fillColor('#64748b').text(
+                    'System-generated summary from NKD CRM. Original uploaded vendor/sales PDF is stored when imported via PDF Upload.',
+                    36, curY + 18, { width: 523 }
+                );
+
+                doc.end();
+                res.on('finish', resolve);
+                res.on('error', reject);
+            } catch (err) {
+                reject(err);
+            }
+        });
+    }
+
     getMonthName(monthIndex) {
         const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         return months[(parseInt(monthIndex, 10) || 1) - 1] || 'Unknown';

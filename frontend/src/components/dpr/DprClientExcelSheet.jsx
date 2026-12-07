@@ -184,6 +184,20 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
                         })
                     );
                 }
+
+                if (Array.isArray(latest.show_stoppers)) {
+                    const loadedStoppers = createInitialStoppers(10);
+                    latest.show_stoppers.forEach((st, idx) => {
+                        if (idx < 10) {
+                            loadedStoppers[idx] = {
+                                id: idx + 1,
+                                concern_area: st.concern_area || '',
+                                intimation_date: st.intimation_date ? String(st.intimation_date).slice(0, 10) : ''
+                            };
+                        }
+                    });
+                    setShowStoppers(loadedStoppers);
+                }
             } else {
                 setActiveDprId(null);
                 setMeta({
@@ -325,6 +339,7 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
         });
         setTodayActivities(createInitialActivities(13));
         setNextDayActivities(createInitialNextDay(13));
+        setShowStoppers(createInitialStoppers(10));
         setManpower(DEFAULT_TRADES);
         setIsDirty(true);
         toast.success('Loaded GTPL LUMINA Reference Sheet sample!');

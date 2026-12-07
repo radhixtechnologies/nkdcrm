@@ -288,11 +288,23 @@ const DPRReports = () => {
 
     const handleDprSubmit = async (e) => {
         e.preventDefault();
+        if (!formData.site_id) {
+            toast.error('Please select a project site');
+            return;
+        }
+        if (!formData.report_date) {
+            toast.error('Please select a report date');
+            return;
+        }
         setSaving(true);
         try {
             const payload = {
                 ...formData,
-                site_id: formData.site_id ? parseInt(formData.site_id, 10) : null,
+                site_id: parseInt(formData.site_id, 10),
+                po_value: formData.po_value === '' || formData.po_value === null ? 0 : (parseFloat(formData.po_value) || 0),
+                billing_progress_pct: Math.max(0, Math.min(999.99, parseFloat(formData.billing_progress_pct) || 0)),
+                start_date: formData.start_date || null,
+                completion_date: formData.completion_date || null,
                 today_activities: formData.today_activities.filter((a) => String(a.description || '').trim()),
                 next_day_activities: formData.next_day_activities.filter((a) => String(a.description || '').trim()),
                 show_stoppers: formData.show_stoppers.filter((s) => String(s.concern_area || '').trim())
@@ -1035,7 +1047,7 @@ const DPRReports = () => {
                                 </button>
                             </div>
 
-                            <form onSubmit={handleDprSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+                            <form noValidate onSubmit={handleDprSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
                                 {/* Project & Commercial Details */}
                                 <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
                                     <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">1. Project & Client Info</h3>
@@ -1091,6 +1103,7 @@ const DPRReports = () => {
                                             <label className="input-label">PO Value (INR)</label>
                                             <input
                                                 type="number"
+                                                step="any"
                                                 placeholder="0"
                                                 value={formData.po_value}
                                                 onChange={(e) => setFormData({ ...formData, po_value: e.target.value })}
@@ -1134,7 +1147,7 @@ const DPRReports = () => {
                                                 type="number"
                                                 min="0"
                                                 max="100"
-                                                step="0.01"
+                                                step="any"
                                                 value={formData.billing_progress_pct}
                                                 onChange={(e) => setFormData({ ...formData, billing_progress_pct: e.target.value })}
                                                 className="input-field"

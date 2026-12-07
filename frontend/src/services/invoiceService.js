@@ -14,6 +14,15 @@ const invoiceService = {
     updateInvoiceStatus: (id, status, payment_mode) => api.put(`/invoices/${id}/status`, { status, payment_mode }),
     recordPayment: (id, data) => api.post(`/invoices/${id}/payment`, data),
     getInvoiceStats: () => api.get('/invoices/stats'),
+    uploadAttachment: (file, module = 'SALES_INVOICE') => {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('module', module);
+        return api.post('/invoice-attachments', fd, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+    },
+    getPdfBlob: (id, mode = 'view') => api.get(`/invoices/${id}/pdf?mode=${encodeURIComponent(mode)}`, { responseType: 'blob' }),
     downloadExcel: (params = {}) => {
         const token = localStorage.getItem('token');
         let query = token ? `token=${encodeURIComponent(token)}` : '';
