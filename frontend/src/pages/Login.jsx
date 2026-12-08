@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import {
     Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck,
@@ -40,7 +41,12 @@ const Login = () => {
                 <div className="absolute bottom-[-15%] left-[-10%] w-[520px] h-[520px] bg-indigo-200/30 rounded-full blur-3xl animate-orb-float" />
             </div>
 
-            <div className="w-full max-w-5xl rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 bg-white shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] border border-slate-200/80 relative z-10 animate-scale-in my-auto">
+            <Motion.div
+                initial={{ opacity: 0, scale: 0.97, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full max-w-5xl rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 bg-white shadow-[0_28px_70px_-18px_rgba(15,23,42,0.22)] border border-slate-200/85 relative z-10 my-auto"
+            >
                 {/* Left Executive Architectural Showcase (Desktop) */}
                 <div className="lg:col-span-6 hidden lg:flex flex-col justify-between p-8 lg:p-9 bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white relative overflow-hidden">
                     <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
@@ -92,11 +98,14 @@ const Login = () => {
                                     title: 'Vendor Ledger & GST/TDS Billing',
                                     desc: 'Real-time partial payment tracking & client realization'
                                 }
-                            ].map((item) => {
+                            ].map((item, idx) => {
                                 const IconComp = item.icon;
                                 return (
-                                    <div
+                                    <Motion.div
                                         key={item.title}
+                                        initial={{ opacity: 0, x: -10 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        transition={{ duration: 0.28, delay: 0.08 + idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
                                         className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs hover:bg-white/10 transition-colors"
                                     >
                                         <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}>
@@ -106,7 +115,7 @@ const Login = () => {
                                             <p className="text-xs font-bold text-white">{item.title}</p>
                                             <p className="text-[11px] text-slate-300/90 mt-0.5">{item.desc}</p>
                                         </div>
-                                    </div>
+                                    </Motion.div>
                                 );
                             })}
                         </div>
@@ -225,25 +234,35 @@ const Login = () => {
                                 </button>
                             </div>
 
-                            {showForgotHelp && (
-                                <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1 animate-spring-up relative">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowForgotHelp(false)}
-                                        className="absolute top-2.5 right-2.5 p-1 rounded-md text-amber-700/70 hover:text-amber-950 hover:bg-amber-200/50 cursor-pointer"
-                                        aria-label="Dismiss password recovery help"
+                            <AnimatePresence>
+                                {showForgotHelp && (
+                                    <Motion.div
+                                        initial={{ opacity: 0, height: 0, y: -4 }}
+                                        animate={{ opacity: 1, height: 'auto', y: 0 }}
+                                        exit={{ opacity: 0, height: 0, y: -4 }}
+                                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                                        className="overflow-hidden"
                                     >
-                                        <X size={13} />
-                                    </button>
-                                    <p className="font-bold flex items-center gap-1.5 text-amber-950 pr-6">
-                                        <KeyRound size={14} className="text-amber-600 shrink-0" />
-                                        Password Recovery Assistance
-                                    </p>
-                                    <p className="leading-relaxed text-amber-800">
-                                        Contact your <strong>Super Admin</strong> or <strong>HR Admin</strong>. They can instantly generate a new temporary password for you from <strong>Employees → Reset Password</strong> or your Employee Profile page.
-                                    </p>
-                                </div>
-                            )}
+                                        <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1 relative">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowForgotHelp(false)}
+                                                className="absolute top-2.5 right-2.5 p-1 rounded-md text-amber-700/70 hover:text-amber-950 hover:bg-amber-200/50 cursor-pointer"
+                                                aria-label="Dismiss password recovery help"
+                                            >
+                                                <X size={13} />
+                                            </button>
+                                            <p className="font-bold flex items-center gap-1.5 text-amber-950 pr-6">
+                                                <KeyRound size={14} className="text-amber-600 shrink-0" />
+                                                Password Recovery Assistance
+                                            </p>
+                                            <p className="leading-relaxed text-amber-800">
+                                                Contact your <strong>Super Admin</strong> or <strong>HR Admin</strong>. They can instantly generate a new temporary password for you from <strong>Employees → Reset Password</strong> or your Employee Profile page.
+                                            </p>
+                                        </div>
+                                    </Motion.div>
+                                )}
+                            </AnimatePresence>
                         </form>
                     </div>
 
@@ -257,7 +276,7 @@ const Login = () => {
                         </div>
                     </div>
                 </div>
-            </div>
+            </Motion.div>
         </div>
     );
 };

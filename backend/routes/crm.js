@@ -2729,15 +2729,47 @@ router.post('/dpr/upload-photo', requireAnyPermission('DPR.can_create', 'DPR.can
     }
 });
 
+router.post('/dpr/upload-attachment', requireAnyPermission('DPR.can_create', 'DPR.can_update'), upload.uploadMemory.single('file'), async (req, res, next) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, message: 'Please upload a supporting Tracker, Measurement, Excel, CSV, or PDF file' });
+        }
+        const saved = await dprService.saveDprAttachment({
+            dprId: req.body?.dpr_id || null,
+            sheetCategory: req.body?.sheet_category || 'TRACKER',
+            fileName: req.file.originalname,
+            mimeType: req.file.mimetype,
+            buffer: req.file.buffer,
+            uploadedBy: req.user?.userId || null
+        });
+        return sendData(res, saved, 201);
+    } catch (error) { return sendError(next, error); }
+});
+
+router.get('/dpr/attachments/:attachmentId(\\d+)', requirePermission('DPR', 'can_view'), async (req, res, next) => {
+    try {
+        const att = await dprService.getDprAttachmentById(req.params.attachmentId);
+        if (!att || !att.file_data) {
+            return res.status(404).json({ success: false, message: 'DPR attachment not found' });
+        }
+        const disposition = String(req.query.mode || '').toLowerCase() === 'download' ? 'attachment' : 'inline';
+        const safeName = (att.file_name || 'supporting_sheet').replace(/[^a-zA-Z0-9._-]/g, '_');
+        res.setHeader('Content-Type', att.mime_type || 'application/octet-stream');
+        res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+        return res.send(att.file_data);
+    } catch (error) { return sendError(next, error); }
+});
+
 router.post('/dpr/import-excel', requireAnyPermission('DPR.can_create', 'DPR.can_update'), upload.uploadExcel.single('file'), async (req, res, next) => {
     try {
         const file = req.file;
-        if (!file) {
-            return res.status(400).json({ success: false, message: 'Please upload an Excel file (.xlsx, .xls)' });
+        if (!file || (!file.buffer && !file.path)) {
+            return res.status(400).json({ success: false, message: 'Please upload an Excel or CSV file (.xlsx, .xls, .csv)' });
         }
-        const filePath = file.path;
-        const parsed = await dprService.parseExcelFile(filePath);
-        try { if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (_) {}
+        const parsed = await dprService.parseExcelFile(file.buffer || file.path);
+        if (file.path && fs.existsSync(file.path)) {
+            try { fs.unlinkSync(file.path); } catch (_) {}
+        }
         return sendData(res, parsed);
     } catch (error) {
         if (req.file?.path && fs.existsSync(req.file.path)) {

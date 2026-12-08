@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
     User,
     LogOut,
@@ -10,13 +11,49 @@ import {
     Search,
     Clock,
     Maximize2,
-    Minimize2
+    Minimize2,
+    ChevronRight
 } from 'lucide-react';
 import { getBackendOrigin, getFileUrl } from '../../services/api';
+
+const ROUTE_META = {
+    '/dashboard': { section: 'Operations & Sites', title: 'Executive Dashboard' },
+    '/dpr': { section: 'Operations & Sites', title: 'DPR Management Hub' },
+    '/dpr-reports': { section: 'Operations & Sites', title: 'DPR Field Reports' },
+    '/procurement': { section: 'Operations & Sites', title: 'Procurement Tracker' },
+    '/site-shift': { section: 'Operations & Sites', title: 'Site & Shift Rostering' },
+    '/sites': { section: 'Operations & Sites', title: 'Sites & Branches' },
+    '/assets': { section: 'Operations & Sites', title: 'Assets & PPE' },
+    '/invoices': { section: 'Finance & Accounts', title: 'Sales Bill Register' },
+    '/vendor-payments': { section: 'Finance & Accounts', title: 'Vendor Payments' },
+    '/vendors': { section: 'Finance & Accounts', title: 'Vendors Master' },
+    '/payroll': { section: 'Finance & Accounts', title: 'Monthly Payroll' },
+    '/benefits': { section: 'Finance & Accounts', title: 'Benefits & Perks' },
+    '/employees': { section: 'Human Resources', title: 'Employees Directory' },
+    '/letters': { section: 'Human Resources', title: 'Letters & Agreements' },
+    '/attendance': { section: 'Human Resources', title: 'Attendance Register' },
+    '/leaves': { section: 'Human Resources', title: 'Leave Management' },
+    '/recruitment': { section: 'Human Resources', title: 'Recruitment' },
+    '/mobile': { section: 'Human Resources', title: 'Mobile App View' },
+    '/reports': { section: 'Governance & Audit', title: 'Statutory Reports' },
+    '/audit-security': { section: 'Governance & Audit', title: 'Audit & Security Hub' },
+    '/users': { section: 'Governance & Audit', title: 'User Management' },
+    '/profile': { section: 'Account', title: 'My Profile' }
+};
+
+const resolveRouteMeta = (pathname) => {
+    if (ROUTE_META[pathname]) return ROUTE_META[pathname];
+    if (pathname.startsWith('/employees/')) {
+        return { section: 'Human Resources', title: 'Employee Profile' };
+    }
+    return { section: 'NKD Power Solutions', title: 'Operations Portal' };
+};
 
 const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
     const { user, logout, getRoleCode } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const pageMeta = resolveRouteMeta(location.pathname);
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
     const [currentTime, setCurrentTime] = useState('');
@@ -85,8 +122,8 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
     }, []);
 
     return (
-        <header className="shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-5 md:px-7 lg:px-8 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)] transition-all duration-200">
-            {/* Left Side: Mobile Hamburger & Logo */}
+        <header className="shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white/88 backdrop-blur-xl border-b border-slate-200/85 px-3 sm:px-5 md:px-7 lg:px-8 shadow-[0_1px_12px_-6px_rgba(15,23,42,0.06)] transition-all duration-200">
+            {/* Left Side: Mobile Hamburger, Logo & Dynamic Route Breadcrumb */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                     onClick={toggleMobileSidebar}
@@ -100,19 +137,28 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                     <span className="font-bold text-slate-900 text-base tracking-tight truncate">NKD <span className="text-primary-600">CRM</span></span>
                 </Link>
 
-                {/* Desktop Welcome Breadcrumb */}
-                <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap overflow-hidden min-w-0 select-none">
+                {/* Desktop Live Status + Active Module Breadcrumb */}
+                <div className="hidden md:flex items-center gap-2.5 text-xs text-slate-500 whitespace-nowrap overflow-hidden min-w-0 select-none">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-700 font-bold text-[11px] shadow-2xs shrink-0">
                         <span className="status-radar w-2 h-2">
                             <span className="radar-ring bg-emerald-400" />
                             <span className="relative w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
                         </span>
-                        Live Operations
+                        Live
                     </span>
-                    <span className="hidden xl:inline text-slate-300 shrink-0">•</span>
-                    <span className="hidden xl:inline text-slate-800 font-bold truncate">NKD Power Solutions</span>
-                    <span className="hidden 2xl:inline text-slate-300 shrink-0">•</span>
-                    <span className="hidden 2xl:inline text-slate-400 font-medium truncate max-w-xs">Power, Solar & Electrical EPC Operations</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="hidden lg:inline text-slate-400 font-semibold truncate">{pageMeta.section}</span>
+                        <ChevronRight size={13} className="hidden lg:inline text-slate-300 shrink-0" />
+                        <Motion.span
+                            key={pageMeta.title}
+                            initial={{ opacity: 0, y: 3 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.18 }}
+                            className="text-slate-900 font-extrabold text-[13px] tracking-tight truncate"
+                        >
+                            {pageMeta.title}
+                        </Motion.span>
+                    </div>
                 </div>
             </div>
 
@@ -216,68 +262,76 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                     </button>
 
                     {/* Dropdown Menu */}
-                    {dropdownOpen && (
-                        <div className="absolute right-0 mt-2 w-60 bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-slate-200/80 ring-1 ring-slate-900/5 py-2 animate-scale-in z-50">
-                            <div className="px-4 py-2.5 border-b border-slate-100 mb-1">
-                                <p className="text-sm font-bold text-slate-900 leading-tight truncate">
-                                    {user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Portal User'}
-                                </p>
-                                <p className="text-xs text-slate-500 mt-0.5 truncate">{roleLabel}</p>
-                            </div>
-
-                            <Link
-                                to="/profile"
-                                className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1"
-                                onClick={() => setDropdownOpen(false)}
+                    <AnimatePresence>
+                        {dropdownOpen && (
+                            <Motion.div
+                                initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                                className="absolute right-0 mt-2 w-60 bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 py-2 z-50 origin-top-right"
                             >
-                                <User size={15} className="text-slate-400" /> My Profile
-                            </Link>
-
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setDropdownOpen(false);
-                                    if (onOpenSearch) onOpenSearch();
-                                }}
-                                className="w-[calc(100%-0.5rem)] flex items-center justify-between px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1 text-left cursor-pointer"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <Search size={15} className="text-slate-400" /> Global Search
+                                <div className="px-4 py-2.5 border-b border-slate-100 mb-1">
+                                    <p className="text-sm font-bold text-slate-900 leading-tight truncate">
+                                        {user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Portal User'}
+                                    </p>
+                                    <p className="text-xs text-slate-500 mt-0.5 truncate">{roleLabel}</p>
                                 </div>
-                                <kbd className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-slate-100 border border-slate-200 rounded text-slate-500">
-                                    Ctrl+K
-                                </kbd>
-                            </button>
 
-                            {isAdminOrSuperAdmin && (
                                 <Link
-                                    to="/audit-security"
+                                    to="/profile"
                                     className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1"
                                     onClick={() => setDropdownOpen(false)}
                                 >
-                                    <ShieldCheck size={15} className="text-emerald-500" /> Audit & Security Hub
+                                    <User size={15} className="text-slate-400" /> My Profile
                                 </Link>
-                            )}
 
-                            <a
-                                href={apkUrl}
-                                download="NKD-CRM.apk"
-                                className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1"
-                                onClick={() => setDropdownOpen(false)}
-                            >
-                                <Smartphone size={15} className="text-primary-600" /> Download APK File
-                            </a>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setDropdownOpen(false);
+                                        if (onOpenSearch) onOpenSearch();
+                                    }}
+                                    className="w-[calc(100%-0.5rem)] flex items-center justify-between px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1 text-left cursor-pointer"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <Search size={15} className="text-slate-400" /> Global Search
+                                    </div>
+                                    <kbd className="saas-kbd">
+                                        Ctrl+K
+                                    </kbd>
+                                </button>
 
-                            <div className="h-px bg-slate-100 my-1"></div>
+                                {isAdminOrSuperAdmin && (
+                                    <Link
+                                        to="/audit-security"
+                                        className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1"
+                                        onClick={() => setDropdownOpen(false)}
+                                    >
+                                        <ShieldCheck size={15} className="text-emerald-500" /> Audit & Security Hub
+                                    </Link>
+                                )}
 
-                            <button
-                                onClick={handleLogout}
-                                className="w-[calc(100%-0.5rem)] flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors text-left rounded-lg mx-1"
-                            >
-                                <LogOut size={15} /> Sign Out
-                            </button>
-                        </div>
-                    )}
+                                <a
+                                    href={apkUrl}
+                                    download="NKD-CRM.apk"
+                                    className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1"
+                                    onClick={() => setDropdownOpen(false)}
+                                >
+                                    <Smartphone size={15} className="text-primary-600" /> Download APK File
+                                </a>
+
+                                <div className="h-px bg-slate-100 my-1"></div>
+
+                                <button
+                                    onClick={handleLogout}
+                                    className="w-[calc(100%-0.5rem)] flex items-center gap-3 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors text-left rounded-lg mx-1 cursor-pointer"
+                                >
+                                    <LogOut size={15} /> Sign Out
+                                </button>
+                            </Motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
             </div>
         </header>

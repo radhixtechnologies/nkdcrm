@@ -19,6 +19,60 @@ const DEFAULT_COLUMNS = [
     { key: 'col_8', title: 'Responsible / Remarks', width: 180 }
 ];
 
+const SHEET_PRESETS = [
+    {
+        id: 'tracker',
+        label: 'Execution Tracker Sheet',
+        columns: [
+            { key: 'col_1', title: 'S.No', width: 55 },
+            { key: 'col_2', title: 'Activity / Scope of Work', width: 240 },
+            { key: 'col_3', title: 'Location / Chainage', width: 140 },
+            { key: 'col_4', title: 'Unit', width: 70 },
+            { key: 'col_5', title: 'BOQ Qty', width: 95 },
+            { key: 'col_6', title: 'Prev Cum', width: 95 },
+            { key: 'col_7', title: 'Today Done', width: 95 },
+            { key: 'col_8', title: 'Total Cum', width: 95 },
+            { key: 'col_9', title: 'Balance', width: 95 },
+            { key: 'col_10', title: 'Status', width: 115 },
+            { key: 'col_concern', title: 'Concern / Blocker', width: 180 },
+            { key: 'col_11', title: 'Remarks', width: 170 }
+        ]
+    },
+    {
+        id: 'measurement',
+        label: 'Measurement Sheet (M-Book)',
+        columns: [
+            { key: 'col_1', title: 'Item No', width: 85 },
+            { key: 'col_2', title: 'Description of Work', width: 240 },
+            { key: 'col_3', title: 'Location Ref', width: 140 },
+            { key: 'col_4', title: 'Nos', width: 65 },
+            { key: 'col_5', title: 'Length (m)', width: 90 },
+            { key: 'col_6', title: 'Breadth (m)', width: 90 },
+            { key: 'col_7', title: 'Depth (m)', width: 85 },
+            { key: 'col_8', title: 'Total Qty', width: 95 },
+            { key: 'col_9', title: 'Unit', width: 70 },
+            { key: 'col_10', title: 'Verified By', width: 130 },
+            { key: 'col_11', title: 'Remarks', width: 170 }
+        ]
+    },
+    {
+        id: 'material',
+        label: 'Cable / Material Tracker',
+        columns: [
+            { key: 'col_1', title: 'Drum / PO #', width: 110 },
+            { key: 'col_2', title: 'Material / Item Description', width: 230 },
+            { key: 'col_3', title: 'Spec / Rating', width: 120 },
+            { key: 'col_4', title: 'Location / Yard', width: 140 },
+            { key: 'col_5', title: 'Unit', width: 70 },
+            { key: 'col_6', title: 'Required Qty', width: 100 },
+            { key: 'col_7', title: 'Laid / Issued', width: 100 },
+            { key: 'col_8', title: 'Balance', width: 90 },
+            { key: 'col_9', title: 'Testing / Status', width: 125 },
+            { key: 'col_10', title: 'Remarks', width: 170 }
+        ]
+    }
+];
+
 const createEmptyRow = (columns, rowIdx = 1) => {
     const row = { id: `row_${Date.now()}_${Math.random().toString(36).substr(2, 4)}` };
     columns.forEach((col) => {
@@ -145,6 +199,18 @@ const DprExcelGrid = ({
         toast.success('Column removed');
     };
 
+    // Apply a Tracker or Measurement preset structure
+    const handleApplyPreset = (preset) => {
+        const hasFilledData = rows.some((r, idx) =>
+            columns.some((c, cIdx) => cIdx > 0 && String(r?.[c.key] ?? '').trim() !== '') && idx >= 0
+        );
+        if (hasFilledData && !window.confirm(`Switch columns to "${preset.label}" template? Existing cell entries may not match new column keys.`)) {
+            return;
+        }
+        updateGrid(preset.columns, [createEmptyRow(preset.columns, 1)]);
+        toast.success(`Loaded "${preset.label}" columns!`);
+    };
+
     // Reset to Default Template
     const handleResetDefault = () => {
         if (!window.confirm('Reset sheet to default columns and rows? Current table data will be replaced.')) return;
@@ -243,6 +309,22 @@ const DprExcelGrid = ({
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
+                        {/* Quick Tracker / Measurement Preset Switcher */}
+                        <div className="inline-flex items-center gap-1 flex-wrap">
+                            {SHEET_PRESETS.map((preset) => (
+                                <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() => handleApplyPreset(preset)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-primary-400 hover:text-primary-700 text-slate-700 text-[11px] font-bold shadow-2xs transition-colors cursor-pointer"
+                                    title={`Load ${preset.label} template`}
+                                >
+                                    <FileSpreadsheet size={12} className="text-emerald-600" />
+                                    {preset.label}
+                                </button>
+                            ))}
+                        </div>
+
                         {/* Import Excel Button */}
                         <label
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer ${
@@ -250,7 +332,7 @@ const DprExcelGrid = ({
                             }`}
                         >
                             <Upload size={14} />
-                            {importing ? 'Importing...' : 'Import from Excel (.xlsx)'}
+                            {importing ? 'Importing...' : 'Import Excel / CSV'}
                             <input
                                 ref={fileInputRef}
                                 type="file"
@@ -443,8 +525,8 @@ const DprExcelGrid = ({
                     </span>
                     <span className="text-[11px] text-slate-400">
                         {readOnly
-                            ? 'Auto-embedded in PDF & Excel downloads'
-                            : 'Click "+ Add Column" or "+ Add Row" to customize structure'}
+                            ? 'Bundled as Sheet 2 in Excel & Annexure Page in PDF downloads'
+                            : 'Use Tracker / Measurement presets or import .xlsx/.xls/.csv'}
                     </span>
                 </div>
             </div>

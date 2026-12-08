@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
     Search,
     X,
@@ -400,65 +401,89 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isOpen, filteredItems, selectedIndex, handleSelectItem, onClose]);
 
-    if (!isOpen) return null;
-
     return (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 px-3 sm:px-4">
-            {/* Backdrop Blur Overlay */}
-            <div
-                onClick={onClose}
-                className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity animate-fade-in"
-            />
-
-            {/* Modal Dialog */}
-            <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[82vh] z-10 animate-scale-in">
-                {/* Search Input Bar */}
-                <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200 bg-white">
-                    <Search size={20} className="text-slate-400 shrink-0" />
-                    <input
-                        ref={inputRef}
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search any module, feature, action (e.g. DPR, Excel, Payroll, Restore, Helmet, Invoice)..."
-                        className="flex-1 bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none font-medium"
-                    />
-                    {searchQuery && (
-                        <button
-                            onClick={() => setSearchQuery('')}
-                            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-                        >
-                            <X size={16} />
-                        </button>
-                    )}
-                    <button
+        <AnimatePresence>
+            {isOpen && (
+                <div className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 px-3 sm:px-4">
+                    {/* Backdrop Blur Overlay */}
+                    <Motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.16 }}
                         onClick={onClose}
-                        className="px-2 py-1 text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-                    >
-                        ESC
-                    </button>
-                </div>
+                        className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"
+                    />
 
-                {/* Category Filtering Chips */}
-                <div className="flex items-center gap-1.5 px-4 py-2 border-b border-slate-100 bg-slate-50/60 overflow-x-auto no-scrollbar text-xs">
-                    <SlidersHorizontal size={13} className="text-slate-400 shrink-0 mr-1" />
-                    {CATEGORIES.map((cat) => (
-                        <button
-                            key={cat.id}
-                            onClick={() => setSelectedCategory(cat.id)}
-                            className={`px-3 py-1 rounded-lg font-bold whitespace-nowrap transition-all text-xs cursor-pointer ${
-                                selectedCategory === cat.id
-                                    ? 'bg-primary-600 text-white shadow-2xs'
-                                    : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
-                            }`}
-                        >
-                            {cat.label}
-                        </button>
-                    ))}
-                    <span className="ml-auto text-[11px] text-slate-400 shrink-0 font-medium pl-2">
-                        {filteredItems.length} {filteredItems.length === 1 ? 'match' : 'matches'}
-                    </span>
-                </div>
+                    {/* Modal Dialog */}
+                    <Motion.div
+                        initial={{ opacity: 0, scale: 0.96, y: -10 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.97, y: -8 }}
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Global CRM search command palette"
+                        className="relative w-full max-w-2xl bg-white/98 backdrop-blur-xl rounded-2xl shadow-[0_28px_64px_-16px_rgba(15,23,42,0.34)] border border-slate-200/90 overflow-hidden flex flex-col max-h-[82vh] z-10"
+                    >
+                        {/* Search Input Bar */}
+                        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200/80 bg-white">
+                            <Search size={19} className="text-primary-600 shrink-0" />
+                            <input
+                                ref={inputRef}
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Search any module, feature, action (e.g. DPR, Excel, Payroll, Restore, Helmet, Invoice)..."
+                                className="flex-1 bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none font-medium"
+                            />
+                            {searchQuery && (
+                                <button
+                                    onClick={() => setSearchQuery('')}
+                                    className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                                    aria-label="Clear search query"
+                                >
+                                    <X size={16} />
+                                </button>
+                            )}
+                            <button
+                                onClick={onClose}
+                                className="saas-kbd hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                                ESC
+                            </button>
+                        </div>
+
+                        {/* Category Filtering Chips */}
+                        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-slate-100 bg-slate-50/75 overflow-x-auto no-scrollbar text-xs">
+                            <SlidersHorizontal size={13} className="text-slate-400 shrink-0 mr-1" />
+                            {CATEGORIES.map((cat) => {
+                                const isActiveCat = selectedCategory === cat.id;
+                                return (
+                                    <button
+                                        key={cat.id}
+                                        onClick={() => setSelectedCategory(cat.id)}
+                                        className={`relative px-3 py-1 rounded-lg font-bold whitespace-nowrap transition-colors text-xs cursor-pointer ${
+                                            isActiveCat
+                                                ? 'text-white'
+                                                : 'bg-white text-slate-600 hover:bg-slate-200/60 border border-slate-200/90'
+                                        }`}
+                                    >
+                                        {isActiveCat && (
+                                            <Motion.span
+                                                layoutId="search-category-pill"
+                                                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                                                className="absolute inset-0 rounded-lg bg-gradient-to-r from-primary-600 to-indigo-600 shadow-2xs"
+                                            />
+                                        )}
+                                        <span className="relative z-10">{cat.label}</span>
+                                    </button>
+                                );
+                            })}
+                            <span className="ml-auto text-[11px] text-slate-400 shrink-0 font-semibold pl-2 tabular-nums">
+                                {filteredItems.length} {filteredItems.length === 1 ? 'match' : 'matches'}
+                            </span>
+                        </div>
 
                 {/* Results List */}
                 <div
@@ -563,8 +588,10 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
                         NKD Omnisearch v2.0
                     </span>
                 </div>
-            </div>
+            </Motion.div>
         </div>
+            )}
+        </AnimatePresence>
     );
 };
 

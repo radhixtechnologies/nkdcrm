@@ -22,6 +22,24 @@ const dprService = {
     uploadPhoto: (formData) => api.post('/dpr/upload-photo', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
     }),
+    uploadAttachment: (formData) => api.post('/dpr/upload-attachment', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+    }),
+    getAttachmentUrl: (attachmentId, mode = 'inline') => {
+        const token = localStorage.getItem('token');
+        return `${getApiBaseUrl()}/dpr/attachments/${attachmentId}?mode=${encodeURIComponent(mode)}&token=${encodeURIComponent(token || '')}`;
+    },
+    downloadAttachment: async (attachmentId, filename = 'Supporting_Sheet') => {
+        const res = await api.get(`/dpr/attachments/${attachmentId}?mode=download`, { responseType: 'blob' });
+        const url = window.URL.createObjectURL(res.data);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', filename || 'Supporting_Sheet');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+    },
     importExcelGrid: (formData) => api.post('/dpr/import-excel', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
     }),

@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { motion as Motion } from 'framer-motion';
 import {
     LayoutDashboard,
     CalendarCheck,
@@ -19,24 +20,38 @@ const MobileBottomNav = () => {
     const canAttendance = hasPermission('ATTENDANCE', 'can_view');
 
     const getNavLinkClass = ({ isActive }) =>
-        `flex flex-col items-center gap-0.5 py-1.5 px-2.5 rounded-xl text-[10px] font-medium transition-all duration-200 active:scale-90 ${
+        `relative flex flex-col items-center gap-0.5 py-1.5 px-2.5 rounded-xl text-[10px] font-medium transition-colors duration-200 active:scale-90 ${
             isActive
-                ? 'text-primary-700 font-bold bg-primary-50/90 shadow-2xs ring-1 ring-primary-100/80 -translate-y-0.5'
+                ? 'text-primary-700 font-bold'
                 : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'
         }`;
+
+    const renderNavContent = (icon, label, isActive) => (
+        <>
+            {isActive && (
+                <Motion.span
+                    layoutId="mobile-nav-pill"
+                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                    className="absolute inset-0 rounded-xl bg-primary-50/95 ring-1 ring-primary-200/80 shadow-2xs"
+                />
+            )}
+            <span className="relative z-10 flex flex-col items-center gap-0.5">
+                {icon}
+                <span>{label}</span>
+            </span>
+        </>
+    );
 
     if (isClient || !canAttendance) {
         return (
             <nav aria-label="Mobile quick navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 mobile-dock-glass border-t border-slate-200/80 pt-1.5 px-2 flex items-center justify-around shadow-[0_-6px_24px_-6px_rgba(15,23,42,0.1)] no-print">
                 <NavLink to="/dashboard" className={getNavLinkClass}>
-                    <LayoutDashboard size={19} />
-                    <span>Home</span>
+                    {({ isActive }) => renderNavContent(<LayoutDashboard size={19} />, 'Home', isActive)}
                 </NavLink>
 
                 {hasPermission('DPR', 'can_view') && (
                     <NavLink to="/dpr" className={getNavLinkClass}>
-                        <ClipboardList size={19} />
-                        <span>DPR</span>
+                        {({ isActive }) => renderNavContent(<ClipboardList size={19} />, 'DPR', isActive)}
                     </NavLink>
                 )}
 
@@ -58,14 +73,12 @@ const MobileBottomNav = () => {
 
                 {hasPermission('INVOICES', 'can_view') && (
                     <NavLink to="/invoices" className={getNavLinkClass}>
-                        <Receipt size={19} />
-                        <span>Invoices</span>
+                        {({ isActive }) => renderNavContent(<Receipt size={19} />, 'Invoices', isActive)}
                     </NavLink>
                 )}
 
                 <NavLink to="/profile" className={getNavLinkClass}>
-                    <User size={19} />
-                    <span>Profile</span>
+                    {({ isActive }) => renderNavContent(<User size={19} />, 'Profile', isActive)}
                 </NavLink>
             </nav>
         );
@@ -74,13 +87,11 @@ const MobileBottomNav = () => {
     return (
         <nav aria-label="Mobile quick navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 mobile-dock-glass border-t border-slate-200/80 pt-1.5 px-2 flex items-center justify-around shadow-[0_-6px_24px_-6px_rgba(15,23,42,0.1)] no-print">
             <NavLink to="/dashboard" className={getNavLinkClass}>
-                <LayoutDashboard size={19} />
-                <span>Home</span>
+                {({ isActive }) => renderNavContent(<LayoutDashboard size={19} />, 'Home', isActive)}
             </NavLink>
 
             <NavLink to="/attendance" className={getNavLinkClass}>
-                <CalendarCheck size={19} />
-                <span>Attendance</span>
+                {({ isActive }) => renderNavContent(<CalendarCheck size={19} />, 'Attendance', isActive)}
             </NavLink>
 
             <NavLink
@@ -101,25 +112,21 @@ const MobileBottomNav = () => {
 
             {hasPermission('LEAVES', 'can_view') ? (
                 <NavLink to="/leaves" className={getNavLinkClass}>
-                    <Briefcase size={19} />
-                    <span>Leaves</span>
+                    {({ isActive }) => renderNavContent(<Briefcase size={19} />, 'Leaves', isActive)}
                 </NavLink>
             ) : (
                 <NavLink to="/dpr" className={getNavLinkClass}>
-                    <ClipboardList size={19} />
-                    <span>DPR</span>
+                    {({ isActive }) => renderNavContent(<ClipboardList size={19} />, 'DPR', isActive)}
                 </NavLink>
             )}
 
             {hasPermission('PAYROLL', 'can_view') ? (
                 <NavLink to="/payroll" className={getNavLinkClass}>
-                    <IndianRupee size={19} />
-                    <span>Payslip</span>
+                    {({ isActive }) => renderNavContent(<IndianRupee size={19} />, 'Payslip', isActive)}
                 </NavLink>
             ) : (
                 <NavLink to="/profile" className={getNavLinkClass}>
-                    <User size={19} />
-                    <span>Profile</span>
+                    {({ isActive }) => renderNavContent(<User size={19} />, 'Profile', isActive)}
                 </NavLink>
             )}
         </nav>

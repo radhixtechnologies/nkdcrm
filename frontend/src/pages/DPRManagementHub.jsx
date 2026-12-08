@@ -5,7 +5,7 @@ import {
     Phone, Mail, MapPin, Users, Droplets, Activity, ExternalLink,
     Folder, FolderOpen, Calendar, Image as ImageIcon, FileSpreadsheet,
     ChevronRight, ChevronDown, Sparkles, UploadCloud, Eye, Lock, Unlock,
-    ShieldCheck, Copy, XCircle, Bell, MessageSquare, LayoutGrid, Table2
+    ShieldCheck, Copy, XCircle, Bell, MessageSquare, LayoutGrid, Table2, FileText
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import siteOperationsService from '../services/siteOperationsService';
@@ -121,7 +121,9 @@ const createEmptyDprForm = () => ({
     show_stoppers: [],
     manpower_data: DEFAULT_MANPOWER.map((m) => ({ ...m })),
     photos: [],
-    excel_grid: null
+    excel_grid: null,
+    attachments: [],
+    include_measurements: true
 });
 
 const createEmptyConcernForm = (siteId = '') => ({
@@ -220,6 +222,8 @@ const DPRManagementHub = () => {
     const [expandedSites, setExpandedSites] = useState({});
     const [expandedMonths, setExpandedMonths] = useState({});
     const [uploadingDprPhoto, setUploadingDprPhoto] = useState(false);
+    const [uploadingDprAttachment, setUploadingDprAttachment] = useState(false);
+    const [dprAttachmentCategory, setDprAttachmentCategory] = useState('TRACKER');
     const [showMasterDetails, setShowMasterDetails] = useState(false);
     const [dprViewMode, setDprViewMode] = useState('split'); // 'split' | 'table'
 
@@ -590,6 +594,41 @@ const DPRManagementHub = () => {
         });
     };
 
+    const handleDprAttachmentUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('sheet_category', dprAttachmentCategory);
+        if (editingDpr?.dpr_id) {
+            formData.append('dpr_id', String(editingDpr.dpr_id));
+        }
+        try {
+            setUploadingDprAttachment(true);
+            const res = await dprService.uploadAttachment(formData);
+            const saved = res.data?.data || res.data;
+            if (saved) {
+                setDprForm((prev) => ({
+                    ...prev,
+                    attachments: [...(prev.attachments || []), saved]
+                }));
+                toast.success(`Attached "${saved.file_name}" to DPR!`);
+            }
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to attach supporting sheet'));
+        } finally {
+            setUploadingDprAttachment(false);
+            e.target.value = '';
+        }
+    };
+
+    const handleRemoveDprAttachment = (idx) => {
+        setDprForm((prev) => ({
+            ...prev,
+            attachments: (prev.attachments || []).filter((_, i) => i !== idx)
+        }));
+    };
+
     const openEditDpr = (dpr, e) => {
         if (e) e.stopPropagation();
         if (!canUpdate || !dpr) return;
@@ -638,7 +677,9 @@ const DPRManagementHub = () => {
             photos: Array.isArray(dpr.photos) && dpr.photos.length > 0
                 ? dpr.photos.map((p) => ({ ...p }))
                 : [],
-            excel_grid: dpr.excel_grid || null
+            excel_grid: dpr.excel_grid || null,
+            attachments: Array.isArray(dpr.attachments) ? dpr.attachments.map((a) => ({ ...a })) : [],
+            include_measurements: dpr.include_measurements !== false
         });
         setShowDprModal(true);
     };
@@ -681,7 +722,9 @@ const DPRManagementHub = () => {
                         intimation_date: s.intimation_date || getIstToday()
                     })),
                 photos: (dprForm.photos || []).filter((p) => p.url),
-                excel_grid: dprForm.excel_grid || null
+                excel_grid: dprForm.excel_grid || null,
+                attachments: Array.isArray(dprForm.attachments) ? dprForm.attachments : [],
+                include_measurements: dprForm.include_measurements !== false
             };
             if (editingDpr) {
                 const res = await dprService.updateDpr(editingDpr.dpr_id, payload);
@@ -776,7 +819,9 @@ const DPRManagementHub = () => {
                 ? baseDpr.manpower_data.map((m) => ({ ...m }))
                 : DEFAULT_MANPOWER.map((m) => ({ ...m })),
             photos: [],
-            excel_grid: baseDpr.excel_grid || null
+            excel_grid: baseDpr.excel_grid || null,
+            attachments: [],
+            include_measurements: baseDpr.include_measurements !== false
         });
         toast.success(`Next-day DPR (${formatIstDate(targetDate)}) pre-filled from ${baseDpr.report_no}!`);
         setShowDprModal(true);
@@ -2409,15 +2454,83 @@ const DPRManagementHub = () => {
                                                 <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 font-bold text-xs text-slate-700 flex justify-between items-center">
                                                     <span className="flex items-center gap-2">
                                                         <FileSpreadsheet size={15} className="text-emerald-600" />
-                                                        Custom Site Work Breakdown Table ({selectedDprForView.excel_grid.columns.length} cols × {selectedDprForView.excel_grid.rows?.length || 0} rows)
+                                                        Custom Tracker / Work Breakdown Table ({selectedDprForView.excel_grid.columns.length} cols × {selectedDprForView.excel_grid.rows?.length || 0} rows)
                                                     </span>
-                                                    <span className="text-[11px] text-slate-500">Auto-embedded in Excel & PDF downloads</span>
+                                                    <span className="text-[11px] text-emerald-700 font-semibold">Included in Excel &amp; PDF downloads</span>
                                                 </div>
                                                 <div className="p-3">
                                                     <DprExcelGrid
                                                         value={selectedDprForView.excel_grid}
                                                         readOnly={true}
                                                     />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Attached Supporting Tracker / Measurement Files & M-Book Bundle Status */}
+                                        {((Array.isArray(selectedDprForView.attachments) && selectedDprForView.attachments.length > 0) || selectedDprForView.include_measurements !== false) && (
+                                            <div className="border border-sky-200 rounded-xl overflow-hidden bg-white">
+                                                <div className="bg-sky-50/70 px-4 py-2.5 border-b border-sky-200 font-bold text-xs text-sky-900 flex flex-wrap justify-between items-center gap-2">
+                                                    <span className="flex items-center gap-2">
+                                                        <FileText size={15} className="text-sky-600" />
+                                                        Bundled Tracker &amp; Measurement Sheets ({Array.isArray(selectedDprForView.attachments) ? selectedDprForView.attachments.length : 0} Files)
+                                                    </span>
+                                                    {selectedDprForView.include_measurements !== false && (
+                                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                            + Site M-Book Measurements Auto-Included
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="p-3.5 space-y-2">
+                                                    {Array.isArray(selectedDprForView.attachments) && selectedDprForView.attachments.length > 0 ? (
+                                                        selectedDprForView.attachments.map((att, aIdx) => {
+                                                            const canInlinePreview = /\.(pdf|png|jpg|jpeg|webp)$/i.test(att.file_name || '');
+                                                            return (
+                                                                <div key={att.attachment_id || aIdx} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
+                                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                                        <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                                                                            {/\.(xlsx|xls|csv)$/i.test(att.file_name || '')
+                                                                                ? <FileSpreadsheet size={15} className="text-emerald-600" />
+                                                                                : <FileText size={15} className="text-sky-600" />}
+                                                                        </div>
+                                                                        <div className="min-w-0">
+                                                                            <p className="font-bold text-slate-800 truncate">{att.file_name || att.title}</p>
+                                                                            <p className="text-[10px] text-slate-500">
+                                                                                <span className="font-semibold text-sky-700">{att.sheet_category || 'TRACKER'}</span>
+                                                                                {att.file_size ? ` • ${Math.max(1, Math.round(att.file_size / 1024))} KB` : ''}
+                                                                                {/\.(xlsx|xls|csv)$/i.test(att.file_name || '') && ' • Merged in Excel/PDF Export'}
+                                                                            </p>
+                                                                        </div>
+                                                                    </div>
+                                                                    {att.attachment_id && (
+                                                                        <div className="flex items-center gap-1.5 shrink-0">
+                                                                            {canInlinePreview && (
+                                                                                <a
+                                                                                    href={dprService.getAttachmentUrl(att.attachment_id, 'inline')}
+                                                                                    target="_blank"
+                                                                                    rel="noreferrer"
+                                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-sky-400 text-slate-700 hover:text-sky-700 font-bold text-[11px]"
+                                                                                >
+                                                                                    <Eye size={12} /> View
+                                                                                </a>
+                                                                            )}
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => dprService.downloadAttachment(att.attachment_id, att.file_name)}
+                                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] cursor-pointer"
+                                                                            >
+                                                                                <Download size={12} /> Download
+                                                                            </button>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })
+                                                    ) : (
+                                                        <p className="text-xs text-slate-500">
+                                                            Site Measurement Sheet (M-Book) records up to {formatIstDate(selectedDprForView.report_date)} are automatically bundled inside Excel &amp; PDF exports.
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}
@@ -3696,22 +3809,112 @@ const DPRManagementHub = () => {
 
                                 {/* Dynamic Interactive Excel Spreadsheet */}
                                 <div className="space-y-3 pt-3 border-t border-slate-200">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
                                             <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                                                 <FileSpreadsheet size={16} className="text-emerald-600" />
-                                                Interactive Site Spreadsheet / Excel Sheet (Dynamic Rows & Columns)
+                                                Interactive Tracker / Measurement Sheet (Dynamic Grid)
                                             </label>
                                             <p className="text-[11px] text-slate-500 mt-0.5">
-                                                Add custom columns, add rows, or import an Excel file (.xlsx). Automatically included in Excel & PDF downloads.
+                                                Pick a Tracker/Measurement preset, customize columns, or import `.xlsx`/`.csv`. Automatically exported inside Excel (Sheet 2) &amp; PDF Annexure!
                                             </p>
                                         </div>
+                                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 bg-emerald-50/70 border border-emerald-200 px-3 py-1.5 rounded-xl cursor-pointer select-none">
+                                            <input
+                                                type="checkbox"
+                                                checked={dprForm.include_measurements !== false}
+                                                onChange={(e) => setDprForm((p) => ({ ...p, include_measurements: e.target.checked }))}
+                                                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                            />
+                                            Auto-bundle Site M-Book Measurements
+                                        </label>
                                     </div>
                                     <DprExcelGrid
                                         value={dprForm.excel_grid}
                                         onChange={(newGrid) => setDprForm((p) => ({ ...p, excel_grid: newGrid }))}
                                         readOnly={false}
                                     />
+                                </div>
+
+                                {/* Supporting Excel / PDF Tracker & Measurement File Attachments */}
+                                <div className="space-y-3 pt-3 border-t border-slate-200">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                                <FileText size={15} className="text-sky-600" />
+                                                Attach Extra Tracker / Measurement Files (.xlsx, .xls, .csv, .pdf) ({(dprForm.attachments || []).length})
+                                            </label>
+                                            <p className="text-[11px] text-slate-500 mt-0.5">
+                                                Uploaded Excel workbooks automatically merge as extra tabs inside DPR Excel &amp; PDF exports!
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <select
+                                                value={dprAttachmentCategory}
+                                                onChange={(e) => setDprAttachmentCategory(e.target.value)}
+                                                className="text-xs font-semibold border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white text-slate-700"
+                                            >
+                                                <option value="TRACKER">Tracker Sheet</option>
+                                                <option value="MEASUREMENT">Measurement Sheet</option>
+                                                <option value="BOQ">BOQ / Schedule</option>
+                                                <option value="OTHER">Other Supporting File</option>
+                                            </select>
+                                            <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs cursor-pointer ${uploadingDprAttachment ? 'opacity-50 pointer-events-none' : ''}`}>
+                                                <UploadCloud size={14} />
+                                                {uploadingDprAttachment ? 'Uploading...' : 'Attach File'}
+                                                <input
+                                                    type="file"
+                                                    accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                                                    onChange={handleDprAttachmentUpload}
+                                                    className="hidden"
+                                                    disabled={uploadingDprAttachment}
+                                                />
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    {Array.isArray(dprForm.attachments) && dprForm.attachments.length > 0 ? (
+                                        <div className="space-y-2">
+                                            {dprForm.attachments.map((att, aIdx) => (
+                                                <div key={att.attachment_id || aIdx} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        {/\.(xlsx|xls|csv)$/i.test(att.file_name || '')
+                                                            ? <FileSpreadsheet size={16} className="text-emerald-600 shrink-0" />
+                                                            : <FileText size={16} className="text-sky-600 shrink-0" />}
+                                                        <div className="min-w-0">
+                                                            <p className="font-bold text-slate-800 truncate">{att.file_name || att.title}</p>
+                                                            <p className="text-[10px] text-slate-500">
+                                                                {att.sheet_category || 'TRACKER'} • {att.file_size ? `${Math.max(1, Math.round(att.file_size / 1024))} KB` : 'Stored'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                        {att.attachment_id && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => dprService.downloadAttachment(att.attachment_id, att.file_name)}
+                                                                className="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:text-sky-700 font-semibold text-[11px] cursor-pointer"
+                                                            >
+                                                                Download
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveDprAttachment(aIdx)}
+                                                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                                                            title="Remove Attachment"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="p-3.5 border border-dashed border-slate-300 rounded-xl text-center text-xs text-slate-400">
+                                            No supporting sheet files attached. Attach `.xlsx` or `.pdf` tracker/measurement files if you want them stored &amp; bundled with this DPR.
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Site Progress Photos & Visual Evidence Upload */}

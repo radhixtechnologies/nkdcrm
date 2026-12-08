@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { motion as Motion } from 'framer-motion';
 import {
     Users, UserCheck, DollarSign, Calendar,
     Building2, Plus, ArrowRight,
@@ -7,7 +9,6 @@ import {
     ClipboardList, Boxes, ShieldCheck, RotateCcw, Activity,
     Zap, Printer
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import EmployeeDashboard from './EmployeeDashboard';
 import dashboardService from '../services/dashboardService';
@@ -20,6 +21,7 @@ import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import EpcMilestonePipeline from '../components/dashboard/EpcMilestonePipeline';
 import SiteWeatherSafetyWidget from '../components/dashboard/SiteWeatherSafetyWidget';
 import SiteSafetyCommandBoard from '../components/dashboard/SiteSafetyCommandBoard';
+import { AnimatedNumber } from '../components/ui/SaaSPrimitives';
 import toast from 'react-hot-toast';
 
 const formatCurrency = (num) => {
@@ -30,10 +32,15 @@ const formatCurrency = (num) => {
     }).format(Number(num) || 0);
 };
 
-const StatCard = ({ title, value, badge, icon, color, bg, link, linkText, loading }) => {
+const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, icon, color, bg, link, linkText, loading, delay = 0 }) => {
     const IconComponent = icon;
     return (
-    <div className={`enterprise-card p-4 sm:p-5 flex flex-col justify-between group ${link ? 'card-glow-border' : 'cursor-default'}`}>
+    <Motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, delay, ease: [0.16, 1, 0.3, 1] }}
+        className={`enterprise-card p-4 sm:p-5 flex flex-col justify-between group ${link ? 'card-glow-border' : 'cursor-default'}`}
+    >
         <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
                 <div className="flex items-center gap-1.5 mb-1.5">
@@ -43,7 +50,13 @@ const StatCard = ({ title, value, badge, icon, color, bg, link, linkText, loadin
                 {loading ? (
                     <div className="shimmer-skeleton h-7 w-24 rounded-lg mt-1" />
                 ) : (
-                    <p className="text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">{value}</p>
+                    <p className="text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">
+                        {numericValue !== undefined ? (
+                            <AnimatedNumber value={numericValue} format={valueFormat} />
+                        ) : (
+                            value
+                        )}
+                    </p>
                 )}
             </div>
             <div className={`rounded-xl p-2.5 ${bg} ${color} shrink-0 group-hover:scale-110 group-hover:shadow-md transition-all duration-300 ring-1 ring-black/5 shadow-2xs`}>
@@ -61,7 +74,7 @@ const StatCard = ({ title, value, badge, icon, color, bg, link, linkText, loadin
                 </Link>
             )}
         </div>
-    </div>
+    </Motion.div>
     );
 };
 
@@ -92,7 +105,7 @@ const ClientDashboard = () => {
 
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+            <div className="relative overflow-hidden rounded-3xl saas-hero-banner text-white p-5 sm:p-7 animate-slide-down">
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
                 <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-50" />
                 <div className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
@@ -179,8 +192,9 @@ const ClientDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 <StatCard
                     title="Active Project Sites"
-                    value={stats?.totalSites ?? 0}
+                    numericValue={stats?.totalSites ?? 0}
                     loading={loading}
+                    delay={0.02}
                     badge="Monitored Locations"
                     icon={Building2}
                     color="text-blue-600"
@@ -188,8 +202,9 @@ const ClientDashboard = () => {
                 />
                 <StatCard
                     title="Daily Progress Reports"
-                    value={stats?.totalDprs ?? 0}
+                    numericValue={stats?.totalDprs ?? 0}
                     loading={loading}
+                    delay={0.07}
                     badge="Site Field Logs"
                     icon={ClipboardList}
                     color="text-emerald-600"
@@ -201,6 +216,7 @@ const ClientDashboard = () => {
                     title="GTPL Materials"
                     value={`${stats?.procurementDelivered ?? 0} / ${stats?.procurementTotal ?? 0}`}
                     loading={loading}
+                    delay={0.12}
                     badge="Delivered at Site"
                     icon={Boxes}
                     color="text-indigo-600"
@@ -210,8 +226,10 @@ const ClientDashboard = () => {
                 />
                 <StatCard
                     title="Pending Billing"
-                    value={formatCurrency(stats?.invoiceStats?.pending_amount)}
+                    numericValue={stats?.invoiceStats?.pending_amount ?? 0}
+                    valueFormat="currency"
                     loading={loading}
+                    delay={0.17}
                     badge={`${formatCurrency(stats?.invoiceStats?.overdue_amount)} overdue`}
                     icon={Receipt}
                     color="text-amber-600"
@@ -273,8 +291,8 @@ const ClientDashboard = () => {
                             <span>Payment Settlement Rate</span>
                             <span>{collectionPct}%</span>
                         </div>
-                        <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${collectionPct}%` }} />
+                        <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full progress-bar-fill" style={{ width: `${collectionPct}%` }} />
                         </div>
                     </div>
                 </div>
@@ -370,7 +388,7 @@ const AdminDashboard = () => {
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
             {/* Executive Command Hero Banner */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+            <div className="relative overflow-hidden rounded-3xl saas-hero-banner text-white p-5 sm:p-7 animate-slide-down">
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
                 <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-50" />
                 <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
@@ -483,8 +501,9 @@ const AdminDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 <StatCard
                     title="Active Employees"
-                    value={stats?.totalEmployees ?? 0}
+                    numericValue={stats?.totalEmployees ?? 0}
                     loading={loading}
+                    delay={0.02}
                     badge={`${stats?.totalSites ?? 0} Active Sites`}
                     icon={Users}
                     color="text-blue-600"
@@ -495,8 +514,9 @@ const AdminDashboard = () => {
 
                 <StatCard
                     title="Present Today"
-                    value={stats?.presentToday ?? 0}
+                    numericValue={stats?.presentToday ?? 0}
                     loading={loading}
+                    delay={0.07}
                     badge={`${stats?.attendanceRate ?? 0}% Turnout Rate`}
                     icon={UserCheck}
                     color="text-emerald-600"
@@ -507,8 +527,9 @@ const AdminDashboard = () => {
 
                 <StatCard
                     title="Pending Approvals"
-                    value={(stats?.pendingLeaves ?? 0) + (stats?.pendingClaims ?? 0)}
+                    numericValue={(stats?.pendingLeaves ?? 0) + (stats?.pendingClaims ?? 0)}
                     loading={loading}
+                    delay={0.12}
                     badge={`${stats?.pendingLeaves ?? 0} Leaves, ${stats?.pendingClaims ?? 0} Claims`}
                     icon={Calendar}
                     color="text-amber-600"
@@ -519,8 +540,10 @@ const AdminDashboard = () => {
 
                 <StatCard
                     title="Monthly Payroll"
-                    value={formatCurrency(stats?.latestPayroll?.amount)}
+                    numericValue={stats?.latestPayroll?.amount ?? 0}
+                    valueFormat="currency"
                     loading={loading}
+                    delay={0.17}
                     badge={stats?.latestPayroll ? `Month ${stats.latestPayroll.month}/${stats.latestPayroll.year}` : 'Latest Batch'}
                     icon={DollarSign}
                     color="text-indigo-600"
@@ -562,7 +585,14 @@ const AdminDashboard = () => {
                         </div>
 
                         <div className="space-y-3">
-                            {(!stats?.complianceAlerts?.alerts || stats.complianceAlerts.alerts.length === 0) ? (
+                            {loading ? (
+                                Array.from({ length: 3 }).map((_, i) => (
+                                    <div key={i} className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 space-y-2">
+                                        <div className="shimmer-skeleton h-3.5 w-44 rounded" />
+                                        <div className="shimmer-skeleton h-3 w-64 max-w-full rounded" />
+                                    </div>
+                                ))
+                            ) : (!stats?.complianceAlerts?.alerts || stats.complianceAlerts.alerts.length === 0) ? (
                                 <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-100 flex items-center gap-3 text-xs text-emerald-800">
                                     <CheckCircle size={18} className="text-emerald-600 shrink-0" />
                                     <span>All statutory filing deadlines & employee records are up to date.</span>
@@ -658,9 +688,9 @@ const AdminDashboard = () => {
                                         : 0}%
                                 </span>
                             </div>
-                            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
                                 <div
-                                    className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full progress-bar-fill"
                                     style={{
                                         width: `${stats?.invoiceStats?.total_invoiced > 0
                                             ? Math.min(100, Math.round((Number(stats.invoiceStats.total_received) / Number(stats.invoiceStats.total_invoiced)) * 100))
@@ -751,7 +781,20 @@ const AdminDashboard = () => {
                     </div>
 
                     <div className="divide-y divide-slate-100">
-                        {(!charts?.recentActivity || charts.recentActivity.length === 0) ? (
+                        {loading ? (
+                            Array.from({ length: 4 }).map((_, idx) => (
+                                <div key={idx} className="py-3 flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="shimmer-skeleton w-8 h-8 rounded-full shrink-0" />
+                                        <div className="space-y-1.5">
+                                            <div className="shimmer-skeleton h-3 w-28 rounded" />
+                                            <div className="shimmer-skeleton h-2.5 w-16 rounded" />
+                                        </div>
+                                    </div>
+                                    <div className="shimmer-skeleton h-5 w-16 rounded" />
+                                </div>
+                            ))
+                        ) : (!charts?.recentActivity || charts.recentActivity.length === 0) ? (
                             <div className="py-12 text-center text-xs text-slate-400">
                                 No check-in records logged yet today.
                             </div>
@@ -824,7 +867,9 @@ const AdminDashboard = () => {
                         <div className="bg-white/10 rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
                             <div>
                                 <p className="text-[11px] text-slate-300 font-medium uppercase">Today's Recorded Actions</p>
-                                <p className="text-2xl font-black text-white mt-0.5 tabular-nums">{auditStats.todayCount ?? 0}</p>
+                                <p className="text-2xl font-black text-white mt-0.5 tabular-nums">
+                                    <AnimatedNumber value={auditStats.todayCount ?? 0} />
+                                </p>
                             </div>
                             <Activity size={24} className="text-emerald-400 opacity-80" />
                         </div>
@@ -832,7 +877,9 @@ const AdminDashboard = () => {
                         <div className="bg-white/10 rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
                             <div>
                                 <p className="text-[11px] text-slate-300 font-medium uppercase">Recycle Bin Items (Protected)</p>
-                                <p className="text-2xl font-black text-rose-300 mt-0.5 tabular-nums">{binStats.activeTrashCount ?? 0}</p>
+                                <p className="text-2xl font-black text-rose-300 mt-0.5 tabular-nums">
+                                    <AnimatedNumber value={binStats.activeTrashCount ?? 0} />
+                                </p>
                             </div>
                             <RotateCcw size={24} className="text-rose-400 opacity-80" />
                         </div>

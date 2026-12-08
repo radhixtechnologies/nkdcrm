@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import {
     Users,
@@ -29,6 +30,7 @@ import {
 const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
     const { user, hasPermission } = useAuth();
     const [clickEffect, setClickEffect] = useState(null);
+    const [hoveredTip, setHoveredTip] = useState(null);
     const clickTimerRef = useRef(null);
     const clickSeqRef = useRef(0);
 
@@ -37,6 +39,10 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
             if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
         };
     }, []);
+
+    useEffect(() => {
+        if (isOpen) setHoveredTip(null);
+    }, [isOpen]);
 
     const handleNavClick = (event, path) => {
         const rect = event.currentTarget.getBoundingClientRect();
@@ -118,17 +124,23 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
     return (
         <>
             {/* Mobile Backdrop Overlay */}
-            {mobileOpen && (
-                <div
-                    onClick={closeMobileSidebar}
-                    className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[45] md:hidden transition-opacity"
-                />
-            )}
+            <AnimatePresence>
+                {mobileOpen && (
+                    <Motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                        onClick={closeMobileSidebar}
+                        className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-[45] md:hidden"
+                    />
+                )}
+            </AnimatePresence>
 
             <aside
                 className={`
-                    fixed inset-y-0 left-0 z-50 h-full border-r border-slate-200/80 bg-white/95 backdrop-blur-md flex flex-col
-                    transition-all duration-300 ease-in-out shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)]
+                    fixed inset-y-0 left-0 z-50 h-full border-r border-slate-200/85 bg-white/95 backdrop-blur-xl flex flex-col
+                    transition-[width,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-[4px_0_24px_-14px_rgba(15,23,42,0.08)]
                     ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}
                     md:translate-x-0 md:sticky md:top-0 md:h-full md:shrink-0
                     ${isOpen ? 'w-64' : 'w-64 md:w-20'}
@@ -137,25 +149,30 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                 {/* Desktop Toggle Button */}
                 <button
                     onClick={toggleSidebar}
-                    className="hidden md:flex absolute -right-3 top-20 bg-white border border-slate-200 text-slate-500 rounded-full p-1.5 hover:text-primary-600 hover:border-primary-300 hover:scale-110 active:scale-95 shadow-md transition-all z-50 items-center justify-center cursor-pointer"
+                    className="hidden md:flex absolute -right-3 top-20 bg-white border border-slate-200 text-slate-500 rounded-full p-1.5 hover:text-primary-600 hover:border-primary-300 hover:scale-110 active:scale-95 shadow-sm transition-all z-50 items-center justify-center cursor-pointer"
                     aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
                 >
                     {isOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
                 </button>
 
                 {/* Sidebar Header */}
-                <div className={`flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-5 transition-all duration-300 ${!isOpen && 'md:justify-center md:px-0'}`}>
+                <div className={`flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-4.5 transition-all duration-300 ${!isOpen && 'md:justify-center md:px-0'}`}>
                     {isOpen ? (
                         <div className="flex items-center gap-2.5 overflow-hidden group/brand cursor-default">
-                            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 flex items-center justify-center text-white font-black text-sm shadow-sm shadow-primary-500/30 group-hover/brand:scale-105 transition-transform">N</div>
-                            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight whitespace-nowrap overflow-hidden">
-                                NKD <span className="text-primary-600">CRM</span>
-                            </h1>
+                            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 flex items-center justify-center text-white font-black text-sm shadow-sm shadow-primary-500/30 group-hover/brand:scale-105 transition-transform ring-1 ring-white/25">N</div>
+                            <div className="min-w-0 leading-tight">
+                                <h1 className="text-base font-extrabold text-slate-900 tracking-tight whitespace-nowrap overflow-hidden">
+                                    NKD <span className="text-primary-600">CRM</span>
+                                </h1>
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">EPC Command Suite</p>
+                            </div>
                         </div>
                     ) : (
                         <>
-                            <div className="hidden md:flex w-9 h-9 bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 rounded-xl items-center justify-center text-white font-black text-base shadow-sm shadow-primary-500/30 hover:scale-105 transition-transform">N</div>
-                            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight whitespace-nowrap md:hidden">NKD <span className="text-primary-600">CRM</span></h1>
+                            <div className="hidden md:flex w-9 h-9 bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 rounded-xl items-center justify-center text-white font-black text-base shadow-sm shadow-primary-500/30 hover:scale-105 transition-transform ring-1 ring-white/25">N</div>
+                            <div className="md:hidden">
+                                <h1 className="text-lg font-extrabold text-slate-900 tracking-tight whitespace-nowrap">NKD <span className="text-primary-600">CRM</span></h1>
+                            </div>
                         </>
                     )}
 
@@ -187,16 +204,35 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                         key={item.path}
                                         to={item.path}
                                         onClick={(e) => handleNavClick(e, item.path)}
+                                        onMouseEnter={(e) => {
+                                            if (!isOpen) {
+                                                const rect = e.currentTarget.getBoundingClientRect();
+                                                setHoveredTip({
+                                                    title: item.title,
+                                                    badge: item.badge,
+                                                    top: rect.top + rect.height / 2,
+                                                    left: rect.right + 12
+                                                });
+                                            }
+                                        }}
+                                        onMouseLeave={() => setHoveredTip(null)}
                                         className={({ isActive }) =>
-                                            `group relative overflow-hidden flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 whitespace-nowrap select-none active:scale-[0.96] ${isActive
-                                                ? 'bg-gradient-to-r from-primary-50 via-sky-50/85 to-indigo-50/35 text-primary-700 sidebar-active-glow ring-1 ring-primary-200/80 font-bold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:bg-gradient-to-b before:from-primary-500 before:to-indigo-600 before:rounded-r-full'
-                                                : 'text-slate-600 hover:bg-slate-50/95 hover:text-slate-900 hover:translate-x-1 hover:shadow-2xs'
-                                            } ${isJustClicked ? 'sidebar-clicked' : ''} ${!isOpen && 'md:justify-center md:px-0 md:hover:translate-x-0 md:hover:scale-105'}`
+                                            `group relative overflow-hidden flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-200 whitespace-nowrap select-none active:scale-[0.97] ${isActive
+                                                ? 'text-primary-800 font-bold'
+                                                : 'text-slate-600 hover:bg-slate-50/95 hover:text-slate-900'
+                                            } ${isJustClicked ? 'sidebar-clicked' : ''} ${!isOpen && 'md:justify-center md:px-0'}`
                                         }
-                                        title={!isOpen ? item.title : ''}
+                                        aria-label={item.title}
                                     >
                                         {({ isActive }) => (
                                             <>
+                                                {isActive && (
+                                                    <Motion.span
+                                                        layoutId="sidebar-active-pill"
+                                                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                                                        className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary-50/95 via-sky-50/85 to-indigo-50/45 ring-1 ring-primary-200/80 sidebar-active-glow before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:bg-gradient-to-b before:from-primary-500 before:to-indigo-600 before:rounded-r-full"
+                                                    />
+                                                )}
                                                 {isJustClicked && (
                                                     <>
                                                         <span
@@ -213,7 +249,7 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                                 <div className={`sidebar-icon-box min-w-[20px] shrink-0 transition-transform duration-200 group-hover:scale-110 relative z-10 ${isActive ? 'text-primary-600' : 'text-slate-400 group-hover:text-primary-600'}`}>
                                                     {item.icon}
                                                 </div>
-                                                <span className={`relative z-10 transition-opacity duration-200 truncate flex-1 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
+                                                <span className={`relative z-10 transition-all duration-200 truncate flex-1 group-hover:translate-x-0.5 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
                                                     {item.title}
                                                 </span>
                                                 {item.badge && isOpen ? (
@@ -237,6 +273,27 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                         </div>
                     ))}
                 </nav>
+
+                {/* Instant Floating Tooltip for Collapsed Desktop Sidebar */}
+                <AnimatePresence>
+                    {!isOpen && hoveredTip && (
+                        <Motion.div
+                            initial={{ opacity: 0, x: -6, scale: 0.96 }}
+                            animate={{ opacity: 1, x: 0, scale: 1 }}
+                            exit={{ opacity: 0, x: -4, scale: 0.96 }}
+                            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                            style={{ top: hoveredTip.top, left: hoveredTip.left }}
+                            className="hidden md:flex fixed -translate-y-1/2 z-[75] pointer-events-none items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/95 text-white text-xs font-bold shadow-xl border border-slate-700/80 backdrop-blur-md whitespace-nowrap"
+                        >
+                            <span>{hoveredTip.title}</span>
+                            {hoveredTip.badge && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-semibold text-sky-200">
+                                    {hoveredTip.badge}
+                                </span>
+                            )}
+                        </Motion.div>
+                    )}
+                </AnimatePresence>
 
                 <div className={`shrink-0 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-400 transition-all duration-300 ${isOpen ? 'opacity-100' : 'md:hidden opacity-100'}`}>
                     <div className="flex items-center justify-between gap-2">

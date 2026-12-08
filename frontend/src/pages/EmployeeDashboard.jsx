@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import AttendanceWidget from '../components/AttendanceWidget';
 import leaveService from '../services/leaveService';
 import payrollService from '../services/payrollService';
+import { AnimatedNumber } from '../components/ui/SaaSPrimitives';
 import {
     Calendar, DollarSign, Briefcase,
     ChevronRight, Bell, User, Sparkles, Clock
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
 const HOLIDAY_CALENDAR = [
     { name: 'Republic Day', date: '2026-01-26', type: 'National' },
@@ -136,7 +138,7 @@ const EmployeeDashboard = () => {
     return (
         <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
             {/* Personalized Executive Employee Hero Banner */}
-            <div className="relative rounded-3xl bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80 animate-slide-down">
+            <div className="relative rounded-3xl saas-hero-banner text-white p-5 sm:p-7 animate-slide-down">
                 <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
                     <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/45 to-transparent" />
                     <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-50" />
@@ -181,26 +183,34 @@ const EmployeeDashboard = () => {
                                     <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-slate-900 status-dot-pulse" />
                                 )}
                             </button>
-                            {notifOpen && (
-                                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-3rem)] bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40 text-xs space-y-2.5 text-slate-800 animate-scale-in">
-                                    <p className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                                        <Sparkles size={13} className="text-primary-600" /> Quick Summary
-                                    </p>
-                                    <div className="p-2.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-100">
-                                        <span className="font-semibold">Paid Leave Balance:</span> {leaveBalance.remaining} / {leaveBalance.total} days remaining
-                                    </div>
-                                    {latestPayslip && (
-                                        <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-100">
-                                            <span className="font-semibold">Latest Payslip:</span> {months[(latestPayslip.month || 1) - 1]} {latestPayslip.year} (₹{(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')})
+                            <AnimatePresence>
+                                {notifOpen && (
+                                    <Motion.div
+                                        initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                                        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                                        className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-3rem)] bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40 text-xs space-y-2.5 text-slate-800 origin-top-right"
+                                    >
+                                        <p className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                                            <Sparkles size={13} className="text-primary-600" /> Quick Summary
+                                        </p>
+                                        <div className="p-2.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-100">
+                                            <span className="font-semibold">Paid Leave Balance:</span> {leaveBalance.remaining} / {leaveBalance.total} days remaining
                                         </div>
-                                    )}
-                                    {holidays[0] && (
-                                        <div className="p-2.5 rounded-xl bg-blue-50 text-blue-900 border border-blue-100">
-                                            <span className="font-semibold">Next Holiday:</span> {holidays[0].name} ({holidays[0].date})
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                                        {latestPayslip && (
+                                            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-100">
+                                                <span className="font-semibold">Latest Payslip:</span> {months[(latestPayslip.month || 1) - 1]} {latestPayslip.year} (₹{(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')})
+                                            </div>
+                                        )}
+                                        {holidays[0] && (
+                                            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-900 border border-blue-100">
+                                                <span className="font-semibold">Next Holiday:</span> {holidays[0].name} ({holidays[0].date})
+                                            </div>
+                                        )}
+                                    </Motion.div>
+                                )}
+                            </AnimatePresence>
                         </div>
                         <Link
                             to="/profile"
@@ -229,7 +239,9 @@ const EmployeeDashboard = () => {
                             <div className="flex justify-between items-start gap-2">
                                 <div className="min-w-0">
                                     <p className="text-slate-500 font-bold text-[11px] uppercase tracking-wider">Leave Balance</p>
-                                    <h3 className="text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{leaveBalance.remaining}</h3>
+                                    <h3 className="text-3xl font-black text-slate-900 mt-1.5 tabular-nums">
+                                        {Number.isInteger(leaveBalance.remaining) ? <AnimatedNumber value={leaveBalance.remaining} /> : leaveBalance.remaining}
+                                    </h3>
                                     <p className="text-xs text-slate-400 mt-0.5">of {leaveBalance.total || 0} Paid Days</p>
                                 </div>
                                 <div className="p-3 bg-orange-50 text-orange-600 border border-orange-100 rounded-xl group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white transition-all duration-200 shrink-0">
@@ -258,7 +270,7 @@ const EmployeeDashboard = () => {
                                 {latestPayslip ? (
                                     <>
                                         <h3 className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums truncate">
-                                            ₹ {(Number(latestPayslip.net_salary) || 0).toLocaleString('en-IN')}
+                                            <AnimatedNumber value={Number(latestPayslip.net_salary) || 0} format="currency" />
                                         </h3>
                                         <p className="text-xs text-emerald-600 font-semibold mt-1">
                                             {months[(Number(latestPayslip.month) || 1) - 1]} {latestPayslip.year} • {latestPayslip.payment_status || 'Processed'}

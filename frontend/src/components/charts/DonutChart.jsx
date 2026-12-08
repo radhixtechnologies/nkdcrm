@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion as Motion } from 'framer-motion';
 
 const PALETTE = [
     '#4f46e5', // Indigo
@@ -62,18 +63,21 @@ const DonutChart = ({ data = [], size = 200, title = 'Total', subtitle = '' }) =
 
                     {/* Colored Slices */}
                     {slices.map((slice, idx) => (
-                        <circle
+                        <Motion.circle
                             key={idx}
                             cx={center}
                             cy={center}
                             r={radius}
                             fill="transparent"
                             stroke={slice.color}
-                            strokeWidth={hoveredIdx === idx ? strokeWidth + 4 : strokeWidth}
+                            strokeWidth={hoveredIdx === idx ? strokeWidth + 5 : strokeWidth}
                             strokeDasharray={slice.strokeDasharray}
                             strokeDashoffset={slice.strokeDashoffset}
                             strokeLinecap="butt"
-                            className="transition-all duration-200 cursor-pointer"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.35, delay: idx * 0.05 }}
+                            className="transition-[stroke-width] duration-200 cursor-pointer"
                             onMouseEnter={() => setHoveredIdx(idx)}
                             onMouseLeave={() => setHoveredIdx(null)}
                         />

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { MotionConfig, motion as Motion } from 'framer-motion';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import AIChatbotWidget from '../ai/AIChatbotWidget';
@@ -8,10 +9,16 @@ import GlobalSearchModal from '../search/GlobalSearchModal';
 
 const MainLayout = () => {
     const location = useLocation();
-    const routeKey = location.pathname.split('/')[1] || 'root';
+    const mainScrollRef = useRef(null);
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+
+    useEffect(() => {
+        if (mainScrollRef.current) {
+            mainScrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
+        }
+    }, [location.pathname]);
 
     useEffect(() => {
         const handleKeyDown = (e) => {
@@ -26,31 +33,41 @@ const MainLayout = () => {
     }, []);
 
     return (
-        <div className="fixed inset-0 flex h-full w-full overflow-hidden bg-slate-50 text-slate-900 font-sans">
-            <Sidebar
-                isOpen={sidebarOpen}
-                toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-                mobileOpen={mobileOpen}
-                closeMobileSidebar={() => setMobileOpen(false)}
-            />
-            <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
-                <Header
-                    toggleMobileSidebar={() => setMobileOpen(!mobileOpen)}
-                    onOpenSearch={() => setSearchOpen(true)}
+        <MotionConfig reducedMotion="user">
+            <div className="fixed inset-0 flex h-full w-full overflow-hidden bg-slate-50 text-slate-900 font-sans">
+                <Sidebar
+                    isOpen={sidebarOpen}
+                    toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+                    mobileOpen={mobileOpen}
+                    closeMobileSidebar={() => setMobileOpen(false)}
                 />
-                <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-7 lg:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg">
-                    <div key={routeKey} className="animate-fade-in">
-                        <Outlet />
-                    </div>
-                </main>
+                <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
+                    <Header
+                        toggleMobileSidebar={() => setMobileOpen(!mobileOpen)}
+                        onOpenSearch={() => setSearchOpen(true)}
+                    />
+                    <main
+                        ref={mainScrollRef}
+                        className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-7 lg:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg"
+                    >
+                        <Motion.div
+                            key={location.pathname}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                            <Outlet />
+                        </Motion.div>
+                    </main>
+                </div>
+                {/* Global Search & Command Palette Modal */}
+                <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+                {/* Global AI Assistant Floating Widget */}
+                <AIChatbotWidget />
+                {/* Mobile Bottom Navigation Bar for Smart Phones */}
+                <MobileBottomNav />
             </div>
-            {/* Global Search & Command Palette Modal */}
-            <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
-            {/* Global AI Assistant Floating Widget */}
-            <AIChatbotWidget />
-            {/* Mobile Bottom Navigation Bar for Smart Phones */}
-            <MobileBottomNav />
-        </div>
+        </MotionConfig>
     );
 };
 

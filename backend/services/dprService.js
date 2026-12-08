@@ -1,12 +1,35 @@
 const { pool } = require('../config/database');
 const PDFDocument = require('pdfkit');
 const ExcelJS = require('exceljs');
+const XLSX = require('xlsx');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { checkUserPermission } = require('../middleware/auth');
 const dprLockService = require('./dprLockService');
 const dprNotificationService = require('./dprNotificationService');
 const auditService = require('./auditService');
+
+const DPR_ATTACHMENT_DIR = path.resolve(__dirname, '..', 'uploads', 'dpr_sheets');
+
+const normalizeAttachments = (raw) => {
+    let list = raw;
+    if (typeof list === 'string') {
+        try { list = JSON.parse(list); } catch { list = []; }
+    }
+    if (!Array.isArray(list)) return [];
+    return list
+        .filter((item) => item && typeof item === 'object' && (item.attachment_id || item.url || item.file_name))
+        .map((item) => ({
+            attachment_id: item.attachment_id ? parseInt(item.attachment_id, 10) : null,
+            file_name: String(item.file_name || item.title || 'Supporting_Sheet').slice(0, 255),
+            title: String(item.title || item.file_name || 'Supporting Sheet').slice(0, 200),
+            sheet_category: String(item.sheet_category || 'TRACKER').toUpperCase().slice(0, 40),
+            mime_type: String(item.mime_type || 'application/octet-stream').slice(0, 150),
+            file_size: Number(item.file_size) || 0,
+            url: item.url ? String(item.url) : (item.attachment_id ? `/dpr/attachments/${item.attachment_id}` : '')
+        }));
+};
 
 const cleanDate = (val) => {
     if (val === undefined || val === null) return null;
@@ -86,8 +109,22 @@ class DprService {
                     CREATE INDEX IF NOT EXISTS idx_dpr_date ON daily_progress_reports(report_date);
                     ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS excel_grid JSONB DEFAULT NULL;
                     ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS google_sheet_url TEXT;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS attachments JSONB DEFAULT '[]'::jsonb;
+                    ALTER TABLE daily_progress_reports ADD COLUMN IF NOT EXISTS include_measurements BOOLEAN DEFAULT TRUE;
                     ALTER TABLE sites ADD COLUMN IF NOT EXISTS google_sheet_url TEXT;
                     ALTER TABLE sites ADD COLUMN IF NOT EXISTS excel_grid JSONB DEFAULT NULL;
+                    CREATE TABLE IF NOT EXISTS dpr_attachments (
+                        attachment_id SERIAL PRIMARY KEY,
+                        dpr_id INTEGER REFERENCES daily_progress_reports(dpr_id) ON DELETE SET NULL,
+                        sheet_category VARCHAR(40) DEFAULT 'TRACKER',
+                        file_name VARCHAR(255) NOT NULL,
+                        mime_type VARCHAR(150) DEFAULT 'application/octet-stream',
+                        file_size INTEGER DEFAULT 0,
+                        file_data BYTEA NOT NULL,
+                        disk_path TEXT,
+                        uploaded_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
                 `);
                 await dprLockService.ensureSchema();
 
@@ -179,6 +216,8 @@ class DprService {
                 d.manpower_data,
                 d.photos,
                 d.excel_grid,
+                COALESCE(d.attachments, '[]'::jsonb) AS attachments,
+                COALESCE(d.include_measurements, TRUE) AS include_measurements,
                 d.manual_lock_override,
                 d.lock_note,
                 d.locked_at,
@@ -281,6 +320,8 @@ class DprService {
                 d.manpower_data,
                 d.photos,
                 d.excel_grid,
+                COALESCE(d.attachments, '[]'::jsonb) AS attachments,
+                COALESCE(d.include_measurements, TRUE) AS include_measurements,
                 d.manual_lock_override,
                 d.lock_note,
                 d.locked_at,
@@ -386,12 +427,16 @@ class DprService {
             billingPct = Math.max(0, Math.min(999.99, Math.round(billingPct * 100) / 100));
         }
 
+        const cleanAtts = normalizeAttachments(data.attachments);
+        const includeMeasurements = data.include_measurements !== false;
+
         const query = `
             INSERT INTO daily_progress_reports (
                 report_no, site_id, report_date, client_name, contractor_name,
                 po_number, po_value, current_billing_value, billing_progress_pct,
                 start_date, completion_date,
                 today_activities, next_day_activities, show_stoppers, manpower_data, photos, excel_grid,
+                attachments, include_measurements,
                 created_by, approval_status, revision_no, reapproval_required,
                 submitted_by, submitted_at, approved_by, approved_at
             ) VALUES (
@@ -399,8 +444,9 @@ class DprService {
                 $6, $7, $8, $9,
                 $10, $11,
                 $12, $13, $14, $15, $16, $17,
-                $18, $19, 1, FALSE,
-                $20, CURRENT_TIMESTAMP, $21, $22
+                $18, $19,
+                $20, $21, 1, FALSE,
+                $22, CURRENT_TIMESTAMP, $23, $24
             ) RETURNING dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, site_id
         `;
 
@@ -422,6 +468,8 @@ class DprService {
             JSON.stringify(Array.isArray(data.manpower_data) ? data.manpower_data : []),
             JSON.stringify(Array.isArray(data.photos) ? data.photos : []),
             JSON.stringify(data.excel_grid && typeof data.excel_grid === 'object' ? data.excel_grid : null),
+            JSON.stringify(cleanAtts),
+            includeMeasurements,
             actorUserId,
             approvalStatus,
             actorUserId,
@@ -432,6 +480,7 @@ class DprService {
         try {
             const res = await pool.query(query, values);
             const row = res.rows[0];
+            await this.linkAttachmentsToDpr(row.dpr_id, cleanAtts).catch(() => {});
             const actCount = Array.isArray(data.today_activities) ? data.today_activities.length : 0;
             const mpTotal = computeManpowerTotal(data.manpower_data);
             dprNotificationService.createNotification({
@@ -559,6 +608,13 @@ class DprService {
             po_value: poValue
         });
 
+        const nextAttachments = data.attachments !== undefined
+            ? normalizeAttachments(data.attachments)
+            : normalizeAttachments(ex.attachments);
+        const nextIncludeMeasurements = data.include_measurements !== undefined
+            ? Boolean(data.include_measurements)
+            : (ex.include_measurements !== false);
+
         const query = `
             UPDATE daily_progress_reports SET
                 report_no = $1,
@@ -578,17 +634,19 @@ class DprService {
                 manpower_data = $15,
                 photos = $16,
                 excel_grid = $17,
-                approval_status = $18,
-                revision_no = $19,
-                reapproval_required = $20,
-                submitted_by = $21,
-                submitted_at = $22,
-                approved_by = $23,
-                approved_at = $24,
-                approval_remarks = $25,
-                last_change_summary = $26,
+                attachments = $18,
+                include_measurements = $19,
+                approval_status = $20,
+                revision_no = $21,
+                reapproval_required = $22,
+                submitted_by = $23,
+                submitted_at = $24,
+                approved_by = $25,
+                approved_at = $26,
+                approval_remarks = $27,
+                last_change_summary = $28,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE dpr_id = $27
+            WHERE dpr_id = $29
             RETURNING dpr_id, report_no, TO_CHAR(report_date, 'YYYY-MM-DD') AS report_date, site_id
         `;
 
@@ -610,6 +668,8 @@ class DprService {
             JSON.stringify(data.manpower_data !== undefined ? (data.manpower_data || []) : (ex.manpower_data || [])),
             JSON.stringify(data.photos !== undefined ? (data.photos || []) : (ex.photos || [])),
             JSON.stringify(data.excel_grid !== undefined ? (data.excel_grid || null) : (ex.excel_grid || null)),
+            JSON.stringify(nextAttachments),
+            nextIncludeMeasurements,
             nextApprovalStatus,
             nextRevisionNo,
             nextReapprovalRequired,
@@ -625,6 +685,7 @@ class DprService {
         try {
             const res = await pool.query(query, values);
             const row = res.rows[0];
+            await this.linkAttachmentsToDpr(row.dpr_id, nextAttachments).catch(() => {});
             const notifType = (!isApprover && prevStatus === 'APPROVED')
                 ? 'REAPPROVAL_NEEDED'
                 : ((!isApprover && prevStatus === 'REJECTED') ? 'RESUBMITTED' : 'UPDATED');
@@ -985,6 +1046,8 @@ class DprService {
                 d.manpower_data,
                 d.photos,
                 d.excel_grid,
+                COALESCE(d.attachments, '[]'::jsonb) AS attachments,
+                COALESCE(d.include_measurements, TRUE) AS include_measurements,
                 d.manual_lock_override,
                 d.lock_note,
                 COALESCE(d.approval_status, 'APPROVED') AS approval_status,
@@ -1053,53 +1116,182 @@ class DprService {
     }
 
     /**
-     * Parse an uploaded Excel spreadsheet file into dynamic columns and rows
+     * Save persistent supporting sheet / PDF attachment for DPR in PostgreSQL (+ disk backup)
      */
-    async parseExcelFile(filePath) {
-        const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.readFile(filePath);
-        const worksheet = workbook.worksheets[0];
-        if (!worksheet) {
+    async saveDprAttachment({ dprId = null, sheetCategory = 'TRACKER', fileName = 'supporting_sheet.xlsx', mimeType = 'application/octet-stream', buffer, uploadedBy = null }) {
+        if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
+            throw new Error('Valid file buffer is required');
+        }
+        await this.ensureDprTable();
+
+        const safeBase = path.basename(fileName || 'supporting_sheet.xlsx').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const uniqueName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase}`;
+        let diskPath = null;
+
+        try {
+            if (!fs.existsSync(DPR_ATTACHMENT_DIR)) {
+                fs.mkdirSync(DPR_ATTACHMENT_DIR, { recursive: true });
+            }
+            const targetPath = path.join(DPR_ATTACHMENT_DIR, uniqueName);
+            await fs.promises.writeFile(targetPath, buffer);
+            diskPath = `/uploads/dpr_sheets/${uniqueName}`;
+        } catch (diskErr) {
+            console.warn('DPR attachment disk backup skipped:', diskErr.message);
+        }
+
+        const res = await pool.query(
+            `INSERT INTO dpr_attachments (dpr_id, sheet_category, file_name, mime_type, file_size, file_data, disk_path, uploaded_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             RETURNING attachment_id, file_name, sheet_category, mime_type, file_size`,
+            [
+                cleanInt(dprId),
+                String(sheetCategory || 'TRACKER').toUpperCase().slice(0, 40),
+                safeBase.slice(0, 255),
+                String(mimeType || 'application/octet-stream').slice(0, 150),
+                buffer.length,
+                buffer,
+                diskPath,
+                cleanInt(uploadedBy)
+            ]
+        );
+
+        const row = res.rows[0];
+        return {
+            attachment_id: row.attachment_id,
+            file_name: row.file_name,
+            title: row.file_name,
+            sheet_category: row.sheet_category,
+            mime_type: row.mime_type,
+            file_size: row.file_size,
+            url: `/dpr/attachments/${row.attachment_id}`
+        };
+    }
+
+    async linkAttachmentsToDpr(dprId, attachmentsList) {
+        const cleanDprId = cleanInt(dprId);
+        if (!cleanDprId || !Array.isArray(attachmentsList) || attachmentsList.length === 0) return;
+        const ids = attachmentsList.map((a) => cleanInt(a.attachment_id)).filter(Boolean);
+        if (ids.length === 0) return;
+        await pool.query(
+            `UPDATE dpr_attachments SET dpr_id = $1 WHERE attachment_id = ANY($2::int[]) AND dpr_id IS NULL`,
+            [cleanDprId, ids]
+        );
+    }
+
+    async getDprAttachmentById(attachmentId) {
+        const id = cleanInt(attachmentId);
+        if (!id) return null;
+        await this.ensureDprTable();
+        const res = await pool.query(
+            `SELECT attachment_id, dpr_id, sheet_category, file_name, mime_type, file_size, file_data, disk_path, created_at
+             FROM dpr_attachments
+             WHERE attachment_id = $1`,
+            [id]
+        );
+        const row = res.rows[0];
+        if (!row) return null;
+        if ((!row.file_data || row.file_data.length === 0) && row.disk_path) {
+            try {
+                const absPath = path.resolve(__dirname, '..', row.disk_path.replace(/^\/+/, ''));
+                if (fs.existsSync(absPath)) {
+                    row.file_data = await fs.promises.readFile(absPath);
+                }
+            } catch (err) {
+                console.warn('DPR attachment fallback read warning:', err.message);
+            }
+        }
+        return row;
+    }
+
+    /**
+     * Parse an uploaded Excel / CSV spreadsheet (supports Buffer from memoryStorage OR filePath)
+     * Handles .xlsx, .xls, and .csv cleanly via SheetJS
+     */
+    async parseExcelFile(fileOrBuffer) {
+        let workbook;
+        if (Buffer.isBuffer(fileOrBuffer)) {
+            workbook = XLSX.read(fileOrBuffer, { type: 'buffer', cellDates: true });
+        } else if (typeof fileOrBuffer === 'string' && fs.existsSync(fileOrBuffer)) {
+            workbook = XLSX.readFile(fileOrBuffer, { cellDates: true });
+        } else {
+            throw new Error('No readable Excel buffer or file path provided');
+        }
+
+        if (!workbook || !Array.isArray(workbook.SheetNames) || workbook.SheetNames.length === 0) {
             throw new Error('Excel workbook contains no readable sheets');
         }
 
-        const columns = [];
-        const rows = [];
-        let headerRowIdx = 1;
-        let headerRow = worksheet.getRow(1);
-
-        for (let r = 1; r <= 5; r++) {
-            const candidate = worksheet.getRow(r);
-            const vals = Array.isArray(candidate.values) ? candidate.values.filter(Boolean) : [];
-            if (vals.length > 0) {
-                headerRowIdx = r;
-                headerRow = candidate;
-                break;
+        const formatCell = (val) => {
+            if (val === undefined || val === null) return '';
+            if (val instanceof Date && !Number.isNaN(val.getTime())) {
+                return val.toISOString().slice(0, 10);
             }
-        }
-
-        const rawHeaders = Array.isArray(headerRow.values) ? headerRow.values : [];
-        const colKeys = [];
-
-        rawHeaders.forEach((val, idx) => {
-            if (idx === 0) return;
-            let title = '';
-            if (typeof val === 'object' && val !== null) {
-                title = val.text || val.result || JSON.stringify(val);
-            } else {
-                title = String(val ?? '').trim();
+            if (typeof val === 'object') {
+                return String(val.w || val.v || val.text || val.result || '').trim();
             }
-            if (!title) title = `Column ${idx}`;
-            const key = `col_${idx}`;
-            colKeys.push({ idx, key });
-            columns.push({
-                key,
-                title,
-                width: Math.max(100, Math.min(260, title.length * 12))
+            return String(val).trim();
+        };
+
+        const parseSheetMatrix = (sheetName) => {
+            const ws = workbook.Sheets[sheetName];
+            const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: false });
+            if (!Array.isArray(matrix) || matrix.length === 0) {
+                return null;
+            }
+
+            // Pick the widest non-empty row in top 10 rows as header row
+            let headerRowIdx = 0;
+            let bestNonEmptyCount = 0;
+            for (let r = 0; r < Math.min(matrix.length, 10); r++) {
+                const rowArr = Array.isArray(matrix[r]) ? matrix[r] : [];
+                const nonEmpty = rowArr.filter((v) => formatCell(v) !== '').length;
+                if (nonEmpty > bestNonEmptyCount) {
+                    bestNonEmptyCount = nonEmpty;
+                    headerRowIdx = r;
+                }
+            }
+            if (bestNonEmptyCount === 0) return null;
+
+            const headerArr = matrix[headerRowIdx] || [];
+            const columns = [];
+            const colIndices = [];
+            headerArr.forEach((rawHeader, cIdx) => {
+                const title = formatCell(rawHeader) || `Column ${cIdx + 1}`;
+                const hasDataInCol = matrix.slice(headerRowIdx + 1).some((r) => formatCell(r?.[cIdx]) !== '');
+                if (formatCell(rawHeader) === '' && !hasDataInCol) return;
+                const key = `col_${cIdx + 1}`;
+                colIndices.push({ cIdx, key });
+                columns.push({
+                    key,
+                    title,
+                    width: Math.max(100, Math.min(260, title.length * 12))
+                });
             });
-        });
 
-        if (columns.length === 0) {
+            if (columns.length === 0) return null;
+
+            const rows = [];
+            let rowCounter = 1;
+            for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+                const rowArr = Array.isArray(matrix[r]) ? matrix[r] : [];
+                const rowData = { id: `row_${rowCounter++}` };
+                let hasAnyVal = false;
+                colIndices.forEach(({ cIdx, key }) => {
+                    const str = formatCell(rowArr[cIdx]);
+                    if (str) hasAnyVal = true;
+                    rowData[key] = str;
+                });
+                if (hasAnyVal) rows.push(rowData);
+            }
+
+            return { sheetName, columns, rows };
+        };
+
+        const sheets = workbook.SheetNames
+            .map((name) => parseSheetMatrix(name))
+            .filter(Boolean);
+
+        if (sheets.length === 0) {
             return {
                 columns: [
                     { key: 'col_1', title: 'S.No', width: 60 },
@@ -1111,41 +1303,16 @@ class DprService {
                     { key: 'col_7', title: 'Status', width: 120 },
                     { key: 'col_8', title: 'Remarks', width: 180 }
                 ],
-                rows: []
+                rows: [],
+                sheets: []
             };
         }
 
-        let rowCounter = 1;
-        worksheet.eachRow((row, rowNumber) => {
-            if (rowNumber <= headerRowIdx) return;
-            const rowValues = row.values;
-            if (!rowValues || !Array.isArray(rowValues)) return;
-
-            const rowData = { id: `row_${rowCounter++}` };
-            let hasAnyVal = false;
-            colKeys.forEach(({ idx, key }) => {
-                let cellVal = rowValues[idx];
-                if (cellVal !== undefined && cellVal !== null) {
-                    if (typeof cellVal === 'object') {
-                        if (cellVal.result !== undefined) cellVal = cellVal.result;
-                        else if (cellVal.text !== undefined) cellVal = cellVal.text;
-                        else if (cellVal instanceof Date) cellVal = cellVal.toISOString().slice(0, 10);
-                        else cellVal = JSON.stringify(cellVal);
-                    }
-                    cellVal = String(cellVal).trim();
-                    if (cellVal) hasAnyVal = true;
-                } else {
-                    cellVal = '';
-                }
-                rowData[key] = cellVal;
-            });
-
-            if (hasAnyVal) {
-                rows.push(rowData);
-            }
-        });
-
-        return { columns, rows };
+        return {
+            columns: sheets[0].columns,
+            rows: sheets[0].rows,
+            sheets
+        };
     }
 
     /**
@@ -1158,7 +1325,8 @@ class DprService {
      * Generate PDF export matching the exact 2-page Adobe Acrobat Google Sheet layout shared by client
      */
     async generateDprPdf(dpr, res) {
-        const doc = new PDFDocument({ margin: 24, size: 'A4', layout: 'landscape', bufferPages: true });
+        const margin = 18;
+        const doc = new PDFDocument({ margin, size: 'A4', layout: 'landscape', bufferPages: true });
 
         if (typeof res.setHeader === 'function') {
             res.setHeader('Content-Type', 'application/pdf');
@@ -1166,9 +1334,13 @@ class DprService {
         }
         doc.pipe(res);
 
-        const W = 794; // Total usable width on A4 landscape with 24pt margins
-        const leftW = 425;
-        const rightW = W - leftW; // 369
+        // A4 landscape = 841.89 x 595.28 pt; with 18pt left/right margin => W = 805.89 -> use 804pt cleanly
+        const startX = 18;
+        const W = 804;
+        const leftW = 432;
+        const rightW = W - leftW; // 372
+        const rightX = startX + leftW; // 450
+        const snoW = 30;
 
         const drawCell = (x, y, w, h, text, options = {}) => {
             const {
@@ -1180,8 +1352,9 @@ class DprService {
                 textColor = '#000000',
                 stroke = '#000000',
                 lineWidth = 0.5,
-                padX = 4,
-                padY = 2
+                padX = w <= 36 ? 1.5 : 4,
+                padY = 2,
+                wrap = false
             } = options;
 
             if (fill) {
@@ -1192,84 +1365,161 @@ class DprService {
             }
 
             if (text !== undefined && text !== null && String(text).trim() !== '') {
-                doc.fillColor(textColor).font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size);
                 const str = String(text);
-                const textY = valign === 'middle' ? y + (h - size) / 2 - 0.5 : y + padY;
-                doc.text(str, x + padX, textY, {
-                    width: w - padX * 2,
-                    height: h - padY * 2,
-                    align: align,
-                    ellipsis: true,
-                    lineBreak: false
-                });
+                doc.fillColor(textColor).font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size);
+                const availW = Math.max(w - padX * 2, 4);
+                const availH = Math.max(h - padY * 2, 4);
+
+                if (wrap) {
+                    const measuredH = doc.heightOfString(str, { width: availW });
+                    const clampedH = Math.min(measuredH, availH);
+                    const textY = valign === 'middle'
+                        ? y + Math.max(padY, (h - clampedH) / 2)
+                        : y + padY;
+                    doc.text(str, x + padX, textY, {
+                        width: availW,
+                        height: availH,
+                        align,
+                        ellipsis: true
+                    });
+                } else {
+                    const textY = valign === 'middle' ? y + (h - size) / 2 - 0.5 : y + padY;
+                    doc.text(str, x + padX, textY, {
+                        width: availW,
+                        height: availH,
+                        align,
+                        ellipsis: true,
+                        lineBreak: false
+                    });
+                }
             }
+        };
+
+        const resolveImageSource = (photoUrl) => {
+            if (!photoUrl || typeof photoUrl !== 'string') return null;
+            if (photoUrl.startsWith('data:image/')) {
+                const base64Data = photoUrl.replace(/^data:image\/[^;]+;base64,/, '');
+                return Buffer.from(base64Data, 'base64');
+            }
+            const cleanPath = photoUrl.replace(/^\//, '');
+            const candidates = [
+                path.resolve(__dirname, '..', cleanPath),
+                path.resolve(__dirname, '../../', cleanPath),
+                path.resolve(__dirname, '../../uploads', path.basename(photoUrl)),
+                path.resolve(__dirname, '../uploads', path.basename(photoUrl)),
+                path.resolve(process.cwd(), cleanPath),
+                path.resolve(process.cwd(), 'backend', cleanPath),
+                path.resolve(process.cwd(), 'backend', 'uploads', path.basename(photoUrl)),
+                path.resolve(process.cwd(), 'backend', 'public', cleanPath)
+            ];
+            for (const cand of candidates) {
+                if (fs.existsSync(cand) && !cand.endsWith('.svg')) {
+                    return cand;
+                }
+            }
+            return null;
         };
 
         const tryEmbedImage = (photoUrl, x, y, maxW, maxH) => {
             if (!photoUrl || typeof photoUrl !== 'string') return false;
             try {
-                if (photoUrl.startsWith('data:image/')) {
-                    const base64Data = photoUrl.replace(/^data:image\/\w+;base64,/, '');
-                    const imgBuffer = Buffer.from(base64Data, 'base64');
-                    doc.image(imgBuffer, x, y, {
+                const imgSource = resolveImageSource(photoUrl);
+                if (!imgSource) return false;
+
+                // Subtle neutral viewport matte + clipped bounds so images never distort or overflow borders
+                doc.save();
+                doc.rect(x, y, maxW, maxH).fill('#f8fafc');
+                doc.rect(x, y, maxW, maxH).clip();
+
+                const imgObj = doc.openImage(imgSource);
+                if (imgObj && imgObj.width > 0 && imgObj.height > 0) {
+                    const scale = Math.min(maxW / imgObj.width, maxH / imgObj.height);
+                    const drawW = imgObj.width * scale;
+                    const drawH = imgObj.height * scale;
+                    const drawX = x + (maxW - drawW) / 2;
+                    const drawY = y + (maxH - drawH) / 2;
+                    doc.image(imgObj, drawX, drawY, { width: drawW, height: drawH });
+                } else {
+                    doc.image(imgSource, x, y, {
                         fit: [maxW, maxH],
                         align: 'center',
                         valign: 'center'
                     });
-                    return true;
                 }
-
-                const cleanPath = photoUrl.replace(/^\//, '');
-                const candidates = [
-                    path.resolve(__dirname, '..', cleanPath),
-                    path.resolve(__dirname, '../../', cleanPath),
-                    path.resolve(__dirname, '../../uploads', path.basename(photoUrl)),
-                    path.resolve(__dirname, '../uploads', path.basename(photoUrl)),
-                    path.resolve(process.cwd(), cleanPath),
-                    path.resolve(process.cwd(), 'backend', cleanPath),
-                    path.resolve(process.cwd(), 'backend', 'uploads', path.basename(photoUrl)),
-                    path.resolve(process.cwd(), 'backend', 'public', cleanPath)
-                ];
-                for (const cand of candidates) {
-                    if (fs.existsSync(cand) && !cand.endsWith('.svg')) {
-                        doc.image(cand, x, y, {
-                            fit: [maxW, maxH],
-                            align: 'center',
-                            valign: 'center'
-                        });
-                        return true;
-                    }
-                }
+                doc.restore();
+                doc.lineWidth(0.35).rect(x, y, maxW, maxH).stroke('#cbd5e1');
+                return true;
             } catch (err) {
+                try { doc.restore(); } catch (_) {}
                 console.error('PDF image embed error:', err.message);
             }
             return false;
         };
 
-        const getPhotoUrl = (idx) => {
+        const getPhotoItem = (idx) => {
             if (!Array.isArray(dpr.photos)) return null;
             const item = dpr.photos[idx];
             if (!item) return null;
-            if (typeof item === 'string') return item;
-            return item.url || item.path || null;
+            if (typeof item === 'string') return { url: item, caption: '' };
+            return { url: item.url || item.path || null, caption: item.caption || '' };
+        };
+
+        const renderPhotoSlot = ({ x, y, w, h, photoIdx, badgeLabel, badgeBorder, badgeText, placeholderLabel }) => {
+            doc.lineWidth(0.5).rect(x, y, w, h).stroke('#000000');
+            const footerH = 19;
+            const imgPad = 4;
+            const imgW = w - imgPad * 2;
+            const imgH = Math.max(h - footerH - imgPad * 2, 24);
+            const item = getPhotoItem(photoIdx);
+            const drawn = item?.url ? tryEmbedImage(item.url, x + imgPad, y + imgPad, imgW, imgH) : false;
+
+            if (!drawn) {
+                doc.fillColor('#64748b').font('Helvetica').fontSize(9)
+                    .text(placeholderLabel, x, y + ((h - footerH) / 2) - 5, { width: w, align: 'center', lineBreak: false });
+            }
+
+            // Bottom badge + caption strip inside box
+            const stripY = y + h - footerH;
+            doc.save();
+            doc.rect(x + 0.5, stripY, w - 1, footerH - 0.5).fill('#ffffff');
+            doc.restore();
+            doc.lineWidth(0.35).moveTo(x, stripY).lineTo(x + w, stripY).stroke('#e2e8f0');
+
+            const badgeW = 58;
+            doc.lineWidth(0.9).rect(x + 6, stripY + 3, badgeW, 13).stroke(badgeBorder);
+            doc.fillColor(badgeText).font('Helvetica-Bold').fontSize(6.8)
+                .text(badgeLabel, x + 7, stripY + 6.5, { width: badgeW - 2, align: 'center', lineBreak: false });
+
+            if (item?.caption) {
+                doc.fillColor('#334155').font('Helvetica').fontSize(6.5)
+                    .text(String(item.caption).trim(), x + badgeW + 12, stripY + 6.5, {
+                        width: Math.max(w - badgeW - 18, 20),
+                        ellipsis: true,
+                        lineBreak: false
+                    });
+            }
         };
 
         // ==========================================
-        // PAGE 1: Title, Metadata, 13 Activities, Showstoppers 1-7
+        // PAGE 1: Title, Metadata, 13 Activities, ALL 10 Showstoppers (Zero Mid-Table Split!)
+        // Exact vertical math on A4 Landscape (595.28pt height):
+        //   20 (top) + 22 (title) + 70 (meta) + 17 (hdr) + 22 (subhdr)
+        //   + 208 (13 acts @ 16pt) + 16 (stop hdr) + 15 (stop sub) + 165 (10 stops @ 16.5pt)
+        //   = 555pt (leaves ~40pt bottom margin — zero overflow!)
         // ==========================================
-        let curY = 24;
+        let curY = 20;
 
-        // 1. Title Banner (Matching Client Reference)
+        // 1. Title Banner
         const siteTitle = dpr.site_name || 'GTPL LUMINA';
         const locTitle = dpr.city || dpr.location || 'AIROLI , MUMBAI';
         const contractorTitle = dpr.contractor_name || 'NKD POWER SOLUTIONS PVT LTD';
         const reportDateTitle = formatDisplayDate(dpr.report_date || getIstToday()) || '23-10-2026';
         const titleText = `Daily Site Progress Report - ${siteTitle}, ${locTitle} - ${contractorTitle} - Date: ${reportDateTitle}`;
-        drawCell(24, curY, W, 22, titleText, { bold: true, size: 8.5, align: 'center', fill: '#ffffff' });
+        drawCell(startX, curY, W, 22, titleText, { bold: true, size: 8.5, align: 'center', fill: '#f8fafc' });
         curY += 22;
 
-        // 2. Metadata Grid (5 rows matching client excel sheet)
-        const metaRowH = 13.5;
+        // 2. Metadata Grid (5 rows @ 14pt = 70pt)
+        const metaRowH = 14;
         const formattedPoVal = dpr.po_value ? Number(dpr.po_value).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '48,374,200.00';
         const formattedBillingVal = dpr.current_billing_value && Number(dpr.current_billing_value) > 0
             ? Number(dpr.current_billing_value).toLocaleString('en-IN', { minimumFractionDigits: 2 })
@@ -1284,36 +1534,40 @@ class DprService {
         ];
 
         metaRows.forEach((row) => {
-            drawCell(24, curY, 110, metaRowH, row.l1, { bold: true, size: 7 });
-            drawCell(134, curY, 315, metaRowH, row.v1, { size: 7, bold: row.l1 === 'Report No' });
-            drawCell(449, curY, 180, metaRowH, row.l2, { bold: true, size: 7 });
-            drawCell(629, curY, rightW - 180, metaRowH, row.v2, { size: 7, align: row.alignRight ? 'right' : 'left' });
+            drawCell(startX, curY, 110, metaRowH, row.l1, { bold: true, size: 7 });
+            drawCell(startX + 110, curY, leftW - 110, metaRowH, row.v1, { size: 7, bold: row.l1 === 'Report No' });
+            drawCell(rightX, curY, 180, metaRowH, row.l2, { bold: true, size: 7 });
+            drawCell(rightX + 180, curY, rightW - 180, metaRowH, row.v2, { size: 7, align: row.alignRight ? 'right' : 'left' });
             curY += metaRowH;
         });
 
-        // 3. Activity Section Header Bar (Peach Left, White Right)
-        drawCell(24, curY, leftW, 18, 'Today Activity Status', { bold: true, size: 8, align: 'center', fill: '#fce5cd' });
-        drawCell(449, curY, rightW, 18, 'Activity Planned for Next Day', { bold: true, size: 8, align: 'center', fill: '#ffffff' });
-        curY += 18;
+        // 3. Activity Section Header Bar (17pt)
+        drawCell(startX, curY, leftW, 17, 'Today Activity Status', { bold: true, size: 8, align: 'center', fill: '#fce5cd' });
+        drawCell(rightX, curY, rightW, 17, 'Activity Planned for Next Day', { bold: true, size: 8, align: 'center', fill: '#f8fafc' });
+        curY += 17;
 
-        // Subheaders
+        // Subheaders (22pt)
         const subH = 22;
-        drawCell(24, curY, 26, subH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
-        drawCell(50, curY, 234, subH, 'Planned', { bold: true, size: 7, align: 'center' });
-        drawCell(284, curY, 50, subH, 'Completion Status', { bold: true, size: 6, align: 'center' });
+        const planW = 232;
+        const statusW = 54;
+        const respW = 52;
+        const photoRefW = leftW - snoW - planW - statusW - respW; // 64pt
+        drawCell(startX, curY, snoW, subH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
+        drawCell(startX + snoW, curY, planW, subH, 'Planned', { bold: true, size: 7, align: 'center' });
+        drawCell(startX + snoW + planW, curY, statusW, subH, 'Completion Status', { bold: true, size: 6, align: 'center', wrap: true });
 
         // Dependencies Header
-        drawCell(334, curY, 115, 11, 'Dependencies', { bold: true, size: 6, align: 'center' });
-        drawCell(334, curY + 11, 50, 11, 'Responsible', { bold: true, size: 6, align: 'center' });
-        drawCell(384, curY + 11, 65, 11, 'Photo Reference', { bold: true, size: 6, align: 'center' });
+        drawCell(startX + snoW + planW + statusW, curY, respW + photoRefW, 11, 'Dependencies', { bold: true, size: 6, align: 'center' });
+        drawCell(startX + snoW + planW + statusW, curY + 11, respW, 11, 'Responsible', { bold: true, size: 6, align: 'center' });
+        drawCell(startX + snoW + planW + statusW + respW, curY + 11, photoRefW, 11, 'Photo Reference', { bold: true, size: 6, align: 'center', padX: 2 });
 
         // Right Subheaders
-        drawCell(449, curY, 26, subH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
-        drawCell(475, curY, rightW - 26, subH, 'Planned in this & next week (including carry forward if any)', { bold: true, size: 7, align: 'center' });
+        drawCell(rightX, curY, snoW, subH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
+        drawCell(rightX + snoW, curY, rightW - snoW, subH, 'Planned in this & next week (including carry forward if any)', { bold: true, size: 6.8, align: 'center', wrap: true });
         curY += subH;
 
-        // 13 Activity Rows
-        const actRowH = 14.5;
+        // 13 Activity Rows (16pt each = 208pt, allows 2 clean lines of wrapped text)
+        const actRowH = 16;
         const todayActs = Array.isArray(dpr.today_activities) ? dpr.today_activities : [];
         const nextActs = Array.isArray(dpr.next_day_activities) ? dpr.next_day_activities : [];
 
@@ -1321,87 +1575,79 @@ class DprService {
             const t = todayActs[i - 1];
             const n = nextActs[i - 1];
 
-            // Left cols
-            drawCell(24, curY, 26, actRowH, String(i), { size: 6.5, align: 'center' });
-            drawCell(50, curY, 234, actRowH, t?.description || '', { size: 6.8 });
-            drawCell(284, curY, 50, actRowH, t?.status || '', { size: 6.5, align: 'center' });
-            drawCell(334, curY, 50, actRowH, t?.dependencies || '', { size: 6.5, align: 'center' });
-            drawCell(384, curY, 65, actRowH, t?.photo_ref || '', { size: 6.5, align: 'center' });
+            drawCell(startX, curY, snoW, actRowH, String(i), { size: 6.5, align: 'center' });
+            drawCell(startX + snoW, curY, planW, actRowH, t?.description || '', { size: 6.2, wrap: true, padY: 1.5 });
+            drawCell(startX + snoW + planW, curY, statusW, actRowH, t?.status || '', { size: 6.2, align: 'center' });
+            drawCell(startX + snoW + planW + statusW, curY, respW, actRowH, t?.dependencies || '', { size: 6.2, align: 'center' });
+            drawCell(startX + snoW + planW + statusW + respW, curY, photoRefW, actRowH, t?.photo_ref || '', { size: 6.2, align: 'center' });
 
-            // Right cols
-            drawCell(449, curY, 26, actRowH, String(i), { size: 6.5, align: 'center' });
-            drawCell(475, curY, rightW - 26, actRowH, n?.description || '', { size: 6.8 });
+            drawCell(rightX, curY, snoW, actRowH, String(i), { size: 6.5, align: 'center' });
+            drawCell(rightX + snoW, curY, rightW - snoW, actRowH, n?.description || '', { size: 6.2, wrap: true, padY: 1.5 });
 
             curY += actRowH;
         }
 
-        // 4. Show Stoppers Section on Page 1
-        drawCell(24, curY, leftW, 16, '', { fill: '#ffffff', stroke: true });
-        drawCell(449, curY, rightW, 16, 'Show Stoppers (since nos. of weeks)', { bold: true, size: 7.5, align: 'center', fill: '#cfe2f3' });
+        // 4. Show Stoppers Section — ALL 10 ROWS KEPT TOGETHER ON PAGE 1
+        drawCell(startX, curY, leftW, 16, 'Concern Areas & Intimation Log', { bold: true, size: 7.2, align: 'center', fill: '#fce5cd' });
+        drawCell(rightX, curY, rightW, 16, 'Show Stoppers (since nos. of weeks)', { bold: true, size: 7.5, align: 'center', fill: '#cfe2f3' });
         curY += 16;
 
-        // Subheaders
-        const stopSubH = 16;
-        drawCell(24, curY, 26, stopSubH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
-        drawCell(50, curY, 284, stopSubH, 'Concern Areas', { bold: true, size: 7, align: 'center' });
-        drawCell(334, curY, 115, stopSubH, '1st Intimation Date', { bold: true, size: 6.5, align: 'center' });
+        const stopSubH = 15;
+        const concernW = 290;
+        const initDateW = leftW - snoW - concernW; // 112pt
+        drawCell(startX, curY, snoW, stopSubH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
+        drawCell(startX + snoW, curY, concernW, stopSubH, 'Concern Areas', { bold: true, size: 7, align: 'center' });
+        drawCell(startX + snoW + concernW, curY, initDateW, stopSubH, '1st Intimation Date', { bold: true, size: 6.5, align: 'center' });
 
-        drawCell(449, curY, 26, stopSubH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
-        drawCell(475, curY, rightW - 26, stopSubH, 'Concern Areas', { bold: true, size: 7, align: 'center' });
+        drawCell(rightX, curY, snoW, stopSubH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
+        drawCell(rightX + snoW, curY, rightW - snoW, stopSubH, 'Concern Areas', { bold: true, size: 7, align: 'center' });
         curY += stopSubH;
 
-        const stopRowH = 14;
+        const stopRowH = 16.5;
         const stoppers = Array.isArray(dpr.show_stoppers) ? dpr.show_stoppers : [];
 
-        // Rows 1 to 7 on Page 1 (Matching Adobe Acrobat Screenshot 1!)
-        for (let i = 1; i <= 7; i++) {
+        for (let i = 1; i <= 10; i++) {
             const s = stoppers[i - 1];
-            drawCell(24, curY, 26, stopRowH, String(i), { size: 6.5, align: 'center' });
-            drawCell(50, curY, 284, stopRowH, s?.concern_area || '', { size: 6.8 });
-            drawCell(334, curY, 115, stopRowH, s?.intimation_date ? formatDisplayDate(s.intimation_date) : '', { size: 6.5, align: 'center' });
+            drawCell(startX, curY, snoW, stopRowH, String(i), { size: 6.5, align: 'center' });
+            drawCell(startX + snoW, curY, concernW, stopRowH, s?.concern_area || '', { size: 6.3, wrap: true, padY: 1.5 });
+            drawCell(startX + snoW + concernW, curY, initDateW, stopRowH, s?.intimation_date ? formatDisplayDate(s.intimation_date) : '', { size: 6.5, align: 'center' });
 
-            drawCell(449, curY, 26, stopRowH, String(i), { size: 6.5, align: 'center' });
-            drawCell(475, curY, rightW - 26, stopRowH, '', { size: 6.8 });
+            drawCell(rightX, curY, snoW, stopRowH, String(i), { size: 6.5, align: 'center' });
+            drawCell(rightX + snoW, curY, rightW - snoW, stopRowH, '', { size: 6.3 });
 
             curY += stopRowH;
         }
 
         // ==========================================
-        // PAGE 2: Showstoppers 8-10, Gray Bar, Manpower + Photo 1, Photos 2-7
+        // PAGE 2: Manpower Deployment + Photo 1 & Complete 6-Slot Photo Grid (Photos 2-7)
+        // Exact vertical math on A4 Landscape (595.28pt height):
+        //   20 (top) + 18 (banner) + 199 (manpower + Photo 1) + 8 (gap) + 160 (Row 1) + 160 (Row 2)
+        //   = 565pt (fits cleanly above 577pt bottom margin — zero cut-off!)
         // ==========================================
-        doc.addPage();
-        curY = 24;
+        doc.addPage({ margin, size: 'A4', layout: 'landscape' });
+        curY = 20;
 
-        // Rows 8 and 9 of Show Stoppers (Matching Adobe Acrobat Screenshot 2!)
-        for (let i = 8; i <= 9; i++) {
-            const s = stoppers[i - 1];
-            drawCell(24, curY, 26, stopRowH, String(i), { size: 6.5, align: 'center' });
-            drawCell(50, curY, 284, stopRowH, s?.concern_area || '', { size: 6.8 });
-            drawCell(334, curY, 115, stopRowH, s?.intimation_date ? formatDisplayDate(s.intimation_date) : '', { size: 6.5, align: 'center' });
-
-            drawCell(449, curY, 26, stopRowH, String(i), { size: 6.5, align: 'center' });
-            drawCell(475, curY, rightW - 26, stopRowH, '', { size: 6.8 });
-
-            curY += stopRowH;
-        }
-
-        // Row 10 on right side
-        drawCell(24, curY, leftW, stopRowH, '', { fill: '#ffffff', stroke: true });
-        drawCell(449, curY, 26, stopRowH, '10', { size: 6.5, align: 'center' });
-        drawCell(475, curY, rightW - 26, stopRowH, '', { size: 6.8 });
-        curY += stopRowH;
-
-        // Gray Divider Bar (Matching Adobe Acrobat Screenshot 2!)
-        doc.rect(24, curY, W, 10).fill('#94a3b8').stroke('#000000');
-        curY += 10;
+        // Top Section Banner for Page 2
+        drawCell(
+            startX,
+            curY,
+            W,
+            18,
+            `Manpower Deployment & Site Progress Photos  •  ${dpr.report_no || 'DPR'}  •  ${siteTitle}  •  Date: ${reportDateTitle}`,
+            { bold: true, size: 8, align: 'center', fill: '#cfe2f3' }
+        );
+        curY += 18;
 
         // Daily Progress for Manpower Header & Table
         const mpHeaderY = curY;
         const mpSubH = 16;
-        drawCell(24, curY, 26, mpSubH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
-        drawCell(50, curY, 254, mpSubH, 'Daily Progress for Manpower (Type & Count)', { bold: true, size: 7 });
-        drawCell(304, curY, 60, mpSubH, 'Required', { bold: true, size: 7, align: 'center' });
-        drawCell(364, curY, 85, mpSubH, 'Available', { bold: true, size: 7, align: 'center' });
+        const mpTradeW = 256;
+        const mpReqW = 62;
+        const mpAvailW = leftW - snoW - mpTradeW - mpReqW; // 84pt
+        drawCell(startX, curY, snoW, mpSubH, 'S. No.', { bold: true, size: 6.5, align: 'center' });
+        drawCell(startX + snoW, curY, mpTradeW, mpSubH, 'Daily Progress for Manpower (Type & Count)', { bold: true, size: 7 });
+        drawCell(startX + snoW + mpTradeW, curY, mpReqW, mpSubH, 'Required', { bold: true, size: 7, align: 'center' });
+        drawCell(startX + snoW + mpTradeW + mpReqW, curY, mpAvailW, mpSubH, 'Available', { bold: true, size: 7, align: 'center' });
         curY += mpSubH;
 
         const defaultTrades = [
@@ -1418,7 +1664,7 @@ class DprService {
             { trade: 'Site Manager', defaultAvail: 1 }
         ];
 
-        const mpRowH = 13.5;
+        const mpRowH = 15;
         let totalAvail = 0;
         let totalReq = 0;
 
@@ -1429,129 +1675,146 @@ class DprService {
             totalAvail += (Number(avail) || 0);
             if (Number(req)) totalReq += Number(req);
 
-            drawCell(24, curY, 26, mpRowH, String(idx + 1), { size: 6.5, align: 'center' });
-            drawCell(50, curY, 254, mpRowH, item.trade, { size: 7 });
-            drawCell(304, curY, 60, mpRowH, String(req), { size: 7, align: 'center' });
-            drawCell(364, curY, 85, mpRowH, String(avail), { size: 7, align: 'center' });
+            drawCell(startX, curY, snoW, mpRowH, String(idx + 1), { size: 6.5, align: 'center' });
+            drawCell(startX + snoW, curY, mpTradeW, mpRowH, item.trade, { size: 7 });
+            drawCell(startX + snoW + mpTradeW, curY, mpReqW, mpRowH, String(req), { size: 7, align: 'center' });
+            drawCell(startX + snoW + mpTradeW + mpReqW, curY, mpAvailW, mpRowH, String(avail), { size: 7, align: 'center' });
             curY += mpRowH;
         });
 
-        // Total Row with Bright Yellow Available Highlight (#ffff00!)
-        const totalRowH = 16;
-        drawCell(24, curY, 26, totalRowH, '', {});
-        drawCell(50, curY, 254, totalRowH, 'Total', { bold: true, size: 7.5, align: 'right', padX: 8 });
-        drawCell(304, curY, 60, totalRowH, totalReq > 0 ? String(totalReq) : '', { bold: true, size: 7.5, align: 'center' });
-        drawCell(364, curY, 85, totalRowH, String(totalAvail), {
+        // Total Row with Bright Yellow Available Highlight (#ffff00)
+        const totalRowH = 18;
+        drawCell(startX, curY, snoW, totalRowH, '', {});
+        drawCell(startX + snoW, curY, mpTradeW, totalRowH, 'Total', { bold: true, size: 7.5, align: 'right', padX: 8 });
+        drawCell(startX + snoW + mpTradeW, curY, mpReqW, totalRowH, totalReq > 0 ? String(totalReq) : '', { bold: true, size: 7.5, align: 'center' });
+        drawCell(startX + snoW + mpTradeW + mpReqW, curY, mpAvailW, totalRowH, String(totalAvail), {
             bold: true,
             size: 8.5,
             align: 'center',
-            fill: '#ffff00', // EXACT BRIGHT YELLOW CELL MATCHING ACROBAT SCREENSHOT
+            fill: '#ffff00',
             textColor: '#000000'
         });
         curY += totalRowH;
 
-        // Beside Manpower: PHOTO : 1 Box
-        const photo1X = 449;
-        const photo1W = rightW; // 369 pt
-        const photo1H = curY - mpHeaderY; // exact matching height
+        // Beside Manpower: PHOTO : 1 Box (exact matching height = 199pt)
+        renderPhotoSlot({
+            x: rightX,
+            y: mpHeaderY,
+            w: rightW,
+            h: curY - mpHeaderY,
+            photoIdx: 0,
+            badgeLabel: 'PHOTO : 1',
+            badgeBorder: '#16a34a',
+            badgeText: '#15803d',
+            placeholderLabel: 'Photo 1'
+        });
 
-        doc.lineWidth(0.5).rect(photo1X, mpHeaderY, photo1W, photo1H).stroke('#000000');
-        const p1Url = getPhotoUrl(0);
-        let p1Drawn = false;
-        if (p1Url) {
-            p1Drawn = tryEmbedImage(p1Url, photo1X + 4, mpHeaderY + 4, photo1W - 8, photo1H - 28);
-        }
+        curY += 8; // clean gap above photo grid
 
-        if (!p1Drawn) {
-            doc.fillColor('#94a3b8').font('Helvetica').fontSize(13)
-                .text('#REF!', photo1X, mpHeaderY + (photo1H / 2) - 8, { width: photo1W, align: 'center' });
-        }
+        // Photo Grid (Photos 2 to 7) — 2 rows of 3 equal cells fitting completely on Page 2
+        const pGridRowH = 160;
+        const col1W = 268;
+        const col2W = 268;
+        const col3W = W - col1W - col2W; // 268pt
 
-        // Photo 1 Tag at bottom left corner
-        doc.lineWidth(1).rect(photo1X + 8, mpHeaderY + photo1H - 22, 60, 15).stroke('#16a34a');
-        doc.fillColor('#15803d').font('Helvetica-Bold').fontSize(7)
-            .text('PHOTO : 1', photo1X + 9, mpHeaderY + photo1H - 18, { width: 58, align: 'center' });
-
-        // Photo Grid (Photos 2 to 7) - 2 rows of 3 columns touching each other
-        const pGridRowH = 150;
-        const col1W = 264;
-        const col2W = 264;
-        const col3W = W - col1W - col2W; // 266 pt
-
-        // Row 1 of Photos (Photos 2, 3, 4)
-        // Photo 2
-        doc.lineWidth(0.5).rect(24, curY, col1W, pGridRowH).stroke('#000000');
-        const p2Url = getPhotoUrl(1);
-        let p2Drawn = false;
-        if (p2Url) {
-            p2Drawn = tryEmbedImage(p2Url, 24 + 4, curY + 4, col1W - 8, pGridRowH - 28);
-        }
-        if (!p2Drawn) {
-            doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text('Photo 2', 24, curY + (pGridRowH / 2) - 6, { width: col1W, align: 'center' });
-        }
-        doc.lineWidth(0.8).rect(24 + 8, curY + pGridRowH - 22, 56, 14).stroke('#2563eb');
-        doc.fillColor('#1d4ed8').font('Helvetica-Bold').fontSize(6.8).text('PHOTO:2', 24 + 10, curY + pGridRowH - 19, { width: 52, align: 'center' });
-
-        // Photo 3
-        doc.lineWidth(0.5).rect(24 + col1W, curY, col2W, pGridRowH).stroke('#000000');
-        const p3Url = getPhotoUrl(2);
-        let p3Drawn = false;
-        if (p3Url) {
-            p3Drawn = tryEmbedImage(p3Url, 24 + col1W + 4, curY + 4, col2W - 8, pGridRowH - 28);
-        }
-        if (!p3Drawn) {
-            doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text('Photo 3', 24 + col1W, curY + (pGridRowH / 2) - 6, { width: col2W, align: 'center' });
-        }
-        doc.lineWidth(0.8).rect(24 + col1W + 8, curY + pGridRowH - 22, 56, 14).stroke('#2563eb');
-        doc.fillColor('#1d4ed8').font('Helvetica-Bold').fontSize(6.8).text('PHOTO:3', 24 + col1W + 10, curY + pGridRowH - 19, { width: 52, align: 'center' });
-
-        // Photo 4
-        doc.lineWidth(0.5).rect(24 + col1W + col2W, curY, col3W, pGridRowH).stroke('#000000');
-        const p4Url = getPhotoUrl(3);
-        let p4Drawn = false;
-        if (p4Url) {
-            p4Drawn = tryEmbedImage(p4Url, 24 + col1W + col2W + 4, curY + 4, col3W - 8, pGridRowH - 28);
-        }
-        if (!p4Drawn) {
-            doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text('Photo 4', 24 + col1W + col2W, curY + (pGridRowH / 2) - 6, { width: col3W, align: 'center' });
-        }
-        doc.lineWidth(0.8).rect(24 + col1W + col2W + 8, curY + pGridRowH - 22, 56, 14).stroke('#2563eb');
-        doc.fillColor('#1d4ed8').font('Helvetica-Bold').fontSize(6.8).text('PHOTO:4', 24 + col1W + col2W + 10, curY + pGridRowH - 19, { width: 52, align: 'center' });
-
+        // Row 1 (Photos 2, 3, 4)
+        renderPhotoSlot({ x: startX, y: curY, w: col1W, h: pGridRowH, photoIdx: 1, badgeLabel: 'PHOTO : 2', badgeBorder: '#2563eb', badgeText: '#1d4ed8', placeholderLabel: 'Photo 2' });
+        renderPhotoSlot({ x: startX + col1W, y: curY, w: col2W, h: pGridRowH, photoIdx: 2, badgeLabel: 'PHOTO : 3', badgeBorder: '#2563eb', badgeText: '#1d4ed8', placeholderLabel: 'Photo 3' });
+        renderPhotoSlot({ x: startX + col1W + col2W, y: curY, w: col3W, h: pGridRowH, photoIdx: 3, badgeLabel: 'PHOTO : 4', badgeBorder: '#2563eb', badgeText: '#1d4ed8', placeholderLabel: 'Photo 4' });
         curY += pGridRowH;
 
-        // Row 2 of Photos (Photos 5, 6, 7)
-        // Photo 5
-        doc.lineWidth(0.5).rect(24, curY, col1W, pGridRowH).stroke('#000000');
-        const p5Url = getPhotoUrl(4);
-        let p5Drawn = false;
-        if (p5Url) {
-            p5Drawn = tryEmbedImage(p5Url, 24 + 4, curY + 4, col1W - 8, pGridRowH - 12);
-        }
-        if (!p5Drawn) {
-            doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text('Photo 5', 24, curY + (pGridRowH / 2) - 6, { width: col1W, align: 'center' });
-        }
+        // Row 2 (Photos 5, 6, 7)
+        renderPhotoSlot({ x: startX, y: curY, w: col1W, h: pGridRowH, photoIdx: 4, badgeLabel: 'PHOTO : 5', badgeBorder: '#2563eb', badgeText: '#1d4ed8', placeholderLabel: 'Photo 5' });
+        renderPhotoSlot({ x: startX + col1W, y: curY, w: col2W, h: pGridRowH, photoIdx: 5, badgeLabel: 'PHOTO : 6', badgeBorder: '#2563eb', badgeText: '#1d4ed8', placeholderLabel: 'Photo 6' });
+        renderPhotoSlot({ x: startX + col1W + col2W, y: curY, w: col3W, h: pGridRowH, photoIdx: 6, badgeLabel: 'PHOTO : 7', badgeBorder: '#2563eb', badgeText: '#1d4ed8', placeholderLabel: 'Photo 7' });
 
-        // Photo 6
-        doc.lineWidth(0.5).rect(24 + col1W, curY, col2W, pGridRowH).stroke('#000000');
-        const p6Url = getPhotoUrl(5);
-        let p6Drawn = false;
-        if (p6Url) {
-            p6Drawn = tryEmbedImage(p6Url, 24 + col1W + 4, curY + 4, col2W - 8, pGridRowH - 12);
-        }
-        if (!p6Drawn) {
-            doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text('Photo 6', 24 + col1W, curY + (pGridRowH / 2) - 6, { width: col2W, align: 'center' });
-        }
+        // Annexure pages: Custom Excel Sheet + Site Measurement (M-Book) + Attached Tracker Files
+        const extras = await this.getBundledExtrasForDpr(dpr);
+        const hasAnyExtras = Boolean(extras.excelGrid) || extras.measurements.length > 0 || extras.attachments.length > 0;
+        if (hasAnyExtras) {
+            const annexMeta = `ANNEXURE — TRACKER & MEASUREMENT SHEET  |  ${dpr.report_no || 'DPR'}  |  ${dpr.site_name || 'Site'}  |  Date: ${formatDisplayDate(dpr.report_date)}`;
+            doc.addPage({ margin: 18, size: 'A4', layout: 'landscape' });
+            let annexY = this._drawPdfAnnexBanner(doc, W, annexMeta);
 
-        // Photo 7
-        doc.lineWidth(0.5).rect(24 + col1W + col2W, curY, col3W, pGridRowH).stroke('#000000');
-        const p7Url = getPhotoUrl(6);
-        let p7Drawn = false;
-        if (p7Url) {
-            p7Drawn = tryEmbedImage(p7Url, 24 + col1W + col2W + 4, curY + 4, col3W - 8, pGridRowH - 12);
-        }
-        if (!p7Drawn) {
-            doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text('Photo 7', 24 + col1W + col2W, curY + (pGridRowH / 2) - 6, { width: col3W, align: 'center' });
+            if (extras.excelGrid) {
+                annexY = this._renderPdfAnnexTable(doc, W, annexY, annexMeta, {
+                    sectionTitle: `SITE TRACKER / CUSTOM WORK SHEET (${extras.excelGrid.rows.length} rows)`,
+                    columns: extras.excelGrid.columns.map((c) => ({ key: c.key, title: c.title || c.label || c.key, width: c.width })),
+                    rows: extras.excelGrid.rows
+                });
+            }
+
+            if (extras.measurements.length > 0) {
+                const mCols = [
+                    { key: 'sno', title: 'S.No', width: 42 },
+                    { key: 'item_no', title: 'Item #', width: 65 },
+                    { key: 'description', title: 'Work Description', width: 220 },
+                    { key: 'location_ref', title: 'Location Ref', width: 115 },
+                    { key: 'nos', title: 'Nos', width: 42 },
+                    { key: 'length', title: 'L (m)', width: 48 },
+                    { key: 'breadth', title: 'B (m)', width: 48 },
+                    { key: 'depth', title: 'D (m)', width: 48 },
+                    { key: 'quantity', title: 'Total Qty', width: 68 },
+                    { key: 'unit', title: 'Unit', width: 44 },
+                    { key: 'measurement_date_display', title: 'Date', width: 70 },
+                    { key: 'status', title: 'Status', width: 65 }
+                ];
+                const mRows = extras.measurements.map((m, idx) => ({
+                    sno: String(idx + 1),
+                    item_no: m.item_no || '—',
+                    description: m.description || '',
+                    location_ref: m.location_ref || '—',
+                    nos: String(m.nos ?? 1),
+                    length: Number(m.length) > 0 ? Number(m.length).toFixed(2) : '—',
+                    breadth: Number(m.breadth) > 0 ? Number(m.breadth).toFixed(2) : '—',
+                    depth: Number(m.depth) > 0 ? Number(m.depth).toFixed(2) : '—',
+                    quantity: Number(m.quantity || 0).toFixed(2),
+                    unit: m.unit || 'MTR',
+                    measurement_date_display: m.measurement_date_display || formatDisplayDate(m.measurement_date),
+                    status: m.status || 'SUBMITTED'
+                }));
+                annexY = this._renderPdfAnnexTable(doc, W, annexY, annexMeta, {
+                    sectionTitle: `MEASUREMENT SHEET (M-BOOK) — AS ON ${formatDisplayDate(dpr.report_date)} (${mRows.length} entries)`,
+                    columns: mCols,
+                    rows: mRows
+                });
+            }
+
+            if (extras.attachments.length > 0) {
+                const attCols = [
+                    { key: 'sno', title: '#', width: 40 },
+                    { key: 'sheet_category', title: 'Sheet Type', width: 110 },
+                    { key: 'file_name', title: 'Attached Tracker / Document File', width: 320 },
+                    { key: 'mime_type', title: 'Format', width: 160 },
+                    { key: 'size_kb', title: 'Size', width: 80 }
+                ];
+                const attRows = extras.attachments.map((att, idx) => ({
+                    sno: String(idx + 1),
+                    sheet_category: att.sheet_category || 'TRACKER',
+                    file_name: att.file_name || att.title || 'Supporting Sheet',
+                    mime_type: att.mime_type || 'Document',
+                    size_kb: att.file_size ? `${Math.max(1, Math.round(att.file_size / 1024))} KB` : '—'
+                }));
+                annexY = this._renderPdfAnnexTable(doc, W, annexY, annexMeta, {
+                    sectionTitle: `ATTACHED SUPPORTING SHEETS & FILES (${attRows.length})`,
+                    columns: attCols,
+                    rows: attRows
+                });
+
+                for (const att of extras.attachments) {
+                    if (Array.isArray(att.parsedSheets) && att.parsedSheets.length > 0) {
+                        for (const s of att.parsedSheets) {
+                            if (Array.isArray(s.columns) && s.columns.length > 0 && Array.isArray(s.rows) && s.rows.length > 0) {
+                                annexY = this._renderPdfAnnexTable(doc, W, annexY, annexMeta, {
+                                    sectionTitle: `FILE SHEET: ${att.file_name} — ${s.sheetName} (${s.rows.length} rows)`,
+                                    columns: s.columns.slice(0, 12),
+                                    rows: s.rows.slice(0, 150)
+                                });
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         doc.end();
@@ -1831,7 +2094,7 @@ class DprService {
         sheet.getCell(`F${rIdx}`).alignment = { horizontal: 'center', vertical: 'middle' };
         rIdx += 6;
 
-        // Apply clean border styling across all rows
+        // Apply clean border styling across all rows of Sheet 1 (Daily Progress Report)
         sheet.eachRow((row) => {
             row.eachCell((cell) => {
                 cell.border = {
@@ -1843,11 +2106,327 @@ class DprService {
             });
         });
 
+        // Sheet 2+: Bundled Tracker / Work Sheet + Site Measurement (M-Book) + Uploaded Excel Attachments
+        const extras = await this.getBundledExtrasForDpr(dpr);
+
+        if (extras.excelGrid) {
+            const wsTitle = this._makeUniqueSheetName(workbook, 'Tracker & Work Sheet');
+            this._addStyledTableWorksheet(
+                workbook,
+                wsTitle,
+                `${dpr.report_no || 'DPR'} • Tracker / Work Sheet • ${dpr.site_name || 'Site'} (${formatDisplayDate(dpr.report_date)})`,
+                extras.excelGrid.columns,
+                extras.excelGrid.rows
+            );
+        }
+
+        if (extras.measurements.length > 0) {
+            const mColumns = [
+                { key: 'sno', title: 'S.No', width: 8 },
+                { key: 'item_no', title: 'Item No', width: 14 },
+                { key: 'description', title: 'Description of Work', width: 40 },
+                { key: 'location_ref', title: 'Location Reference', width: 22 },
+                { key: 'nos', title: 'Nos', width: 10 },
+                { key: 'length', title: 'Length (m)', width: 12 },
+                { key: 'breadth', title: 'Breadth (m)', width: 12 },
+                { key: 'depth', title: 'Depth (m)', width: 12 },
+                { key: 'quantity', title: 'Total Qty', width: 14 },
+                { key: 'unit', title: 'Unit', width: 10 },
+                { key: 'measurement_date_display', title: 'Date', width: 14 },
+                { key: 'status', title: 'Status', width: 14 },
+                { key: 'measured_by', title: 'Measured By', width: 18 },
+                { key: 'verified_by', title: 'Verified By', width: 18 },
+                { key: 'remarks', title: 'Remarks', width: 26 }
+            ];
+            const mRows = extras.measurements.map((m, idx) => ({
+                sno: idx + 1,
+                item_no: m.item_no || '',
+                description: m.description || '',
+                location_ref: m.location_ref || '',
+                nos: Number(m.nos) || 1,
+                length: Number(m.length) || 0,
+                breadth: Number(m.breadth) || 0,
+                depth: Number(m.depth) || 0,
+                quantity: Number(m.quantity) || 0,
+                unit: m.unit || 'MTR',
+                measurement_date_display: m.measurement_date_display || formatDisplayDate(m.measurement_date),
+                status: m.status || 'SUBMITTED',
+                measured_by: m.measured_by || '',
+                verified_by: m.verified_by || '',
+                remarks: m.remarks || ''
+            }));
+            const mSheetName = this._makeUniqueSheetName(workbook, 'Measurement Sheet');
+            this._addStyledTableWorksheet(
+                workbook,
+                mSheetName,
+                `${dpr.report_no || 'DPR'} • Measurement Sheet (M-Book) • ${dpr.site_name || 'Site'} (${formatDisplayDate(dpr.report_date)})`,
+                mColumns,
+                mRows
+            );
+        }
+
+        if (extras.attachments.length > 0) {
+            for (const att of extras.attachments) {
+                if (Array.isArray(att.parsedSheets) && att.parsedSheets.length > 0) {
+                    for (const s of att.parsedSheets) {
+                        if (Array.isArray(s.columns) && s.columns.length > 0) {
+                            const baseName = `${att.sheet_category === 'MEASUREMENT' ? 'MBook' : 'Att'}_${s.sheetName || att.file_name}`;
+                            const sheetName = this._makeUniqueSheetName(workbook, baseName);
+                            this._addStyledTableWorksheet(
+                                workbook,
+                                sheetName,
+                                `${dpr.report_no || 'DPR'} • Attached: ${att.file_name} (${s.sheetName})`,
+                                s.columns,
+                                s.rows || []
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
         // Set response headers and stream output
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="DPR_${String(dpr.report_no || dpr.dpr_id).replace(/[^a-zA-Z0-9]/g, '_')}.xlsx"`);
         await workbook.xlsx.write(res);
         res.end();
+    }
+
+    async getBundledExtrasForDpr(dpr) {
+        let excelGrid = null;
+        if (dpr?.excel_grid && Array.isArray(dpr.excel_grid.columns) && dpr.excel_grid.columns.length > 0 && Array.isArray(dpr.excel_grid.rows)) {
+            const cols = dpr.excel_grid.columns;
+            const nonSnoKeys = cols
+                .filter((c, i) => i > 0 && !String(c.title || c.label || '').toLowerCase().includes('s.no'))
+                .map((c) => c.key);
+            const checkKeys = nonSnoKeys.length > 0 ? nonSnoKeys : cols.map((c) => c.key);
+            const filledRows = dpr.excel_grid.rows.filter((row) =>
+                checkKeys.some((k) => String(row?.[k] ?? '').trim() !== '')
+            );
+            if (filledRows.length > 0) {
+                excelGrid = { columns: cols, rows: filledRows };
+            }
+        }
+
+        let measurements = [];
+        if (dpr?.include_measurements !== false && dpr?.site_id) {
+            try {
+                const mRes = await pool.query(
+                    `SELECT m.measurement_id, m.item_no, m.description, m.location_ref,
+                            m.nos, m.length, m.breadth, m.depth, m.quantity, m.unit,
+                            TO_CHAR(m.measurement_date, 'YYYY-MM-DD') AS measurement_date,
+                            TO_CHAR(m.measurement_date, 'DD-Mon-YYYY') AS measurement_date_display,
+                            m.measured_by, m.verified_by, m.remarks, m.status
+                     FROM site_measurement_sheets m
+                     WHERE m.site_id = $1
+                       AND ($2::date IS NULL OR m.measurement_date <= $2::date)
+                     ORDER BY m.measurement_date DESC, m.item_no ASC, m.measurement_id ASC
+                     LIMIT 250`,
+                    [cleanInt(dpr.site_id), cleanDate(dpr.report_date)]
+                );
+                measurements = mRes.rows || [];
+            } catch (err) {
+                console.warn('Site measurement bundle lookup skipped:', err.message);
+            }
+        }
+
+        const rawAtts = normalizeAttachments(dpr?.attachments);
+        const attachments = [];
+        for (const att of rawAtts) {
+            const item = { ...att, parsedSheets: [] };
+            const isExcelFile = /\.(xlsx|xls|csv)$/i.test(att.file_name || '');
+            if (isExcelFile && att.attachment_id) {
+                try {
+                    const stored = await this.getDprAttachmentById(att.attachment_id);
+                    if (stored?.file_data) {
+                        const parsed = await this.parseExcelFile(stored.file_data);
+                        if (Array.isArray(parsed?.sheets) && parsed.sheets.length > 0) {
+                            item.parsedSheets = parsed.sheets;
+                        } else if (Array.isArray(parsed?.columns) && parsed.columns.length > 0) {
+                            item.parsedSheets = [{ sheetName: att.file_name, columns: parsed.columns, rows: parsed.rows || [] }];
+                        }
+                    }
+                } catch (parseErr) {
+                    console.warn(`Attachment parse note (${att.file_name}):`, parseErr.message);
+                }
+            }
+            attachments.push(item);
+        }
+
+        return { excelGrid, measurements, attachments };
+    }
+
+    _makeUniqueSheetName(workbook, rawName = 'Sheet') {
+        const cleaned = String(rawName || 'Sheet')
+            .replace(/[\\/?*[\]:]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim() || 'Sheet';
+        let candidate = cleaned.slice(0, 31);
+        let counter = 2;
+        while (workbook.getWorksheet(candidate)) {
+            const suffix = ` (${counter++})`;
+            candidate = cleaned.slice(0, 31 - suffix.length) + suffix;
+        }
+        return candidate;
+    }
+
+    _addStyledTableWorksheet(workbook, sheetName, bannerText, columns = [], rows = []) {
+        const ws = workbook.addWorksheet(sheetName, {
+            views: [{ state: 'frozen', ySplit: 2, showGridLines: true }]
+        });
+        const colCount = Math.max(columns.length, 1);
+        ws.columns = columns.map((col, idx) => {
+            const title = col.title || col.label || `Col ${idx + 1}`;
+            const rawWidth = Number(col.width);
+            const charWidth = Number.isFinite(rawWidth) && rawWidth <= 60 ? rawWidth : Math.round((rawWidth || title.length * 10) / 7);
+            return {
+                key: col.key || `col_${idx}`,
+                width: Math.max(12, Math.min(44, charWidth || 18))
+            };
+        });
+
+        ws.mergeCells(1, 1, 1, colCount);
+        const bannerCell = ws.getCell(1, 1);
+        bannerCell.value = bannerText;
+        bannerCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+        bannerCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        ws.getRow(1).height = 24;
+
+        const headerRow = ws.getRow(2);
+        columns.forEach((col, cIdx) => {
+            const cell = headerRow.getCell(cIdx + 1);
+            cell.value = col.title || col.label || col.key;
+            cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+            cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        });
+        headerRow.height = 22;
+
+        rows.forEach((rowObj, rIdx) => {
+            const row = ws.getRow(rIdx + 3);
+            columns.forEach((col, cIdx) => {
+                const cell = row.getCell(cIdx + 1);
+                const val = rowObj?.[col.key];
+                cell.value = val !== undefined && val !== null ? val : '';
+                cell.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF0F172A' } };
+                if (rIdx % 2 === 1) {
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+                }
+                cell.alignment = {
+                    vertical: 'middle',
+                    horizontal: typeof val === 'number' ? 'right' : 'left',
+                    wrapText: true
+                };
+            });
+            row.height = 19;
+        });
+
+        ws.eachRow((row) => {
+            row.eachCell((cell) => {
+                cell.border = {
+                    top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                    left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                    bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                    right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                };
+            });
+        });
+        return ws;
+    }
+
+    _drawPdfAnnexBanner(doc, W, bannerText) {
+        doc.save();
+        doc.rect(18, 18, W, 24).fill('#0f172a');
+        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8.5).text(bannerText, 24, 25, { width: W - 12, ellipsis: true, lineBreak: false });
+        doc.restore();
+        return 50;
+    }
+
+    _renderPdfAnnexTable(doc, W, startY, annexMeta, { sectionTitle, columns = [], rows = [] }) {
+        if (!columns.length) return startY;
+        const pageBottom = 558;
+        const leftX = 18;
+        let curY = startY;
+
+        const rawWeights = columns.map((c) => Math.max(40, Number(c.width) || 100));
+        const totalWeight = rawWeights.reduce((s, w) => s + w, 0) || 1;
+        const colWidths = rawWeights.map((w) => (w / totalWeight) * W);
+
+        const drawHeader = () => {
+            if (curY + 38 > pageBottom) {
+                doc.addPage({ margin: 18, size: 'A4', layout: 'landscape' });
+                curY = this._drawPdfAnnexBanner(doc, W, annexMeta);
+            }
+            doc.save();
+            doc.rect(leftX, curY, W, 17).fill('#e0f2fe');
+            doc.lineWidth(0.5).rect(leftX, curY, W, 17).stroke('#0284c7');
+            doc.fillColor('#0c4a6e').font('Helvetica-Bold').fontSize(8).text(sectionTitle, leftX + 5, curY + 5, { width: W - 10, ellipsis: true, lineBreak: false });
+            doc.restore();
+            curY += 17;
+
+            doc.save();
+            let x = leftX;
+            doc.rect(leftX, curY, W, 18).fill('#1e293b');
+            columns.forEach((col, cIdx) => {
+                const cw = colWidths[cIdx];
+                doc.lineWidth(0.5).rect(x, curY, cw, 18).stroke('#334155');
+                doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7).text(
+                    String(col.title || col.label || col.key),
+                    x + 3,
+                    curY + 5,
+                    { width: Math.max(cw - 6, 8), ellipsis: true, lineBreak: false }
+                );
+                x += cw;
+            });
+            doc.restore();
+            curY += 18;
+        };
+
+        drawHeader();
+
+        if (!rows.length) {
+            doc.lineWidth(0.5).rect(leftX, curY, W, 18).stroke('#cbd5e1');
+            doc.fillColor('#64748b').font('Helvetica').fontSize(7.5).text('No rows available', leftX + 4, curY + 5, { lineBreak: false });
+            return curY + 26;
+        }
+
+        rows.forEach((rowObj, rIdx) => {
+            doc.font('Helvetica').fontSize(7);
+            let maxH = 16;
+            columns.forEach((col, cIdx) => {
+                const text = String(rowObj?.[col.key] ?? '').trim() || '—';
+                const h = doc.heightOfString(text, { width: Math.max(colWidths[cIdx] - 6, 8) });
+                if (h + 7 > maxH) maxH = Math.min(84, Math.ceil(h + 7));
+            });
+
+            if (curY + maxH > pageBottom) {
+                doc.addPage({ margin: 18, size: 'A4', layout: 'landscape' });
+                curY = this._drawPdfAnnexBanner(doc, W, annexMeta);
+                drawHeader();
+            }
+
+            let x = leftX;
+            if (rIdx % 2 === 1) {
+                doc.save();
+                doc.rect(leftX, curY, W, maxH).fill('#f8fafc');
+                doc.restore();
+            }
+            columns.forEach((col, cIdx) => {
+                const cw = colWidths[cIdx];
+                const text = String(rowObj?.[col.key] ?? '').trim() || '—';
+                doc.lineWidth(0.4).rect(x, curY, cw, maxH).stroke('#cbd5e1');
+                doc.fillColor('#0f172a').font('Helvetica').fontSize(7).text(text, x + 3, curY + 3.5, {
+                    width: Math.max(cw - 6, 8),
+                    height: maxH - 5,
+                    ellipsis: true
+                });
+                x += cw;
+            });
+            curY += maxH;
+        });
+
+        return curY + 14;
     }
 
     async getSiteSheet(siteId) {

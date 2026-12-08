@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
     Bot, Sparkles, X, Send, ArrowRight, Minimize2,
     Maximize2, HelpCircle, RefreshCw, CheckCircle2
@@ -112,32 +113,43 @@ const AIChatbotWidget = () => {
 
     return (
         <div className={`fixed bottom-20 md:bottom-6 right-3 md:right-6 font-sans max-w-[calc(100vw-1.5rem)] ${isOpen ? 'z-50' : 'z-30'}`}>
-            {/* Floating Trigger Button */}
-            {!isOpen && (
-                <button
-                    onClick={() => { setIsOpen(true); setIsMinimized(false); }}
-                    className="relative group flex items-center gap-2 bg-gradient-to-r from-primary-600 to-indigo-600 text-white p-2.5 md:p-3.5 rounded-full shadow-lg hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300"
-                    title="NKD AI Assistant"
-                    aria-label="Open NKD AI Assistant"
-                >
-                    <div className="relative">
-                        <Sparkles className="w-5 h-5 md:w-6 md:h-6 animate-pulse" />
-                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            <AnimatePresence mode="wait">
+                {/* Floating Trigger Button */}
+                {!isOpen ? (
+                    <Motion.button
+                        key="ai-trigger"
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.94 }}
+                        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        onClick={() => { setIsOpen(true); setIsMinimized(false); }}
+                        className="relative group flex items-center gap-2 bg-gradient-to-r from-primary-600 to-indigo-600 text-white p-2.5 md:p-3.5 rounded-full shadow-lg hover:shadow-2xl cursor-pointer"
+                        title="NKD AI Assistant"
+                        aria-label="Open NKD AI Assistant"
+                    >
+                        <div className="relative">
+                            <Sparkles className="w-5 h-5 md:w-6 md:h-6 animate-pulse" />
+                            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                            </span>
+                        </div>
+                        <span className="hidden sm:group-hover:inline-block pr-2 text-sm font-semibold tracking-wide">
+                            Ask AI
                         </span>
-                    </div>
-                    <span className="hidden sm:group-hover:inline-block pr-2 text-sm font-semibold tracking-wide">
-                        Ask AI
-                    </span>
-                </button>
-            )}
-
-            {/* Chat Box Window */}
-            {isOpen && (
-                <div
-                    className={`w-[calc(100vw-1.5rem)] sm:w-96 ${isMinimized ? 'h-auto' : 'h-[min(500px,calc(100vh-8rem))] sm:h-[540px]'} bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col transition-all duration-300 animate-slide-up`}
-                >
+                    </Motion.button>
+                ) : (
+                    /* Chat Box Window */
+                    <Motion.div
+                        key="ai-window"
+                        initial={{ opacity: 0, scale: 0.92, y: 16 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.92, y: 14 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        className={`origin-bottom-right w-[calc(100vw-1.5rem)] sm:w-96 ${isMinimized ? 'h-auto' : 'h-[min(500px,calc(100vh-8rem))] sm:h-[540px]'} bg-white/98 backdrop-blur-xl rounded-2xl shadow-[0_24px_60px_-14px_rgba(15,23,42,0.3)] border border-slate-200/90 overflow-hidden flex flex-col`}
+                    >
                     {/* Header */}
                     <div className="bg-gradient-to-r from-primary-600 to-indigo-700 text-white px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between select-none shrink-0">
                         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -275,8 +287,9 @@ const AIChatbotWidget = () => {
                             </form>
                         </>
                     )}
-                </div>
-            )}
+                    </Motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

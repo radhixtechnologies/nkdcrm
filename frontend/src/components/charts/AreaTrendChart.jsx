@@ -1,4 +1,5 @@
 import { useState, useId } from 'react';
+import { motion as Motion } from 'framer-motion';
 
 const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey = 'day_name', valueKey = 'present' }) => {
     const [hoveredIdx, setHoveredIdx] = useState(null);
@@ -72,9 +73,32 @@ const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey =
                     );
                 })}
 
+                {/* Crosshair hover guide line */}
+                {hoveredIdx !== null && (
+                    <line
+                        x1={points[hoveredIdx].x}
+                        y1={paddingY}
+                        x2={points[hoveredIdx].x}
+                        y2={paddingY + graphHeight}
+                        stroke={color}
+                        strokeOpacity="0.35"
+                        strokeWidth="1.5"
+                        strokeDasharray="3 3"
+                    />
+                )}
+
                 {/* Area and Line */}
-                <path d={areaPath} fill={`url(#${gradientId})`} />
-                <path
+                <Motion.path
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.45 }}
+                    d={areaPath}
+                    fill={`url(#${gradientId})`}
+                />
+                <Motion.path
+                    initial={{ pathLength: 0, opacity: 0.4 }}
+                    animate={{ pathLength: 1, opacity: 1 }}
+                    transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
                     d={linePath}
                     fill="none"
                     stroke={color}
@@ -116,18 +140,21 @@ const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey =
 
             {/* Floating Tooltip */}
             {hoveredIdx !== null && (
-                <div
-                    className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900 text-white text-xs px-2.5 py-1.5 rounded shadow-lg flex flex-col items-center gap-0.5 z-10 animate-in fade-in zoom-in-95 duration-100"
+                <Motion.div
+                    initial={{ opacity: 0, y: 4, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white text-xs px-3 py-1.5 rounded-xl shadow-xl flex flex-col items-center gap-0.5 z-10"
                     style={{
                         left: `${(points[hoveredIdx].x / width) * 100}%`,
                         top: `${(points[hoveredIdx].y / height) * 100 - 8}%`,
                     }}
                 >
-                    <div className="font-semibold">{points[hoveredIdx].raw[labelKey]}</div>
-                    <div className="text-primary-300 font-mono text-[11px]">
+                    <div className="font-bold">{points[hoveredIdx].raw[labelKey]}</div>
+                    <div className="text-sky-300 font-mono text-[11px] tabular-nums">
                         {points[hoveredIdx].val} {valueKey}
                     </div>
-                </div>
+                </Motion.div>
             )}
         </div>
     );

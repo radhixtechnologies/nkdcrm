@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion as Motion } from 'framer-motion';
 
 const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'value', barColor = '#4f46e5' }) => {
     const [hoveredIdx, setHoveredIdx] = useState(null);
@@ -82,13 +83,14 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
                             />
 
                             {/* Actual Bar */}
-                            <rect
+                            <Motion.rect
                                 x={x}
-                                y={y}
                                 width={barWidth}
-                                height={Math.max(barH, 3)}
-                                rx="4"
+                                rx="5"
                                 fill={isHovered ? '#4338ca' : barColor}
+                                initial={{ y: paddingTop + graphHeight, height: 0 }}
+                                animate={{ y, height: Math.max(barH, 3) }}
+                                transition={{ duration: 0.45, delay: Math.min(idx * 0.045, 0.35), ease: [0.16, 1, 0.3, 1] }}
                                 className="transition-colors duration-150"
                             />
 
@@ -126,18 +128,21 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
 
             {/* Hover Tooltip */}
             {hoveredIdx !== null && (
-                <div
-                    className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900 text-white text-xs px-2.5 py-1.5 rounded shadow-lg flex flex-col items-center gap-0.5 z-10 animate-in fade-in zoom-in-95 duration-100"
+                <Motion.div
+                    initial={{ opacity: 0, y: 4, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white text-xs px-3 py-1.5 rounded-xl shadow-xl flex flex-col items-center gap-0.5 z-10"
                     style={{
                         left: `${((paddingX + hoveredIdx * barGroupWidth + barGroupWidth / 2) / width) * 100}%`,
                         top: '15%',
                     }}
                 >
-                    <div className="font-semibold">{data[hoveredIdx][labelKey]}</div>
-                    <div className="text-indigo-300 font-mono text-[11px]">
+                    <div className="font-bold">{data[hoveredIdx][labelKey]}</div>
+                    <div className="text-indigo-300 font-mono text-[11px] tabular-nums">
                         {data[hoveredIdx][valueKey]} employees
                     </div>
-                </div>
+                </Motion.div>
             )}
         </div>
     );
