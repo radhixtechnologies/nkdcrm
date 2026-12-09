@@ -98,6 +98,30 @@ app.get('/uploads/sample_dpr_2.jpg', (req, res) => {
     res.send(renderSampleDprSvg('11kV Trench Alignment & Shifting', 'Cellar Room Core Cutting • Engaged Manpower: 07', '#1d4ed8'));
 });
 
+// Persistent PostgreSQL fallback for uploaded files across redeploys & localhost/cloud environments
+app.use('/uploads', async (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return next();
+    }
+    try {
+        const fileStorageService = require('./services/fileStorageService');
+        const storedFile = await fileStorageService.getFileByKey(req.path);
+        if (storedFile && storedFile.file_data) {
+            const downloadFlag = String(req.query.download || req.query.mode || '').toLowerCase();
+            const disposition = ['1', 'true', 'download'].includes(downloadFlag) ? 'attachment' : 'inline';
+            const safeName = String(storedFile.original_name || storedFile.file_key || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
+            res.setHeader('Content-Type', storedFile.mime_type || 'application/octet-stream');
+            res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            return res.send(storedFile.file_data);
+        }
+        return next();
+    } catch (err) {
+        console.warn('PostgreSQL /uploads fallback lookup skipped:', err.message);
+        return next();
+    }
+});
+
 app.use('/uploads', (req, res) => {
     res.status(404).json({
         success: false,

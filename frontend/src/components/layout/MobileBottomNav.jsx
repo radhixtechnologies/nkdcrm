@@ -20,10 +20,10 @@ const MobileBottomNav = () => {
     const canAttendance = hasPermission('ATTENDANCE', 'can_view');
 
     const getNavLinkClass = ({ isActive }) =>
-        `relative flex flex-col items-center gap-0.5 py-1.5 px-2.5 rounded-xl text-[10px] font-medium transition-colors duration-200 active:scale-90 ${
+        `relative flex flex-col items-center gap-0.5 py-1.5 px-1.5 sm:px-2.5 rounded-xl text-[10px] font-medium transition-all duration-200 active:scale-90 min-w-0 ${
             isActive
                 ? 'text-primary-700 font-bold'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'
+                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70'
         }`;
 
     const renderNavContent = (icon, label, isActive) => (
@@ -32,13 +32,17 @@ const MobileBottomNav = () => {
                 <Motion.span
                     layoutId="mobile-nav-pill"
                     transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                    className="absolute inset-0 rounded-xl bg-primary-50/95 ring-1 ring-primary-200/80 shadow-2xs"
+                    className="absolute inset-0 rounded-xl bg-gradient-to-b from-primary-50 to-sky-50/80 ring-1 ring-primary-200/80 shadow-xs"
                 />
             )}
-            <span className="relative z-10 flex flex-col items-center gap-0.5">
+            <Motion.span
+                animate={{ y: isActive ? -1 : 0, scale: isActive ? 1.05 : 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="relative z-10 flex flex-col items-center gap-0.5 max-w-full"
+            >
                 {icon}
-                <span>{label}</span>
-            </span>
+                <span className="truncate max-w-[54px]">{label}</span>
+            </Motion.span>
         </>
     );
 

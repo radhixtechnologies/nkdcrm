@@ -217,9 +217,9 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                         }}
                                         onMouseLeave={() => setHoveredTip(null)}
                                         className={({ isActive }) =>
-                                            `group relative overflow-hidden flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-200 whitespace-nowrap select-none active:scale-[0.97] ${isActive
+                                            `group relative overflow-hidden flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 whitespace-nowrap select-none active:scale-[0.97] ${isActive
                                                 ? 'text-primary-800 font-bold'
-                                                : 'text-slate-600 hover:bg-slate-50/95 hover:text-slate-900'
+                                                : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 hover:shadow-[inset_0_0_0_1px_rgba(226,232,240,0.85)]'
                                             } ${isJustClicked ? 'sidebar-clicked' : ''} ${!isOpen && 'md:justify-center md:px-0'}`
                                         }
                                         aria-label={item.title}
@@ -246,10 +246,10 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                                         />
                                                     </>
                                                 )}
-                                                <div className={`sidebar-icon-box min-w-[20px] shrink-0 transition-transform duration-200 group-hover:scale-110 relative z-10 ${isActive ? 'text-primary-600' : 'text-slate-400 group-hover:text-primary-600'}`}>
+                                                <div className={`sidebar-icon-box min-w-[20px] shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 relative z-10 ${isActive ? 'text-primary-600' : 'text-slate-400 group-hover:text-primary-600'}`}>
                                                     {item.icon}
                                                 </div>
-                                                <span className={`relative z-10 transition-all duration-200 truncate flex-1 group-hover:translate-x-0.5 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
+                                                <span className={`relative z-10 transition-all duration-200 truncate flex-1 group-hover:translate-x-1 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
                                                     {item.title}
                                                 </span>
                                                 {item.badge && isOpen ? (

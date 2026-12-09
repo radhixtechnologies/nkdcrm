@@ -996,6 +996,9 @@ const runExtendedModulesSchema = async () => {
 
     const recycleBinService = require('./recycleBinService');
     await recycleBinService.ensureRecycleBinTable();
+
+    const fileStorageService = require('./fileStorageService');
+    await fileStorageService.ensureTable();
 };
 
 const createOrUpdateSuperAdmin = async () => {

@@ -21,6 +21,7 @@ import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import EpcMilestonePipeline from '../components/dashboard/EpcMilestonePipeline';
 import SiteWeatherSafetyWidget from '../components/dashboard/SiteWeatherSafetyWidget';
 import SiteSafetyCommandBoard from '../components/dashboard/SiteSafetyCommandBoard';
+import { CashflowSplitDiagram } from '../components/charts/OperationalDiagrams';
 import { AnimatedNumber } from '../components/ui/SaaSPrimitives';
 import toast from 'react-hot-toast';
 
@@ -38,10 +39,12 @@ const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, 
     <Motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, delay, ease: [0.16, 1, 0.3, 1] }}
-        className={`enterprise-card p-4 sm:p-5 flex flex-col justify-between group ${link ? 'card-glow-border' : 'cursor-default'}`}
+        whileHover={{ y: -4, scale: 1.01 }}
+        transition={{ duration: 0.26, delay, ease: [0.22, 1, 0.36, 1] }}
+        className={`enterprise-card p-4 sm:p-5 flex flex-col justify-between group ${link ? 'card-glow-border cursor-pointer' : 'cursor-default'}`}
     >
-        <div className="flex items-start justify-between gap-2">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-sky-500/[0.04] via-transparent to-indigo-500/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        <div className="relative z-10 flex items-start justify-between gap-2">
             <div className="min-w-0">
                 <div className="flex items-center gap-1.5 mb-1.5">
                     <span className="status-dot-pulse bg-primary-500"></span>
@@ -50,7 +53,7 @@ const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, 
                 {loading ? (
                     <div className="shimmer-skeleton h-7 w-24 rounded-lg mt-1" />
                 ) : (
-                    <p className="text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">
+                    <p className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">
                         {numericValue !== undefined ? (
                             <AnimatedNumber value={numericValue} format={valueFormat} />
                         ) : (
@@ -59,12 +62,12 @@ const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, 
                     </p>
                 )}
             </div>
-            <div className={`rounded-xl p-2.5 ${bg} ${color} shrink-0 group-hover:scale-110 group-hover:shadow-md transition-all duration-300 ring-1 ring-black/5 shadow-2xs`}>
+            <div className={`rounded-xl p-2.5 ${bg} ${color} shrink-0 group-hover:scale-110 group-hover:-rotate-3 group-hover:shadow-md transition-all duration-300 ring-1 ring-black/5 shadow-2xs`}>
                 {IconComponent && <IconComponent size={20} strokeWidth={2.2} />}
             </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
+        <div className="relative z-10 mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
             <span className="font-semibold text-slate-600 flex items-center gap-1.5 truncate text-[11px]">
                 {badge}
             </span>
@@ -651,26 +654,26 @@ const AdminDashboard = () => {
                             )}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 mb-4">
-                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                            <div className="hover-lift p-3 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/80">
                                 <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Invoiced</p>
                                 <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.total_invoiced)}
                                 </p>
                             </div>
-                            <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                            <div className="hover-lift p-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80">
                                 <p className="text-[11px] font-semibold text-emerald-700 uppercase">Total Received</p>
                                 <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.total_received)}
                                 </p>
                             </div>
-                            <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
+                            <div className="hover-lift p-3 rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80">
                                 <p className="text-[11px] font-semibold text-amber-700 uppercase">Pending Collection</p>
                                 <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.pending_amount)}
                                 </p>
                             </div>
-                            <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-100">
+                            <div className="hover-lift p-3 rounded-xl bg-rose-50/60 hover:bg-rose-50 border border-rose-200/80">
                                 <p className="text-[11px] font-semibold text-rose-700 uppercase">Overdue</p>
                                 <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate tabular-nums">
                                     {formatCurrency(stats?.invoiceStats?.overdue_amount)}
@@ -702,6 +705,30 @@ const AdminDashboard = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Interactive Client Billing Cashflow Split Diagram */}
+            <CashflowSplitDiagram
+                title="Corporate Billing & Collection Split Diagram"
+                subtitle="Visual breakdown of total gross billing across realized bank receipts, pending & overdue balances"
+                totalLabel="Total Billed Gross"
+                totalAmount={Number(stats?.invoiceStats?.total_invoiced) || 0}
+                segments={[
+                    { key: 'received', label: 'Bank Received', value: Number(stats?.invoiceStats?.total_received) || 0, color: '#10b981' },
+                    {
+                        key: 'tds_ret',
+                        label: 'TDS / Adj.',
+                        value: Math.max(0, (Number(stats?.invoiceStats?.total_invoiced) || 0) - (Number(stats?.invoiceStats?.total_received) || 0) - (Number(stats?.invoiceStats?.pending_amount) || 0)),
+                        color: '#6366f1'
+                    },
+                    {
+                        key: 'pending_non_od',
+                        label: 'Current Pending',
+                        value: Math.max(0, (Number(stats?.invoiceStats?.pending_amount) || 0) - (Number(stats?.invoiceStats?.overdue_amount) || 0)),
+                        color: '#f59e0b'
+                    },
+                    { key: 'overdue', label: 'Overdue', value: Number(stats?.invoiceStats?.overdue_amount) || 0, color: '#ef4444' }
+                ]}
+            />
 
             {/* Interactive Graph Charts Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -800,19 +827,19 @@ const AdminDashboard = () => {
                             </div>
                         ) : (
                             charts.recentActivity.map((act) => (
-                                <div key={act.attendance_id} className="py-3 flex items-center justify-between text-xs gap-2">
+                                <div key={act.attendance_id} className="group py-2.5 px-2 -mx-2 rounded-xl hover:bg-sky-50/60 transition-all duration-150 flex items-center justify-between text-xs gap-2">
                                     <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-700 shrink-0">
+                                        <div className="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-primary-100 group-hover:text-primary-700 flex items-center justify-center font-bold text-slate-700 transition-colors shrink-0">
                                             {act.first_name?.[0] || 'E'}
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="font-semibold text-slate-800 truncate">{act.first_name} {act.last_name}</p>
+                                            <p className="font-semibold text-slate-800 group-hover:text-primary-800 truncate transition-colors">{act.first_name} {act.last_name}</p>
                                             <p className="text-[11px] text-slate-400 font-mono truncate">{act.employee_code}</p>
                                         </div>
                                     </div>
 
                                     <div className="flex items-center gap-2.5 shrink-0">
-                                        <span className="font-mono text-slate-600">
+                                        <span className="font-mono text-slate-600 tabular-nums">
                                             {act.time ? `${act.time} hrs` : act.date}
                                         </span>
                                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -864,7 +891,7 @@ const AdminDashboard = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-5">
                     {/* Left: Quick Stats */}
                     <div className="space-y-3">
-                        <div className="bg-white/10 rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
+                        <div className="bg-white/10 hover:bg-white/15 hover:border-white/25 transition-all rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
                             <div>
                                 <p className="text-[11px] text-slate-300 font-medium uppercase">Today's Recorded Actions</p>
                                 <p className="text-2xl font-black text-white mt-0.5 tabular-nums">
@@ -874,7 +901,7 @@ const AdminDashboard = () => {
                             <Activity size={24} className="text-emerald-400 opacity-80" />
                         </div>
 
-                        <div className="bg-white/10 rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
+                        <div className="bg-white/10 hover:bg-white/15 hover:border-white/25 transition-all rounded-xl p-3.5 border border-white/10 flex items-center justify-between">
                             <div>
                                 <p className="text-[11px] text-slate-300 font-medium uppercase">Recycle Bin Items (Protected)</p>
                                 <p className="text-2xl font-black text-rose-300 mt-0.5 tabular-nums">
@@ -905,7 +932,7 @@ const AdminDashboard = () => {
                         ) : (
                             <div className="space-y-2.5">
                                 {recentAudit.slice(0, 5).map((log) => (
-                                    <div key={log.log_id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 text-xs p-2.5 rounded-xl bg-white/5 hover:bg-white/10 transition-colors">
+                                    <div key={log.log_id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 text-xs p-2.5 rounded-xl bg-white/5 hover:bg-white/12 hover:translate-x-1 border border-transparent hover:border-white/15 transition-all">
                                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                             <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider shrink-0 ${
                                                 log.action === 'CREATE' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :

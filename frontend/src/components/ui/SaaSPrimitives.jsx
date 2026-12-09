@@ -157,45 +157,47 @@ export const SegmentedTabs = ({ tabs = [], activeTab, onChange, className = '' }
     return (
         <div
             role="tablist"
-            className={`inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80 overflow-x-auto no-scrollbar max-w-full ${className}`}
+            className={`inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100/95 border border-slate-200/85 overflow-x-auto no-scrollbar max-w-full shadow-inner ${className}`}
         >
             {tabs.map((tab) => {
                 const isActive = tab.id === activeTab;
                 const IconComp = tab.icon;
                 return (
-                    <button
+                    <Motion.button
                         key={tab.id}
                         type="button"
                         role="tab"
                         aria-selected={isActive}
+                        whileHover={{ y: isActive ? 0 : -1 }}
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => onChange(tab.id)}
-                        className={`relative px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
-                            isActive ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
+                        className={`relative px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                            isActive ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900 hover:bg-white/45'
                         }`}
                     >
                         {isActive && (
                             <Motion.span
                                 layoutId={`segmented-pill-${groupId}`}
                                 transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                                className="absolute inset-0 rounded-xl bg-white shadow-xs border border-slate-200/80"
+                                className="absolute inset-0 rounded-xl bg-white shadow-sm border border-slate-200/90"
                             />
                         )}
                         <span className="relative z-10 flex items-center gap-1.5">
-                            {IconComp && <IconComp size={14} className={isActive ? 'text-primary-600' : ''} />}
+                            {IconComp && <IconComp size={14} className={isActive ? 'text-primary-600' : 'text-slate-400'} />}
                             <span>{tab.label}</span>
                             {tab.count !== undefined && tab.count !== null && (
                                 <span
-                                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
+                                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums transition-colors ${
                                         isActive
                                             ? 'bg-primary-50 text-primary-700 border border-primary-200/80'
-                                            : 'bg-slate-200/70 text-slate-600'
+                                            : 'bg-slate-200/75 text-slate-600'
                                     }`}
                                 >
                                     {tab.count}
                                 </span>
                             )}
                         </span>
-                    </button>
+                    </Motion.button>
                 );
             })}
         </div>
@@ -251,17 +253,58 @@ export const SkeletonTable = ({ rows = 6, columns = 5 }) => (
 );
 
 /**
+ * Interactive Light-Mode Cursor Spotlight Card with spring elevation.
+ */
+export const SpotlightCard = ({ children, className = '', spotlightColor = 'rgba(14, 165, 233, 0.11)', ...props }) => {
+    const [mousePos, setMousePos] = useState({ x: 0, y: 0, active: false });
+
+    const handleMouseMove = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setMousePos({
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+            active: true
+        });
+    };
+
+    return (
+        <Motion.div
+            whileHover={{ y: -3 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            onMouseMove={handleMouseMove}
+            onMouseLeave={() => setMousePos((prev) => ({ ...prev, active: false }))}
+            className={`enterprise-card relative ${className}`}
+            {...props}
+        >
+            <div
+                className="pointer-events-none absolute -inset-px transition-opacity duration-300"
+                style={{
+                    opacity: mousePos.active ? 1 : 0,
+                    background: `radial-gradient(360px circle at ${mousePos.x}px ${mousePos.y}px, ${spotlightColor}, transparent 65%)`
+                }}
+            />
+            <div className="relative z-10">{children}</div>
+        </Motion.div>
+    );
+};
+
+/**
  * Polished empty-state container with icon halo and optional primary action.
  */
 export const EmptyState = ({ icon: IconComponent, title, description, action }) => (
-    <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+    <Motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="py-12 px-4 text-center flex flex-col items-center justify-center"
+    >
         {IconComponent && (
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-50 border border-slate-200/80 text-slate-400 flex items-center justify-center mb-3.5 shadow-2xs">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-slate-100 to-white border border-slate-200/90 text-slate-400 flex items-center justify-center mb-3.5 shadow-sm animate-float">
                 <IconComponent size={24} />
             </div>
         )}
         <h4 className="text-sm font-extrabold text-slate-800 tracking-tight">{title}</h4>
         {description && <p className="text-xs text-slate-500 mt-1 max-w-sm leading-relaxed">{description}</p>}
         {action && <div className="mt-4">{action}</div>}
-    </div>
+    </Motion.div>
 );

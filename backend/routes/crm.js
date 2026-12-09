@@ -41,6 +41,7 @@ const siteOperationsService = require('../services/siteOperationsService');
 const bulkImportService = require('../services/bulkImportService');
 const pdfInvoiceParserService = require('../services/pdfInvoiceParserService');
 const invoiceAttachmentService = require('../services/invoiceAttachmentService');
+const fileStorageService = require('../services/fileStorageService');
 
 const router = express.Router();
 router.use(authenticate);
@@ -462,24 +463,26 @@ router.put('/employees/profile/update', async (req, res, next) => {
 router.post(
     '/employees/upload-document',
     requireAnyPermission('EMPLOYEES.can_create', 'EMPLOYEES.can_update', 'RECRUITMENT.can_create', 'RECRUITMENT.can_update', 'BENEFITS.can_create'),
-    upload.any(),
-    (req, res, next) => {
+    upload.uploadMemory.any(),
+    async (req, res, next) => {
         try {
             const files = req.files || (req.file ? [req.file] : []);
             if (!files || files.length === 0) {
                 return res.status(400).json({ success: false, message: 'No file uploaded' });
             }
 
-            const uploaded = files.map(f => {
-                const fileUrl = `/uploads/${f.filename}`;
-                return {
-                    url: fileUrl,
-                    filename: f.filename,
-                    originalName: f.originalname,
-                    size: f.size,
-                    mimetype: f.mimetype
-                };
-            });
+            const uploaded = await Promise.all(
+                files.map(async (f) => {
+                    const buffer = getFileBuffer(f);
+                    return await fileStorageService.saveFile({
+                        buffer,
+                        originalName: f.originalname,
+                        mimeType: f.mimetype,
+                        category: req.body?.category || 'EMPLOYEE_DOCUMENT',
+                        uploadedBy: req.user?.userId || null
+                    });
+                })
+            );
 
             const firstUrl = uploaded[0]?.url || '';
             return res.json({
@@ -2711,18 +2714,25 @@ router.get('/dpr/archive/site-wise', requirePermission('DPR', 'can_view'), async
     } catch (error) { return sendError(next, error); }
 });
 
-router.post('/dpr/upload-photo', requireAnyPermission('DPR.can_create', 'DPR.can_update'), upload.single('file'), (req, res) => {
+router.post('/dpr/upload-photo', requireAnyPermission('DPR.can_create', 'DPR.can_update'), upload.uploadMemory.single('file'), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ success: false, message: 'No photo file uploaded' });
         }
-        const fileUrl = `/uploads/${req.file.filename}`;
+        const buffer = getFileBuffer(req.file);
+        const saved = await fileStorageService.saveFile({
+            buffer,
+            originalName: req.file.originalname,
+            mimeType: req.file.mimetype,
+            category: 'DPR_PHOTO',
+            uploadedBy: req.user?.userId || null
+        });
         return res.json({
             success: true,
-            url: fileUrl,
+            url: saved.url,
             message: 'DPR photo uploaded successfully',
-            filename: req.file.originalname,
-            storage_filename: req.file.filename
+            filename: saved.originalName,
+            storage_filename: saved.filename
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
@@ -3063,17 +3073,25 @@ router.delete('/site-operations/tools/:id', requirePermission('DPR', 'can_delete
     } catch (error) { return sendError(next, error); }
 });
 
-router.post('/site-operations/tools/upload-certificate', requireAnyPermission('DPR.can_create', 'DPR.can_update'), upload.single('file'), (req, res) => {
+router.post('/site-operations/tools/upload-certificate', requireAnyPermission('DPR.can_create', 'DPR.can_update'), upload.uploadMemory.single('file'), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ success: false, message: 'No certificate file uploaded' });
         }
-        const fileUrl = `/uploads/${req.file.filename}`;
+        const buffer = getFileBuffer(req.file);
+        const saved = await fileStorageService.saveFile({
+            buffer,
+            originalName: req.file.originalname,
+            mimeType: req.file.mimetype,
+            category: 'TOOL_CERTIFICATE',
+            uploadedBy: req.user?.userId || null
+        });
         return res.json({
             success: true,
-            url: fileUrl,
+            url: saved.url,
             message: 'Certificate uploaded successfully',
-            filename: req.file.originalname
+            filename: saved.originalName,
+            storage_filename: saved.filename
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });

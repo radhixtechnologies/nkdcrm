@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     ClipboardList, AlertTriangle, Ruler, Truck, Wrench, Plus,
     Search, Download, Building2, CheckCircle2, Clock, Trash2, Edit2, X,
     Phone, Mail, MapPin, Users, Droplets, Activity, ExternalLink,
     Folder, FolderOpen, Calendar, Image as ImageIcon, FileSpreadsheet,
-    ChevronRight, ChevronDown, Sparkles, UploadCloud, Eye, Lock, Unlock,
-    ShieldCheck, Copy, XCircle, Bell, MessageSquare, LayoutGrid, Table2, FileText
+    ChevronRight, ChevronDown, ChevronUp, Sparkles, UploadCloud, Eye, Lock, Unlock,
+    ShieldCheck, Copy, XCircle, Bell, MessageSquare, LayoutGrid, Table2, FileText, BarChart3
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import siteOperationsService from '../services/siteOperationsService';
@@ -19,6 +19,10 @@ import DprLiveSheetHub from '../components/dpr/DprLiveSheetHub';
 import DprLockPolicyModal from '../components/dpr/DprLockPolicyModal';
 import DprNotificationsDrawer from '../components/dpr/DprNotificationsDrawer';
 import DprReviewModal from '../components/dpr/DprReviewModal';
+import AreaTrendChart from '../components/charts/AreaTrendChart';
+import DonutChart from '../components/charts/DonutChart';
+import { PipelineFunnelDiagram } from '../components/charts/OperationalDiagrams';
+import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError, getFileUrl } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
@@ -226,6 +230,7 @@ const DPRManagementHub = () => {
     const [dprAttachmentCategory, setDprAttachmentCategory] = useState('TRACKER');
     const [showMasterDetails, setShowMasterDetails] = useState(false);
     const [dprViewMode, setDprViewMode] = useState('split'); // 'split' | 'table'
+    const [showDprAnalytics, setShowDprAnalytics] = useState(false);
 
     // Module 2: Concerns State
     const [concerns, setConcerns] = useState([]);
@@ -593,6 +598,80 @@ const DPRManagementHub = () => {
             };
         });
     };
+
+    const dprAnalytics = useMemo(() => {
+        let approved = 0;
+        let pending = 0;
+        let rejected = 0;
+        let withSheetOrAtt = 0;
+
+        dprs.forEach((d) => {
+            const st = String(d.approval_status || 'APPROVED').toUpperCase();
+            if (st === 'APPROVED') approved += 1;
+            else if (st === 'REJECTED') rejected += 1;
+            else pending += 1;
+
+            const hasGrid = Array.isArray(d.excel_grid?.rows) && d.excel_grid.rows.length > 0;
+            const hasAtt = Array.isArray(d.attachments) && d.attachments.length > 0;
+            if (hasGrid || hasAtt) withSheetOrAtt += 1;
+        });
+
+        const statusDonut = [
+            { label: 'Approved & Live', value: approved, color: '#10b981' },
+            { label: 'Pending Review', value: pending, color: '#f59e0b' },
+            { label: 'Rejected', value: rejected, color: '#ef4444' }
+        ].filter((x) => x.value > 0);
+
+        const manpowerTrend = [...dprs]
+            .slice(0, 8)
+            .reverse()
+            .map((d) => {
+                const avail = d.manpower_total ?? (Array.isArray(d.manpower_data)
+                    ? d.manpower_data.reduce((s, m) => s + (parseInt(m?.available, 10) || 0), 0)
+                    : 0);
+                return {
+                    date_label: formatIstDate(d.report_date).slice(0, 6),
+                    manpower: avail
+                };
+            });
+
+        const flowStages = [
+            {
+                key: 'ALL',
+                label: '1. Total Logged DPRs',
+                caption: 'All site field reports',
+                count: dprs.length,
+                icon: ClipboardList,
+                badgeClass: 'bg-sky-50 text-sky-700 border-sky-200'
+            },
+            {
+                key: 'PENDING_APPROVAL',
+                label: '2. Pending Review',
+                caption: 'Admin queue check',
+                count: pending,
+                icon: Clock,
+                badgeClass: 'bg-amber-50 text-amber-700 border-amber-200'
+            },
+            {
+                key: 'APPROVED',
+                label: '3. Official Folders',
+                caption: 'Verified site records',
+                count: approved,
+                icon: CheckCircle2,
+                badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            },
+            {
+                key: 'BUNDLED',
+                label: '4. Sheet / File Linked',
+                caption: 'With tracker/attachments',
+                count: withSheetOrAtt,
+                icon: FileSpreadsheet,
+                badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            }
+        ];
+
+        return { statusDonut, manpowerTrend, flowStages };
+    }, [dprs]);
 
     const handleDprAttachmentUpload = async (e) => {
         const file = e.target.files?.[0];
@@ -1416,54 +1495,54 @@ const DPRManagementHub = () => {
                 </div>
 
                 {/* KPI Metrics Row */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mt-6 pt-6 border-t border-white/10">
-                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-white/25 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mt-6 pt-6 border-t border-white/10">
+                    <div className="glass-tile-hover bg-white/[0.07] rounded-2xl p-3.5 border border-white/10 backdrop-blur-md cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Daily Reports Logged</span>
                         <div className="flex items-center justify-between mt-1.5">
                             <span className="text-xl sm:text-2xl font-black text-white tabular-nums group-hover:text-sky-300 transition-colors">{stats?.dprs?.total_dprs ?? dprs.length}</span>
-                            <div className="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <div className="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center group-hover:scale-110 group-hover:-rotate-3 transition-transform">
                                 <ClipboardList size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-rose-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
+                    <div className="glass-tile-hover bg-white/[0.07] rounded-2xl p-3.5 border border-white/10 hover:border-rose-400/45 backdrop-blur-md cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Open Showstoppers</span>
                         <div className="flex items-center justify-between mt-1.5">
                             <span className="text-xl sm:text-2xl font-black text-rose-300 tabular-nums">{stats?.concerns?.open_concerns || 0}</span>
-                            <div className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <div className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center group-hover:scale-110 group-hover:-rotate-3 transition-transform">
                                 <AlertTriangle size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-emerald-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
+                    <div className="glass-tile-hover bg-white/[0.07] rounded-2xl p-3.5 border border-white/10 hover:border-emerald-400/45 backdrop-blur-md cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Measured Work (Qty)</span>
                         <div className="flex items-center justify-between mt-1.5">
                             <span className="text-xl sm:text-2xl font-black text-emerald-300 tabular-nums">{parseFloat(stats?.measurements?.total_measured_qty || 0).toLocaleString()}</span>
-                            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center group-hover:scale-110 group-hover:-rotate-3 transition-transform">
                                 <Ruler size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-amber-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md transition-all duration-200 cursor-default group">
+                    <div className="glass-tile-hover bg-white/[0.07] rounded-2xl p-3.5 border border-white/10 hover:border-amber-400/45 backdrop-blur-md cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Mapped Suppliers</span>
                         <div className="flex items-center justify-between mt-1.5">
                             <span className="text-xl sm:text-2xl font-black text-white tabular-nums group-hover:text-amber-300 transition-colors">{stats?.vendors?.total_vendors ?? vendors.length}</span>
-                            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 group-hover:-rotate-3 transition-transform">
                                 <Truck size={18} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white/[0.07] hover:bg-white/[0.12] rounded-2xl p-3.5 border border-white/10 hover:border-indigo-400/40 hover:scale-[1.02] shadow-2xs hover:shadow-lg backdrop-blur-md col-span-2 sm:col-span-1 transition-all duration-200 cursor-default group">
+                    <div className="glass-tile-hover bg-white/[0.07] rounded-2xl p-3.5 border border-white/10 hover:border-indigo-400/45 backdrop-blur-md sm:col-span-2 lg:col-span-1 cursor-default group">
                         <span className="text-[11px] text-slate-300 font-semibold block uppercase tracking-wider">Tools & TPI Valid</span>
                         <div className="flex items-center justify-between mt-1.5">
                             <span className="text-xl sm:text-2xl font-black text-indigo-300 tabular-nums">
                                 {stats?.tools?.valid_tools || 0} <span className="text-xs text-slate-400 font-normal">/ {stats?.tools?.total_tools || 0}</span>
                             </span>
-                            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center group-hover:scale-110 group-hover:-rotate-3 transition-transform">
                                 <Wrench size={18} />
                             </div>
                         </div>
@@ -1633,7 +1712,75 @@ const DPRManagementHub = () => {
                             <Droplets size={16} />
                             11kV Trench Dewatering Register ({trenchCount} Records)
                         </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowDprAnalytics((p) => !p)}
+                            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
+                                showDprAnalytics
+                                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:border-primary-300 hover:text-primary-700'
+                            }`}
+                        >
+                            <BarChart3 size={16} className={showDprAnalytics ? 'text-sky-300' : 'text-primary-600'} />
+                            <span>Charts &amp; Process Flow</span>
+                            {showDprAnalytics ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
                     </div>
+
+                    {showDprAnalytics && (
+                        <div className="space-y-4 animate-fade-in">
+                            <PipelineFunnelDiagram
+                                title="DPR Submission, Review & Official Archive Flow"
+                                subtitle="Click Pending Review or Approved Folders to filter DPR reports directly"
+                                stages={dprAnalytics.flowStages}
+                                activeStageKey={dprStatusFilter}
+                                onStageClick={(key) => {
+                                    if (key === 'ALL' || key === 'PENDING_APPROVAL' || key === 'APPROVED') {
+                                        setDprSubTab('reports');
+                                        setDprStatusFilter(key);
+                                    }
+                                }}
+                            />
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <div className="enterprise-card p-5">
+                                    <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
+                                        <div>
+                                            <h4 className="text-sm font-black text-slate-900">Recent DPR Manpower Trend</h4>
+                                            <p className="text-[11px] text-slate-500">Available manpower count across latest logged DPR dates</p>
+                                        </div>
+                                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                            Last {dprAnalytics.manpowerTrend.length} Logs
+                                        </span>
+                                    </div>
+                                    <AreaTrendChart
+                                        data={dprAnalytics.manpowerTrend}
+                                        height={205}
+                                        color="#0284c7"
+                                        labelKey="date_label"
+                                        valueKey="manpower"
+                                    />
+                                </div>
+                                <div className="enterprise-card p-5">
+                                    <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
+                                        <div>
+                                            <h4 className="text-sm font-black text-slate-900">DPR Approval Distribution</h4>
+                                            <p className="text-[11px] text-slate-500">Approved site folder vs pending review queue</p>
+                                        </div>
+                                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            {dprs.length} Total
+                                        </span>
+                                    </div>
+                                    <DonutChart
+                                        data={dprAnalytics.statusDonut}
+                                        size={185}
+                                        title="DPRs"
+                                        subtitle="Approval Status"
+                                    />
+                                </div>
+                            </div>
+                            <WorkflowFlowchart defaultWorkflow="epc_dpr" allowSwitch={false} />
+                        </div>
+                    )}
 
                     {/* Interactive Excel Editor Callout Banner */}
                     <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 text-white p-3.5 sm:p-4 rounded-2xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">

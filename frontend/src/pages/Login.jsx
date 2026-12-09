@@ -34,7 +34,7 @@ const Login = () => {
     };
 
     return (
-        <div className="h-full enterprise-mesh-bg flex items-center justify-center p-3 sm:p-5 lg:p-6 relative overflow-y-auto overflow-x-hidden">
+        <div className="min-h-[100dvh] h-full enterprise-mesh-bg flex items-center justify-center p-3 sm:p-5 lg:p-6 relative overflow-y-auto overflow-x-hidden">
             {/* Ambient Background Glows */}
             <div className="fixed inset-0 overflow-hidden pointer-events-none">
                 <div className="absolute top-[-15%] right-[-10%] w-[520px] h-[520px] bg-primary-200/40 rounded-full blur-3xl animate-orb-float" />
@@ -105,10 +105,11 @@ const Login = () => {
                                         key={item.title}
                                         initial={{ opacity: 0, x: -10 }}
                                         animate={{ opacity: 1, x: 0 }}
+                                        whileHover={{ x: 5, scale: 1.015 }}
                                         transition={{ duration: 0.28, delay: 0.08 + idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
-                                        className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs hover:bg-white/10 transition-colors"
+                                        className="group flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 hover:border-sky-400/35 backdrop-blur-xs hover:bg-white/10 transition-all cursor-default"
                                     >
-                                        <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}>
+                                        <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 group-hover:-rotate-3 ${item.color}`}>
                                             <IconComp size={17} />
                                         </div>
                                         <div className="min-w-0">

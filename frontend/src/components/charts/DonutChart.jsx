@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion as Motion } from 'framer-motion';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 
 const PALETTE = [
     '#4f46e5', // Indigo
@@ -47,10 +47,10 @@ const DonutChart = ({ data = [], size = 200, title = 'Total', subtitle = '' }) =
     }, { offset: 0, items: [] }).items;
 
     return (
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-6 p-2">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-6 p-2">
             {/* Donut SVG */}
             <div className="relative shrink-0" style={{ width: size, height: size }}>
-                <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90">
+                <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90 overflow-visible">
                     {/* Background Ring */}
                     <circle
                         cx={center}
@@ -62,74 +62,109 @@ const DonutChart = ({ data = [], size = 200, title = 'Total', subtitle = '' }) =
                     />
 
                     {/* Colored Slices */}
-                    {slices.map((slice, idx) => (
-                        <Motion.circle
-                            key={idx}
-                            cx={center}
-                            cy={center}
-                            r={radius}
-                            fill="transparent"
-                            stroke={slice.color}
-                            strokeWidth={hoveredIdx === idx ? strokeWidth + 5 : strokeWidth}
-                            strokeDasharray={slice.strokeDasharray}
-                            strokeDashoffset={slice.strokeDashoffset}
-                            strokeLinecap="butt"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.35, delay: idx * 0.05 }}
-                            className="transition-[stroke-width] duration-200 cursor-pointer"
-                            onMouseEnter={() => setHoveredIdx(idx)}
-                            onMouseLeave={() => setHoveredIdx(null)}
-                        />
-                    ))}
+                    {slices.map((slice, idx) => {
+                        const isHovered = hoveredIdx === idx;
+                        const isDimmed = hoveredIdx !== null && !isHovered;
+                        return (
+                            <Motion.circle
+                                key={idx}
+                                cx={center}
+                                cy={center}
+                                r={radius}
+                                fill="transparent"
+                                stroke={slice.color}
+                                strokeWidth={isHovered ? strokeWidth + 6 : strokeWidth}
+                                strokeDasharray={slice.strokeDasharray}
+                                strokeDashoffset={slice.strokeDashoffset}
+                                strokeLinecap="butt"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: isDimmed ? 0.35 : 1 }}
+                                transition={{ duration: 0.28, delay: hoveredIdx === null ? idx * 0.05 : 0 }}
+                                className="transition-[stroke-width] duration-200 cursor-pointer"
+                                style={{
+                                    filter: isHovered ? `drop-shadow(0 0 8px ${slice.color}66)` : 'none'
+                                }}
+                                onMouseEnter={() => setHoveredIdx(idx)}
+                                onMouseLeave={() => setHoveredIdx(null)}
+                                onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+                            />
+                        );
+                    })}
                 </svg>
 
                 {/* Center Content */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                    {hoveredIdx !== null ? (
-                        <>
-                            <span className="text-2xl font-bold text-slate-800">{slices[hoveredIdx].val}</span>
-                            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                {slices[hoveredIdx].percentage}%
-                            </span>
-                            <span className="text-[11px] text-slate-400 max-w-[80px] truncate">
-                                {slices[hoveredIdx].label}
-                            </span>
-                        </>
-                    ) : (
-                        <>
-                            <span className="text-2xl font-bold text-slate-800">{total}</span>
-                            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{title}</span>
-                            {subtitle && <span className="text-[10px] text-slate-400">{subtitle}</span>}
-                        </>
-                    )}
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
+                    <AnimatePresence mode="wait">
+                        {hoveredIdx !== null && slices[hoveredIdx] ? (
+                            <Motion.div
+                                key={`slice-${hoveredIdx}`}
+                                initial={{ opacity: 0, scale: 0.9 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.9 }}
+                                transition={{ duration: 0.14 }}
+                                className="flex flex-col items-center"
+                            >
+                                <span className="text-2xl font-black text-slate-900 tabular-nums">{slices[hoveredIdx].val}</span>
+                                <span
+                                    className="text-xs font-extrabold uppercase tracking-wider"
+                                    style={{ color: slices[hoveredIdx].color }}
+                                >
+                                    {slices[hoveredIdx].percentage}%
+                                </span>
+                                <span className="text-[11px] font-semibold text-slate-500 max-w-[92px] truncate mt-0.5">
+                                    {slices[hoveredIdx].label}
+                                </span>
+                            </Motion.div>
+                        ) : (
+                            <Motion.div
+                                key="total"
+                                initial={{ opacity: 0, scale: 0.92 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.92 }}
+                                transition={{ duration: 0.14 }}
+                                className="flex flex-col items-center"
+                            >
+                                <span className="text-2xl font-black text-slate-900 tabular-nums">{total}</span>
+                                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{title}</span>
+                                {subtitle && <span className="text-[10px] text-slate-400">{subtitle}</span>}
+                            </Motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
             </div>
 
             {/* Legend List */}
-            <div className="flex flex-col gap-2 w-full max-w-xs">
-                {slices.map((slice, idx) => (
-                    <div
-                        key={idx}
-                        className={`flex items-center justify-between text-xs p-1.5 rounded-lg transition-colors cursor-pointer ${
-                            hoveredIdx === idx ? 'bg-slate-100 font-semibold' : 'hover:bg-slate-50'
-                        }`}
-                        onMouseEnter={() => setHoveredIdx(idx)}
-                        onMouseLeave={() => setHoveredIdx(null)}
-                    >
-                        <div className="flex items-center gap-2 truncate">
-                            <span
-                                className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: slice.color }}
-                            />
-                            <span className="text-slate-700 truncate">{slice.label}</span>
-                        </div>
-                        <div className="flex items-center gap-2 font-mono text-slate-500 shrink-0">
-                            <span>{slice.val}</span>
-                            <span className="text-slate-400 text-[11px]">({slice.percentage}%)</span>
-                        </div>
-                    </div>
-                ))}
+            <div className="flex flex-col gap-1.5 w-full max-w-xs">
+                {slices.map((slice, idx) => {
+                    const isActive = hoveredIdx === idx;
+                    return (
+                        <Motion.div
+                            key={idx}
+                            whileHover={{ x: 3 }}
+                            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                            className={`flex items-center justify-between text-xs p-2 rounded-xl border transition-all cursor-pointer ${
+                                isActive
+                                    ? 'bg-slate-100/90 border-slate-300 font-bold shadow-2xs'
+                                    : 'border-transparent hover:bg-slate-50 hover:border-slate-200/70'
+                            }`}
+                            onMouseEnter={() => setHoveredIdx(idx)}
+                            onMouseLeave={() => setHoveredIdx(null)}
+                            onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+                        >
+                            <div className="flex items-center gap-2 truncate">
+                                <span
+                                    className={`w-2.5 h-2.5 rounded-full shrink-0 transition-transform ${isActive ? 'scale-125' : ''}`}
+                                    style={{ backgroundColor: slice.color }}
+                                />
+                                <span className="text-slate-700 truncate">{slice.label}</span>
+                            </div>
+                            <div className="flex items-center gap-2 font-mono text-slate-600 shrink-0 tabular-nums">
+                                <span className="font-bold text-slate-800">{slice.val}</span>
+                                <span className="text-slate-400 text-[11px]">({slice.percentage}%)</span>
+                            </div>
+                        </Motion.div>
+                    );
+                })}
             </div>
         </div>
     );

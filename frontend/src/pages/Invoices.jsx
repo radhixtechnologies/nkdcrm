@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     Receipt, Building2, Plus, Search, Filter,
     CheckCircle, AlertTriangle, Clock, Download, Upload,
-    Check, X, Phone, Mail, MapPin, Edit3, Trash2, CreditCard, Sparkles, Eye
+    Check, X, Phone, Mail, MapPin, Edit3, Trash2, CreditCard, Sparkles, Eye,
+    BarChart3, ChevronDown, ChevronUp
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import invoiceService from '../services/invoiceService';
@@ -13,6 +14,9 @@ import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
 import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
 import InvoiceDocumentPreviewModal from '../components/common/InvoiceDocumentPreviewModal';
+import DonutChart from '../components/charts/DonutChart';
+import { CashflowSplitDiagram, HorizontalBarChart } from '../components/charts/OperationalDiagrams';
+import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 
 const getIstOffsetDate = (days) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
@@ -93,6 +97,7 @@ const Invoices = () => {
     const canDelete = hasPermission('INVOICES', 'can_delete');
 
     const [activeTab, setActiveTab] = useState('invoices');
+    const [showAnalytics, setShowAnalytics] = useState(true);
     const [loading, setLoading] = useState(true);
     const [invoices, setInvoices] = useState([]);
     const [clients, setClients] = useState([]);
@@ -414,6 +419,45 @@ const Invoices = () => {
         return matchesSearch && matchesStatus;
     });
 
+    const invoiceAnalytics = useMemo(() => {
+        const statusCounts = { Paid: 0, 'Part Paid': 0, Pending: 0, Overdue: 0 };
+        const clientTotals = {};
+        invoices.forEach((inv) => {
+            const st = String(inv.status || 'PENDING').toUpperCase();
+            if (st === 'PAID') statusCounts.Paid += 1;
+            else if (st === 'PARTIAL') statusCounts['Part Paid'] += 1;
+            else if (st === 'OVERDUE') statusCounts.Overdue += 1;
+            else statusCounts.Pending += 1;
+
+            const clientKey = inv.client_name || inv.company_name || 'Other Client';
+            if (!clientTotals[clientKey]) {
+                clientTotals[clientKey] = { value: 0, count: 0 };
+            }
+            clientTotals[clientKey].value += Number(inv.total_amount) || 0;
+            clientTotals[clientKey].count += 1;
+        });
+
+        const statusDonut = [
+            { label: 'Paid', value: statusCounts.Paid, color: '#10b981' },
+            { label: 'Part Paid', value: statusCounts['Part Paid'], color: '#0ea5e9' },
+            { label: 'Pending', value: statusCounts.Pending, color: '#f59e0b' },
+            { label: 'Overdue', value: statusCounts.Overdue, color: '#ef4444' }
+        ].filter((d) => d.value > 0);
+
+        const topClients = Object.entries(clientTotals)
+            .map(([label, d]) => ({
+                label,
+                value: d.value,
+                meta: `${d.count} bill${d.count === 1 ? '' : 's'}`,
+                color: '#0284c7',
+                colorEnd: '#4f46e5'
+            }))
+            .sort((a, b) => b.value - a.value)
+            .slice(0, 5);
+
+        return { statusDonut, topClients };
+    }, [invoices]);
+
     const previewSubtotal = Number(invoiceForm.subtotal) || 0;
     const previewTaxRate = Number(invoiceForm.tax_rate) || 0;
     const previewTdsRate = Number(invoiceForm.tds_rate) || 0;
@@ -503,7 +547,7 @@ const Invoices = () => {
             </div>
 
             {/* Financial Overview Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
                 <div className="enterprise-card card-glow-border animate-stagger-1 p-5 group cursor-default">
                     <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
@@ -567,25 +611,85 @@ const Invoices = () => {
                 </div>
             </div>
 
-            {/* Navigation Tabs */}
-            <div className="flex border-b border-slate-200 gap-6 text-sm font-semibold overflow-x-auto no-scrollbar">
-                <button
-                    onClick={() => setActiveTab('invoices')}
-                    className={`pb-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'invoices' ? 'border-b-2 border-primary-600 text-primary-600' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                    <Receipt size={16} /> Sales Billing Register ({invoices.length})
-                </button>
-                <button
-                    onClick={() => setActiveTab('clients')}
-                    className={`pb-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'clients' ? 'border-b-2 border-primary-600 text-primary-600' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                    <Building2 size={16} /> Client Master ({clients.length})
-                </button>
+            {/* Navigation Tabs & Analytics Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-0.5">
+                <div className="flex gap-6 text-sm font-semibold overflow-x-auto no-scrollbar">
+                    <button
+                        onClick={() => setActiveTab('invoices')}
+                        className={`pb-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${activeTab === 'invoices' ? 'border-b-2 border-primary-600 text-primary-600' : 'text-slate-500 hover:text-slate-800'}`}
+                    >
+                        <Receipt size={16} /> Sales Billing Register ({invoices.length})
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('clients')}
+                        className={`pb-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${activeTab === 'clients' ? 'border-b-2 border-primary-600 text-primary-600' : 'text-slate-500 hover:text-slate-800'}`}
+                    >
+                        <Building2 size={16} /> Client Master ({clients.length})
+                    </button>
+                </div>
+
+                {activeTab === 'invoices' && (
+                    <button
+                        type="button"
+                        onClick={() => setShowAnalytics((prev) => !prev)}
+                        className="mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-primary-300 text-xs font-bold text-slate-700 hover:text-primary-700 shadow-2xs transition-colors cursor-pointer"
+                    >
+                        <BarChart3 size={14} className="text-primary-600" />
+                        <span>{showAnalytics ? 'Hide Charts & Flow' : 'Show Charts & Flow'}</span>
+                        {showAnalytics ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    </button>
+                )}
             </div>
 
             {/* TAB 1: INVOICES LIST */}
             {activeTab === 'invoices' && (
                 <div className="space-y-4">
+                    {showAnalytics && (
+                        <div className="space-y-4 animate-fade-in">
+                            <CashflowSplitDiagram
+                                title="Sales Billing & Realization Flow Diagram"
+                                subtitle="Visual settlement split across bank realization, 194C TDS credit, retention & pending receivables"
+                                totalLabel="Gross Billed Value"
+                                totalAmount={Number(stats.total_invoiced) || 0}
+                                segments={[
+                                    { key: 'received', label: 'Bank Received', value: Number(stats.total_received) || 0, color: '#10b981' },
+                                    { key: 'tds', label: 'TDS (194C)', value: Number(stats.total_tds) || 0, color: '#6366f1' },
+                                    { key: 'retention', label: 'Retention Held', value: Number(stats.total_retention) || 0, color: '#8b5cf6' },
+                                    { key: 'pending', label: 'Pending Dues', value: Number(stats.pending_amount) || 0, color: '#f59e0b' }
+                                ]}
+                            />
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <div className="enterprise-card p-5">
+                                    <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
+                                        <div>
+                                            <h4 className="text-sm font-black text-slate-900">Invoice Settlement Breakdown</h4>
+                                            <p className="text-[11px] text-slate-500">Status distribution across registered bills</p>
+                                        </div>
+                                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            {invoices.length} Bills
+                                        </span>
+                                    </div>
+                                    <DonutChart
+                                        data={invoiceAnalytics.statusDonut}
+                                        size={185}
+                                        title="Invoices"
+                                        subtitle="By Status"
+                                    />
+                                </div>
+
+                                <HorizontalBarChart
+                                    title="Top Clients by Billing Value (INR)"
+                                    subtitle="Cumulative gross billing per client"
+                                    data={invoiceAnalytics.topClients}
+                                    format="currency"
+                                    emptyText="Add bills to view client billing rankings"
+                                />
+                            </div>
+
+                            <WorkflowFlowchart defaultWorkflow="finance" allowSwitch={false} />
+                        </div>
+                    )}
                     {/* Filter bar */}
                     <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center bg-white p-4 rounded-xl border border-slate-200">
                         <div className="relative w-full sm:w-80">
@@ -617,7 +721,7 @@ const Invoices = () => {
 
                     {/* Desktop Table */}
                     <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs">
-                        <div className="overflow-x-auto">
+                        <div className="responsive-table-wrap">
                             <table className="w-full text-left text-xs text-slate-600">
                                 <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
                                     <tr>

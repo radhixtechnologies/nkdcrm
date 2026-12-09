@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { motion as Motion } from 'framer-motion';
+import { useState, useId } from 'react';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 
 const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'value', barColor = '#4f46e5' }) => {
     const [hoveredIdx, setHoveredIdx] = useState(null);
+    const barGradId = useId();
+    const hoverGradId = useId();
+    const barGlowId = useId();
 
     if (!data || data.length === 0) {
         return (
@@ -28,6 +31,20 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
     return (
         <div className="relative w-full overflow-hidden select-none">
             <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
+                <defs>
+                    <linearGradient id={barGradId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={barColor} stopOpacity="0.95" />
+                        <stop offset="100%" stopColor="#6366f1" stopOpacity="0.82" />
+                    </linearGradient>
+                    <linearGradient id={hoverGradId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#0ea5e9" />
+                        <stop offset="100%" stopColor="#4338ca" />
+                    </linearGradient>
+                    <filter id={barGlowId} x="-20%" y="-20%" width="140%" height="140%">
+                        <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor={barColor} floodOpacity="0.35" />
+                    </filter>
+                </defs>
+
                 {/* Horizontal reference lines */}
                 {[0, 0.5, 1].map((ratio, idx) => {
                     const y = paddingTop + graphHeight * (1 - ratio);
@@ -64,13 +81,16 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
                     const y = paddingTop + graphHeight - barH;
 
                     const isHovered = hoveredIdx === idx;
+                    const isDimmed = hoveredIdx !== null && !isHovered;
 
                     return (
                         <g
                             key={idx}
                             onMouseEnter={() => setHoveredIdx(idx)}
                             onMouseLeave={() => setHoveredIdx(null)}
-                            className="cursor-pointer"
+                            onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+                            className="cursor-pointer transition-opacity duration-200"
+                            style={{ opacity: isDimmed ? 0.45 : 1 }}
                         >
                             {/* Bar background track */}
                             <rect
@@ -78,20 +98,20 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
                                 y={paddingTop}
                                 width={barWidth}
                                 height={graphHeight}
-                                rx="4"
-                                fill="#f8fafc"
+                                rx="6"
+                                fill={isHovered ? '#eef2ff' : '#f8fafc'}
                             />
 
                             {/* Actual Bar */}
                             <Motion.rect
                                 x={x}
                                 width={barWidth}
-                                rx="5"
-                                fill={isHovered ? '#4338ca' : barColor}
+                                rx="6"
+                                fill={isHovered ? `url(#${hoverGradId})` : `url(#${barGradId})`}
+                                filter={isHovered ? `url(#${barGlowId})` : undefined}
                                 initial={{ y: paddingTop + graphHeight, height: 0 }}
-                                animate={{ y, height: Math.max(barH, 3) }}
-                                transition={{ duration: 0.45, delay: Math.min(idx * 0.045, 0.35), ease: [0.16, 1, 0.3, 1] }}
-                                className="transition-colors duration-150"
+                                animate={{ y: isHovered ? Math.max(paddingTop, y - 2) : y, height: Math.max(barH + (isHovered ? 2 : 0), 3) }}
+                                transition={{ duration: 0.42, delay: hoveredIdx === null ? Math.min(idx * 0.045, 0.35) : 0, ease: [0.22, 1, 0.36, 1] }}
                             />
 
                             {/* X-axis Label */}
@@ -101,7 +121,7 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
                                 textAnchor="middle"
                                 fontSize="11"
                                 fill={isHovered ? '#0f172a' : '#64748b'}
-                                fontWeight={isHovered ? '600' : '400'}
+                                fontWeight={isHovered ? '700' : '500'}
                                 className="truncate"
                             >
                                 {String(item[labelKey]).slice(0, 10)}
@@ -111,11 +131,11 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
                             {val > 0 && (
                                 <text
                                     x={x + barWidth / 2}
-                                    y={y - 5}
+                                    y={y - 6}
                                     textAnchor="middle"
-                                    fontSize="10"
-                                    fill={isHovered ? '#4338ca' : '#64748b'}
-                                    fontWeight="600"
+                                    fontSize={isHovered ? '11' : '10'}
+                                    fill={isHovered ? '#0284c7' : '#64748b'}
+                                    fontWeight="700"
                                     className="font-mono"
                                 >
                                     {val}
@@ -127,23 +147,27 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
             </svg>
 
             {/* Hover Tooltip */}
-            {hoveredIdx !== null && (
-                <Motion.div
-                    initial={{ opacity: 0, y: 4, scale: 0.94 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.14 }}
-                    className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white text-xs px-3 py-1.5 rounded-xl shadow-xl flex flex-col items-center gap-0.5 z-10"
-                    style={{
-                        left: `${((paddingX + hoveredIdx * barGroupWidth + barGroupWidth / 2) / width) * 100}%`,
-                        top: '15%',
-                    }}
-                >
-                    <div className="font-bold">{data[hoveredIdx][labelKey]}</div>
-                    <div className="text-indigo-300 font-mono text-[11px] tabular-nums">
-                        {data[hoveredIdx][valueKey]} employees
-                    </div>
-                </Motion.div>
-            )}
+            <AnimatePresence>
+                {hoveredIdx !== null && data[hoveredIdx] && (
+                    <Motion.div
+                        key={hoveredIdx}
+                        initial={{ opacity: 0, y: 6, scale: 0.92 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 4, scale: 0.94 }}
+                        transition={{ duration: 0.14 }}
+                        className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white text-xs px-3 py-1.5 rounded-xl shadow-2xl flex flex-col items-center gap-0.5 z-10"
+                        style={{
+                            left: `${Math.min(86, Math.max(14, ((paddingX + hoveredIdx * barGroupWidth + barGroupWidth / 2) / width) * 100))}%`,
+                            top: '18%',
+                        }}
+                    >
+                        <div className="font-bold whitespace-nowrap">{data[hoveredIdx][labelKey]}</div>
+                        <div className="text-sky-300 font-mono text-[11px] tabular-nums whitespace-nowrap">
+                            {data[hoveredIdx][valueKey]} assigned
+                        </div>
+                    </Motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

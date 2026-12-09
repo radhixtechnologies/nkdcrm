@@ -1,9 +1,11 @@
 import { useState, useId } from 'react';
-import { motion as Motion } from 'framer-motion';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 
 const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey = 'day_name', valueKey = 'present' }) => {
     const [hoveredIdx, setHoveredIdx] = useState(null);
     const gradientId = useId();
+    const beamId = useId();
+    const glowId = useId();
 
     if (!data || data.length === 0) {
         return (
@@ -40,9 +42,16 @@ const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey =
             <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
                 <defs>
                     <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={color} stopOpacity="0.35" />
+                        <stop offset="0%" stopColor={color} stopOpacity="0.38" />
                         <stop offset="100%" stopColor={color} stopOpacity="0.02" />
                     </linearGradient>
+                    <linearGradient id={beamId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={color} stopOpacity="0.16" />
+                        <stop offset="100%" stopColor={color} stopOpacity="0" />
+                    </linearGradient>
+                    <filter id={glowId} x="-15%" y="-15%" width="130%" height="140%">
+                        <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor={color} floodOpacity="0.32" />
+                    </filter>
                 </defs>
 
                 {/* Horizontal Grid lines */}
@@ -73,18 +82,28 @@ const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey =
                     );
                 })}
 
-                {/* Crosshair hover guide line */}
-                {hoveredIdx !== null && (
-                    <line
-                        x1={points[hoveredIdx].x}
-                        y1={paddingY}
-                        x2={points[hoveredIdx].x}
-                        y2={paddingY + graphHeight}
-                        stroke={color}
-                        strokeOpacity="0.35"
-                        strokeWidth="1.5"
-                        strokeDasharray="3 3"
-                    />
+                {/* Crosshair hover highlight beam & guide line */}
+                {hoveredIdx !== null && points[hoveredIdx] && (
+                    <g>
+                        <rect
+                            x={points[hoveredIdx].x - 16}
+                            y={paddingY}
+                            width="32"
+                            height={graphHeight}
+                            rx="8"
+                            fill={`url(#${beamId})`}
+                        />
+                        <line
+                            x1={points[hoveredIdx].x}
+                            y1={paddingY}
+                            x2={points[hoveredIdx].x}
+                            y2={paddingY + graphHeight}
+                            stroke={color}
+                            strokeOpacity="0.45"
+                            strokeWidth="1.5"
+                            strokeDasharray="3 3"
+                        />
+                    </g>
                 )}
 
                 {/* Area and Line */}
@@ -98,64 +117,88 @@ const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey =
                 <Motion.path
                     initial={{ pathLength: 0, opacity: 0.4 }}
                     animate={{ pathLength: 1, opacity: 1 }}
-                    transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
                     d={linePath}
                     fill="none"
                     stroke={color}
-                    strokeWidth="2.5"
+                    strokeWidth="2.75"
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                    filter={`url(#${glowId})`}
                 />
 
                 {/* Data Points and Interactivity */}
-                {points.map((p, idx) => (
-                    <g key={idx} onMouseEnter={() => setHoveredIdx(idx)} onMouseLeave={() => setHoveredIdx(null)}>
-                        {/* Transparent larger hit-target */}
-                        <circle cx={p.x} cy={p.y} r="14" fill="transparent" className="cursor-pointer" />
-                        
-                        <circle
-                            cx={p.x}
-                            cy={p.y}
-                            r={hoveredIdx === idx ? 5.5 : 3.5}
-                            fill="#ffffff"
-                            stroke={color}
-                            strokeWidth="2.5"
-                            className="transition-all duration-150"
-                        />
-
-                        {/* X-axis Label */}
-                        <text
-                            x={p.x}
-                            y={height - 8}
-                            textAnchor="middle"
-                            fontSize="11"
-                            fill={hoveredIdx === idx ? '#1e293b' : '#64748b'}
-                            fontWeight={hoveredIdx === idx ? '600' : '400'}
+                {points.map((p, idx) => {
+                    const isActive = hoveredIdx === idx;
+                    return (
+                        <g
+                            key={idx}
+                            onMouseEnter={() => setHoveredIdx(idx)}
+                            onMouseLeave={() => setHoveredIdx(null)}
+                            onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
                         >
-                            {p.raw[labelKey]}
-                        </text>
-                    </g>
-                ))}
+                            {/* Transparent larger hit-target */}
+                            <circle cx={p.x} cy={p.y} r="16" fill="transparent" className="cursor-pointer" />
+
+                            {isActive && (
+                                <Motion.circle
+                                    cx={p.x}
+                                    cy={p.y}
+                                    fill={color}
+                                    initial={{ r: 5, opacity: 0.45 }}
+                                    animate={{ r: [6, 14, 6], opacity: [0.45, 0.08, 0.45] }}
+                                    transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                                />
+                            )}
+
+                            <circle
+                                cx={p.x}
+                                cy={p.y}
+                                r={isActive ? 6 : 3.5}
+                                fill={isActive ? color : '#ffffff'}
+                                stroke={isActive ? '#ffffff' : color}
+                                strokeWidth={isActive ? 2.5 : 2.5}
+                                className="transition-all duration-150 cursor-pointer"
+                            />
+
+                            {/* X-axis Label */}
+                            <text
+                                x={p.x}
+                                y={height - 8}
+                                textAnchor="middle"
+                                fontSize="11"
+                                fill={isActive ? '#0f172a' : '#64748b'}
+                                fontWeight={isActive ? '700' : '500'}
+                            >
+                                {p.raw[labelKey]}
+                            </text>
+                        </g>
+                    );
+                })}
             </svg>
 
             {/* Floating Tooltip */}
-            {hoveredIdx !== null && (
-                <Motion.div
-                    initial={{ opacity: 0, y: 4, scale: 0.94 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.14 }}
-                    className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white text-xs px-3 py-1.5 rounded-xl shadow-xl flex flex-col items-center gap-0.5 z-10"
-                    style={{
-                        left: `${(points[hoveredIdx].x / width) * 100}%`,
-                        top: `${(points[hoveredIdx].y / height) * 100 - 8}%`,
-                    }}
-                >
-                    <div className="font-bold">{points[hoveredIdx].raw[labelKey]}</div>
-                    <div className="text-sky-300 font-mono text-[11px] tabular-nums">
-                        {points[hoveredIdx].val} {valueKey}
-                    </div>
-                </Motion.div>
-            )}
+            <AnimatePresence>
+                {hoveredIdx !== null && points[hoveredIdx] && (
+                    <Motion.div
+                        key={hoveredIdx}
+                        initial={{ opacity: 0, y: 6, scale: 0.92 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 4, scale: 0.94 }}
+                        transition={{ duration: 0.14 }}
+                        className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white text-xs px-3 py-1.5 rounded-xl shadow-2xl flex flex-col items-center gap-0.5 z-10"
+                        style={{
+                            left: `${Math.min(86, Math.max(14, (points[hoveredIdx].x / width) * 100))}%`,
+                            top: `${Math.max(22, (points[hoveredIdx].y / height) * 100 - 8)}%`,
+                        }}
+                    >
+                        <div className="font-bold whitespace-nowrap">{points[hoveredIdx].raw[labelKey]}</div>
+                        <div className="text-sky-300 font-mono text-[11px] tabular-nums whitespace-nowrap">
+                            {points[hoveredIdx].val} {valueKey}
+                        </div>
+                    </Motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

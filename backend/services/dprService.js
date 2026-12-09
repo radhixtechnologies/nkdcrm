@@ -9,6 +9,7 @@ const { checkUserPermission } = require('../middleware/auth');
 const dprLockService = require('./dprLockService');
 const dprNotificationService = require('./dprNotificationService');
 const auditService = require('./auditService');
+const fileStorageService = require('./fileStorageService');
 
 const DPR_ATTACHMENT_DIR = path.resolve(__dirname, '..', 'uploads', 'dpr_sheets');
 
@@ -1325,6 +1326,46 @@ class DprService {
      * Generate PDF export matching the exact 2-page Adobe Acrobat Google Sheet layout shared by client
      */
     async generateDprPdf(dpr, res) {
+        const resolveDiskImagePath = (photoUrl) => {
+            if (!photoUrl || typeof photoUrl !== 'string') return null;
+            const cleanPath = photoUrl.replace(/^\//, '');
+            const candidates = [
+                path.resolve(__dirname, '..', cleanPath),
+                path.resolve(__dirname, '../../', cleanPath),
+                path.resolve(__dirname, '../../uploads', path.basename(photoUrl)),
+                path.resolve(__dirname, '../uploads', path.basename(photoUrl)),
+                path.resolve(process.cwd(), cleanPath),
+                path.resolve(process.cwd(), 'backend', cleanPath),
+                path.resolve(process.cwd(), 'backend', 'uploads', path.basename(photoUrl)),
+                path.resolve(process.cwd(), 'backend', 'public', cleanPath)
+            ];
+            for (const cand of candidates) {
+                if (fs.existsSync(cand) && !cand.endsWith('.svg')) {
+                    return cand;
+                }
+            }
+            return null;
+        };
+
+        const photoBufferMap = new Map();
+        if (Array.isArray(dpr?.photos) && dpr.photos.length > 0) {
+            await Promise.all(
+                dpr.photos.map(async (photo) => {
+                    const url = photo?.url;
+                    if (!url || typeof url !== 'string' || url.startsWith('data:image/') || url.endsWith('.svg')) return;
+                    if (resolveDiskImagePath(url)) return;
+                    try {
+                        const stored = await fileStorageService.getFileByKey(url);
+                        if (stored?.file_data && Buffer.isBuffer(stored.file_data)) {
+                            photoBufferMap.set(url, stored.file_data);
+                        }
+                    } catch (err) {
+                        console.warn('DPR DB photo fallback skipped:', err.message);
+                    }
+                })
+            );
+        }
+
         const margin = 18;
         const doc = new PDFDocument({ margin, size: 'A4', layout: 'landscape', bufferPages: true });
 
@@ -1401,23 +1442,9 @@ class DprService {
                 const base64Data = photoUrl.replace(/^data:image\/[^;]+;base64,/, '');
                 return Buffer.from(base64Data, 'base64');
             }
-            const cleanPath = photoUrl.replace(/^\//, '');
-            const candidates = [
-                path.resolve(__dirname, '..', cleanPath),
-                path.resolve(__dirname, '../../', cleanPath),
-                path.resolve(__dirname, '../../uploads', path.basename(photoUrl)),
-                path.resolve(__dirname, '../uploads', path.basename(photoUrl)),
-                path.resolve(process.cwd(), cleanPath),
-                path.resolve(process.cwd(), 'backend', cleanPath),
-                path.resolve(process.cwd(), 'backend', 'uploads', path.basename(photoUrl)),
-                path.resolve(process.cwd(), 'backend', 'public', cleanPath)
-            ];
-            for (const cand of candidates) {
-                if (fs.existsSync(cand) && !cand.endsWith('.svg')) {
-                    return cand;
-                }
-            }
-            return null;
+            const diskMatch = resolveDiskImagePath(photoUrl);
+            if (diskMatch) return diskMatch;
+            return photoBufferMap.get(photoUrl) || null;
         };
 
         const tryEmbedImage = (photoUrl, x, y, maxW, maxH) => {

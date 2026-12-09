@@ -175,10 +175,14 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <button
                     type="button"
                     onClick={toggleFullscreen}
-                    className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-primary-700 border border-slate-200/80 hover:border-primary-200 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 cursor-pointer shrink-0 whitespace-nowrap"
+                    className="group hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-primary-50/70 text-slate-700 hover:text-primary-700 border border-slate-200/80 hover:border-primary-300 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer shrink-0 whitespace-nowrap"
                     title={isFullscreen ? "Exit Fullscreen Presentation Mode" : "Client Fullscreen Presentation Mode (F11)"}
                 >
-                    {isFullscreen ? <Minimize2 size={13} className="text-amber-600" /> : <Maximize2 size={13} className="text-primary-600" />}
+                    {isFullscreen ? (
+                        <Minimize2 size={13} className="text-amber-600 transition-transform group-hover:scale-110" />
+                    ) : (
+                        <Maximize2 size={13} className="text-primary-600 transition-transform group-hover:scale-110" />
+                    )}
                     <span className="text-[11px] font-bold">{isFullscreen ? 'Exit Full' : 'Presentation'}</span>
                 </button>
 
@@ -186,14 +190,14 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <button
                     type="button"
                     onClick={onOpenSearch}
-                    className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 hover:bg-white text-slate-500 hover:text-slate-800 border border-slate-200/90 hover:border-primary-200 text-xs transition-all duration-200 w-36 lg:w-44 xl:w-56 cursor-pointer shadow-2xs hover:shadow-xs group shrink-0"
+                    className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 hover:bg-white text-slate-500 hover:text-slate-800 border border-slate-200/90 hover:border-primary-300 text-xs transition-all duration-200 hover:-translate-y-0.5 w-36 lg:w-44 xl:w-56 cursor-pointer shadow-2xs hover:shadow-sm group shrink-0"
                     title="Search entire CRM: modules, reports, excel sheet, staff, invoices (Ctrl + K)"
                 >
-                    <Search size={14} className="text-slate-400 group-hover:text-primary-600 transition-colors shrink-0" />
-                    <span className="flex-1 text-left truncate text-slate-400 group-hover:text-slate-600 font-medium text-[11px]">
+                    <Search size={14} className="text-slate-400 group-hover:text-primary-600 group-hover:scale-110 transition-all shrink-0" />
+                    <span className="flex-1 text-left truncate text-slate-400 group-hover:text-slate-700 font-medium text-[11px]">
                         Search modules...
                     </span>
-                    <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white border border-slate-300/80 rounded text-slate-500 shadow-2xs">
+                    <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white border border-slate-300/80 group-hover:border-primary-300 rounded text-slate-500 group-hover:text-primary-700 shadow-2xs transition-colors">
                         Ctrl+K
                     </kbd>
                 </button>
@@ -213,10 +217,10 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 {isAdminOrSuperAdmin && (
                     <Link
                         to="/audit-security"
-                        className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 shadow-2xs border border-slate-700/60 shrink-0 whitespace-nowrap"
+                        className="group btn-shimmer hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 shadow-2xs border border-slate-700/60 shrink-0 whitespace-nowrap"
                         title="Audit Logs, Forensic Trails & 1-Click Recycle Bin"
                     >
-                        <ShieldCheck size={14} className="text-emerald-400" />
+                        <ShieldCheck size={14} className="text-emerald-400 group-hover:scale-110 transition-transform" />
                         <span>Security & Recycle</span>
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse ml-0.5" />
                     </Link>
@@ -226,10 +230,10 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 <a
                     href={apkUrl}
                     download="NKD-CRM.apk"
-                    className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50/90 hover:bg-primary-100 text-primary-700 border border-primary-200/80 hover:border-primary-300 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
+                    className="group btn-shimmer hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50/90 hover:bg-primary-100 text-primary-700 border border-primary-200/80 hover:border-primary-300 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
                     title="Download NKD CRM Android APK"
                 >
-                    <Smartphone size={14} className="text-primary-600" />
+                    <Smartphone size={14} className="text-primary-600 group-hover:-rotate-6 group-hover:scale-110 transition-transform" />
                     <span>Download APK</span>
                 </a>
 

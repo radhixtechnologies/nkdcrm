@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     Truck, Plus, Download, Search, Building2,
     CheckCircle2, Clock, FileSpreadsheet, Edit2, Trash2, X, RefreshCw,
-    Layers, ShieldCheck, Check, MapPin, Upload
+    Layers, ShieldCheck, Check, MapPin, Upload, BarChart3, Cpu, ChevronDown, ChevronUp
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import procurementService from '../services/procurementService';
@@ -11,6 +11,9 @@ import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
+import DonutChart from '../components/charts/DonutChart';
+import { PipelineFunnelDiagram, HorizontalBarChart } from '../components/charts/OperationalDiagrams';
+import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 
 const getIstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -51,6 +54,7 @@ const ProcurementTracker = () => {
     // Filters
     const [selectedStage, setSelectedStage] = useState('ALL');
     const [selectedStatus, setSelectedStatus] = useState('ALL');
+    const [showVisuals, setShowVisuals] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
 
     // Modal state
@@ -224,6 +228,72 @@ const ProcurementTracker = () => {
     const totalCount = stats.total_items ?? items.length;
     const deliveredPct = totalCount > 0 ? Math.round(((stats.delivered_at_site || 0) / totalCount) * 100) : 0;
 
+    const procurementCharts = useMemo(() => {
+        const stageDonut = [
+            { label: 'Delivered at Site', value: Number(stats.delivered_at_site) || 0, color: '#10b981' },
+            { label: 'In Manufacturing', value: Number(stats.in_manufacturing) || 0, color: '#f59e0b' },
+            { label: 'PO Pending / Issued', value: Number(stats.po_pending) || 0, color: '#0ea5e9' },
+            { label: 'Client Free-Issue', value: Number(stats.client_free_issue) || 0, color: '#6366f1' }
+        ].filter((d) => d.value > 0);
+
+        const vendorTotals = {};
+        items.forEach((it) => {
+            const vName = it.vendor_name || 'Unassigned Supplier';
+            if (!vendorTotals[vName]) vendorTotals[vName] = { value: 0, delivered: 0 };
+            vendorTotals[vName].value += 1;
+            if (it.receipt_actual_fmt || it.milestone_stage === 'DELIVERED_AT_SITE') {
+                vendorTotals[vName].delivered += 1;
+            }
+        });
+        const vendorBars = Object.entries(vendorTotals)
+            .map(([label, d]) => ({
+                label,
+                value: d.value,
+                meta: `${d.delivered} delivered`,
+                color: '#0284c7',
+                colorEnd: '#10b981'
+            }))
+            .sort((a, b) => b.value - a.value)
+            .slice(0, 5);
+
+        const pipelineNodes = [
+            {
+                key: 'ALL',
+                label: '1. Total BOQ Scope',
+                caption: 'All procurement items',
+                count: totalCount,
+                icon: Layers,
+                badgeClass: 'bg-slate-100 text-slate-700 border-slate-200'
+            },
+            {
+                key: 'PO_ISSUED',
+                label: '2. PO Issued / Drawing',
+                caption: 'PO placement & TDS',
+                count: Number(stats.po_pending) || 0,
+                icon: FileSpreadsheet,
+                badgeClass: 'bg-sky-50 text-sky-700 border-sky-200'
+            },
+            {
+                key: 'MANUFACTURING',
+                label: '3. Mfg & Inspection',
+                caption: 'Active factory pipeline',
+                count: Number(stats.in_manufacturing) || 0,
+                icon: Cpu,
+                badgeClass: 'bg-amber-50 text-amber-700 border-amber-200'
+            },
+            {
+                key: 'DELIVERED_AT_SITE',
+                label: '4. Delivered at Site',
+                caption: `${deliveredPct}% site handover`,
+                count: Number(stats.delivered_at_site) || 0,
+                icon: Truck,
+                badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            }
+        ];
+
+        return { stageDonut, vendorBars, pipelineNodes };
+    }, [items, stats, totalCount, deliveredPct]);
+
     return (
         <div className="space-y-6 max-w-7xl mx-auto pb-20 sm:pb-16 pt-1 animate-fade-in">
             {/* Two-Tier Executive Dark Glass Hero */}
@@ -340,6 +410,59 @@ const ProcurementTracker = () => {
                     <p className="text-[10px] text-slate-500 mt-0.5 font-medium">Client-supplied scope</p>
                 </div>
             </div>
+
+            {/* Interactive Supply Chain Stage Flow Diagram + Charts */}
+            <PipelineFunnelDiagram
+                title="Procurement Supply Chain Flow Diagram"
+                subtitle="Click any pipeline node to filter material packages directly"
+                stages={procurementCharts.pipelineNodes}
+                activeStageKey={selectedStage}
+                onStageClick={(key) => setSelectedStage(key)}
+            />
+
+            <div className="flex justify-end">
+                <button
+                    type="button"
+                    onClick={() => setShowVisuals((p) => !p)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-primary-300 text-xs font-bold text-slate-700 hover:text-primary-700 shadow-2xs transition-colors cursor-pointer"
+                >
+                    <BarChart3 size={14} className="text-primary-600" />
+                    <span>{showVisuals ? 'Hide Graphs & Flow' : 'Show Graphs & Flow'}</span>
+                    {showVisuals ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+            </div>
+
+            {showVisuals && (
+                <div className="space-y-4 animate-fade-in">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div className="enterprise-card p-5">
+                            <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
+                                <div>
+                                    <h4 className="text-sm font-black text-slate-900">Material Delivery Breakdown</h4>
+                                    <p className="text-[11px] text-slate-500">Order distribution by procurement milestone</p>
+                                </div>
+                                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                                    {deliveredPct}% Handover
+                                </span>
+                            </div>
+                            <DonutChart
+                                data={procurementCharts.stageDonut}
+                                size={185}
+                                title="Packages"
+                                subtitle="By Stage"
+                            />
+                        </div>
+
+                        <HorizontalBarChart
+                            title="Top Suppliers by Package Count"
+                            subtitle="Material packages mapped per vendor"
+                            data={procurementCharts.vendorBars}
+                            emptyText="No supplier packages found"
+                        />
+                    </div>
+                    <WorkflowFlowchart defaultWorkflow="procurement" allowSwitch={false} />
+                </div>
+            )}
 
             {/* Unified Stage & Filter Toolbar */}
             <div className="enterprise-card p-3.5 sm:p-4 space-y-3">

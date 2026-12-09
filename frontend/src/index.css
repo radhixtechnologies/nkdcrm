@@ -240,31 +240,44 @@
 .enterprise-mesh-bg {
   background-color: #f8fafc;
   background-image:
-    radial-gradient(60% 45% at 88% 0%, rgba(14, 165, 233, 0.065) 0%, transparent 70%),
-    radial-gradient(50% 40% at 10% 100%, rgba(99, 102, 241, 0.05) 0%, transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(248, 250, 252, 0.95) 260px, #f8fafc 100%);
+    radial-gradient(60% 45% at 88% 0%, rgba(14, 165, 233, 0.075) 0%, transparent 70%),
+    radial-gradient(50% 40% at 10% 100%, rgba(99, 102, 241, 0.055) 0%, transparent 70%),
+    radial-gradient(40% 35% at 50% 30%, rgba(16, 185, 129, 0.03) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.96) 260px, #f8fafc 100%);
   background-attachment: fixed;
 }
 
+@media (max-width: 768px) {
+  .enterprise-mesh-bg {
+    background-attachment: scroll;
+  }
+}
+
 .enterprise-card {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.98);
   border: 1px solid rgba(226, 232, 240, 0.92);
   border-radius: 1.125rem;
   box-shadow:
     0 1px 2px 0 rgba(15, 23, 42, 0.03),
-    0 4px 12px -4px rgba(15, 23, 42, 0.04);
-  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s ease;
+    0 4px 12px -4px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    background-color 0.24s ease;
   position: relative;
   overflow: hidden;
   will-change: transform;
 }
 
 .enterprise-card:hover {
-  transform: translateY(-2.5px);
-  border-color: rgba(186, 230, 253, 0.95);
+  transform: translateY(-3.5px);
+  border-color: rgba(125, 211, 252, 0.95);
   box-shadow:
-    0 14px 28px -10px rgba(15, 23, 42, 0.08),
-    0 4px 10px -4px rgba(2, 132, 199, 0.08);
+    0 18px 34px -12px rgba(15, 23, 42, 0.09),
+    0 6px 14px -4px rgba(2, 132, 199, 0.1),
+    0 0 0 1px rgba(14, 165, 233, 0.08);
 }
 
 .enterprise-card::before {
@@ -273,11 +286,13 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 2px;
+  height: 2.5px;
   background: linear-gradient(90deg, #0ea5e9 0%, #6366f1 55%, #10b981 100%);
   opacity: 0;
-  transform: scaleX(0.65);
-  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: scaleX(0.45);
+  transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
+  pointer-events: none;
 }
 
 .enterprise-card:hover::before {
@@ -288,19 +303,34 @@
 /* Unified Modern SaaS Toolbar & Panel */
 .saas-toolbar {
   background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
   border: 1px solid rgba(226, 232, 240, 0.92);
   border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.04);
+  transition: box-shadow 0.24s ease, border-color 0.24s ease;
+}
+
+.saas-toolbar:hover {
+  border-color: rgba(203, 213, 225, 0.95);
+  box-shadow: 0 6px 20px -8px rgba(15, 23, 42, 0.07);
 }
 
 .saas-hero-banner {
-  background: linear-gradient(135deg, #070f1e 0%, #0b1b36 52%, #0f172a 100%);
-  border: 1px solid rgba(51, 65, 85, 0.65);
+  background: linear-gradient(135deg, #060d1b 0%, #0b1c38 48%, #0f172a 100%);
+  border: 1px solid rgba(51, 65, 85, 0.7);
   box-shadow:
-    0 20px 44px -18px rgba(2, 6, 23, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    0 22px 48px -18px rgba(2, 6, 23, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.saas-hero-banner:hover {
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow:
+    0 26px 54px -18px rgba(2, 6, 23, 0.62),
+    0 0 36px -14px rgba(14, 165, 233, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .saas-kbd {
@@ -372,12 +402,13 @@
 
 /* Luxury Interactive Table Rows */
 .table-row-luxury {
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
 }
 
 .table-row-luxury:hover {
-  background-color: rgba(240, 249, 255, 0.6) !important;
+  background-color: rgba(240, 249, 255, 0.72) !important;
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.45), inset 0 -1px 0 rgba(186, 230, 253, 0.45);
 }
 
 .table-row-luxury td:first-child {
@@ -388,12 +419,54 @@
   content: '';
   position: absolute;
   left: 0;
-  top: 15%;
-  height: 70%;
+  top: 12%;
+  height: 76%;
   width: 3.5px;
-  background: #0284c7;
+  background: linear-gradient(180deg, #0ea5e9, #6366f1);
   border-radius: 0 4px 4px 0;
-  animation: fadeIn 0.18s ease-in-out;
+  animation: fadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth Mobile Table Horizontal Scroll */
+.responsive-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+/* Interactive Micro-Hover Helpers */
+.hover-lift {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2.5px);
+  box-shadow: 0 10px 22px -8px rgba(15, 23, 42, 0.1), 0 3px 8px -3px rgba(14, 165, 233, 0.12);
+}
+
+.hover-lift:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.hover-chip {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.hover-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.12);
+}
+
+.glass-tile-hover {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.24s ease;
+}
+
+.glass-tile-hover:hover {
+  transform: translateY(-3px) scale(1.015);
+  background-color: rgba(255, 255, 255, 0.13);
+  border-color: rgba(125, 211, 252, 0.45);
+  box-shadow: 0 14px 26px -12px rgba(2, 6, 23, 0.55);
 }
 
 /* Radar Pulse Indicator */
@@ -709,7 +782,11 @@ main::-webkit-scrollbar-thumb:hover {
   }
 
   .card-glow-border:hover,
-  .action-btn-pop:hover {
+  .action-btn-pop:hover,
+  .enterprise-card:hover,
+  .hover-lift:hover,
+  .hover-chip:hover,
+  .glass-tile-hover:hover {
     transform: none !important;
   }
 }

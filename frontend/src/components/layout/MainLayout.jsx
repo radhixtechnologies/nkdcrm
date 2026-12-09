@@ -10,7 +10,9 @@ import GlobalSearchModal from '../search/GlobalSearchModal';
 const MainLayout = () => {
     const location = useLocation();
     const mainScrollRef = useRef(null);
-    const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [sidebarOpen, setSidebarOpen] = useState(() => (
+        typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    ));
     const [mobileOpen, setMobileOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
 
@@ -48,13 +50,13 @@ const MainLayout = () => {
                     />
                     <main
                         ref={mainScrollRef}
-                        className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-7 lg:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg"
+                        className="flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-5 md:p-6 lg:p-8 pb-24 md:pb-8 min-w-0 enterprise-mesh-bg"
                     >
                         <Motion.div
                             key={location.pathname}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                            initial={{ opacity: 0, y: 10, scale: 0.995 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                         >
                             <Outlet />
                         </Motion.div>
