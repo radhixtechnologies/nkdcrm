@@ -17,6 +17,8 @@ const cleanDate = (val) => {
     return s.slice(0, 10);
 };
 
+const { settings } = require('./geofence');
+
 class SiteService {
     /**
      * Get all sites
@@ -30,7 +32,7 @@ class SiteService {
     /**
      * Create new site
      */
-    async createSite(siteData) {
+    async createSite(siteData, { allowGeofenceEdit = true } = {}) {
         const {
             site_code, site_name, address, city, state, pincode, is_active,
             principal_employer_name, principal_employer_address,
@@ -39,6 +41,10 @@ class SiteService {
             labour_license_no, labour_license_expiry, max_labour_capacity, license_authority, client_id
         } = siteData;
 
+        const fenceTuple = allowGeofenceEdit
+            ? settings(siteData)
+            : [false, null, null, 200];
+
         const parsedCap = parseOptionalInt(max_labour_capacity);
         const query = `
             INSERT INTO sites (
@@ -46,9 +52,10 @@ class SiteService {
                 principal_employer_name, principal_employer_address,
                 main_contractor_name, main_contractor_address,
                 nature_of_work,
-                labour_license_no, labour_license_expiry, max_labour_capacity, license_authority, client_id
+                labour_license_no, labour_license_expiry, max_labour_capacity, license_authority, client_id,
+                geofence_enabled, latitude, longitude, geofence_radius_meters
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
             RETURNING *
         `;
         const values = [
@@ -68,7 +75,8 @@ class SiteService {
             cleanDate(labour_license_expiry),
             parsedCap !== null ? parsedCap : 50,
             license_authority || null,
-            parseOptionalInt(client_id)
+            parseOptionalInt(client_id),
+            ...fenceTuple
         ];
 
         try {
@@ -87,7 +95,7 @@ class SiteService {
     /**
      * Update existing site
      */
-    async updateSite(id, siteData) {
+    async updateSite(id, siteData, { allowGeofenceEdit = true } = {}) {
         const existingRes = await db.query('SELECT * FROM sites WHERE site_id = $1', [id]);
         if (existingRes.rows.length === 0) {
             const err = new Error('Site not found');
@@ -132,6 +140,7 @@ class SiteService {
                 max_labour_capacity = $15,
                 license_authority = $16,
                 client_id = $17,
+                geofence_enabled = $19, latitude = $20, longitude = $21, geofence_radius_meters = $22,
                 updated_at = CURRENT_TIMESTAMP
             WHERE site_id = $18
             RETURNING *
@@ -154,7 +163,15 @@ class SiteService {
             nextCap !== null ? nextCap : 50,
             license_authority !== undefined ? (license_authority || null) : existing.license_authority,
             nextClientId,
-            id
+            id,
+            ...(allowGeofenceEdit
+                ? settings({ ...existing, ...siteData })
+                : [
+                    Boolean(existing.geofence_enabled),
+                    existing.latitude ?? null,
+                    existing.longitude ?? null,
+                    Number(existing.geofence_radius_meters) || 200
+                ])
         ];
 
         try {
@@ -168,6 +185,84 @@ class SiteService {
             }
             throw error;
         }
+    }
+
+    /**
+     * Super Admin: update geofence distance & coordinates for a single site
+     */
+    async updateSiteGeofence(id, fenceData = {}) {
+        const existingRes = await db.query('SELECT * FROM sites WHERE site_id = $1', [id]);
+        if (existingRes.rows.length === 0) {
+            const err = new Error('Site not found');
+            err.status = 404;
+            throw err;
+        }
+        const existing = existingRes.rows[0];
+        const [enabled, lat, lng, radius] = settings({
+            latitude: fenceData.latitude !== undefined ? fenceData.latitude : existing.latitude,
+            longitude: fenceData.longitude !== undefined ? fenceData.longitude : existing.longitude,
+            geofence_enabled: fenceData.geofence_enabled !== undefined ? Boolean(fenceData.geofence_enabled) : Boolean(existing.geofence_enabled),
+            geofence_radius_meters: fenceData.geofence_radius_meters !== undefined ? fenceData.geofence_radius_meters : (existing.geofence_radius_meters ?? 200)
+        });
+
+        const result = await db.query(
+            `UPDATE sites
+             SET geofence_enabled = $1,
+                 latitude = $2,
+                 longitude = $3,
+                 geofence_radius_meters = $4,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE site_id = $5
+             RETURNING *`,
+            [enabled, lat, lng, radius, id]
+        );
+        return result.rows[0];
+    }
+
+    /**
+     * Super Admin: bulk apply attendance geofence distance across GPS-pinned sites
+     */
+    async bulkUpdateGeofence({ site_ids = null, geofence_radius_meters, geofence_enabled = null } = {}) {
+        const [, , , validRadius] = settings({
+            geofence_enabled: false,
+            geofence_radius_meters
+        });
+
+        const params = [validRadius];
+        const whereParts = ['latitude IS NOT NULL', 'longitude IS NOT NULL'];
+
+        if (Array.isArray(site_ids) && site_ids.length > 0) {
+            const cleanIds = site_ids.map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x) && x > 0);
+            if (cleanIds.length === 0) {
+                const err = new Error('Select at least one valid site');
+                err.status = 400;
+                throw err;
+            }
+            params.push(cleanIds);
+            whereParts.push(`site_id = ANY($${params.length}::int[])`);
+        }
+
+        let toggleExpr = 'geofence_enabled';
+        if (typeof geofence_enabled === 'boolean') {
+            params.push(geofence_enabled);
+            toggleExpr = `$${params.length}`;
+        }
+
+        const result = await db.query(
+            `UPDATE sites
+             SET geofence_radius_meters = $1,
+                 geofence_enabled = ${toggleExpr},
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE ${whereParts.join(' AND ')}
+             RETURNING *`,
+            params
+        );
+
+        return {
+            updated_count: result.rows.length,
+            geofence_radius_meters: validRadius,
+            sites: result.rows
+        };
     }
 
     /**

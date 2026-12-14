@@ -1,9 +1,12 @@
+import InlineName from '../components/common/InlineName';
+import WorkTable from '../components/common/WorkTable';
+import SiteFence from '../components/SiteFence';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Plus, Edit, Trash, MapPin, Upload, Zap, ShieldCheck,
     Activity, Search, Filter, LayoutGrid, List, ExternalLink,
-    Printer, ClipboardList, Building2, CheckCircle2, Clock, X
+    Printer, ClipboardList, Building2, CheckCircle2, Clock, X, Map, Radar
 } from 'lucide-react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
@@ -13,6 +16,8 @@ import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
+import GeofenceMapBoard from '../components/map/GeofenceMapBoard';
+import SuperAdminGeofenceControl from '../components/sites/SuperAdminGeofenceControl';
 
 const formatDateInput = (val) => {
     if (!val) return '';
@@ -34,6 +39,10 @@ const SiteFormModal = ({ onClose, onSuccess, initialData = null }) => {
             state: initialData?.state || '',
             address: initialData?.address || '',
             pincode: initialData?.pincode || '',
+            latitude: initialData?.latitude ?? '',
+            longitude: initialData?.longitude ?? '',
+            geofence_enabled: initialData?.geofence_enabled ?? false,
+            geofence_radius_meters: initialData?.geofence_radius_meters ?? 200,
             is_active: initialData?.is_active ?? true,
             principal_employer_name: initialData?.principal_employer_name || '',
             principal_employer_address: initialData?.principal_employer_address || '',
@@ -158,6 +167,7 @@ const SiteFormModal = ({ onClose, onSuccess, initialData = null }) => {
                         </div>
                     </div>
 
+                    <SiteFence form={formik} />
                     {/* Statutory Contract Labour Details (Form XIII & Form B/D Compliance) */}
                     <div className="pt-2 border-t border-slate-200">
                         <div className="mb-3">
@@ -295,7 +305,8 @@ const inferSiteVoltage = (site) => {
 };
 
 const Sites = () => {
-    const { hasPermission } = useAuth();
+    const { user, hasPermission } = useAuth();
+    const isSuperAdmin = String(user?.roleCode || user?.role?.roleCode || '').toUpperCase() === 'SUPER_ADMIN';
     const canCreate = hasPermission('SITES', 'can_create');
     const canUpdate = hasPermission('SITES', 'can_update');
     const canDelete = hasPermission('SITES', 'can_delete');
@@ -305,6 +316,7 @@ const Sites = () => {
     const [showForm, setShowForm] = useState(false);
     const [editingSite, setEditingSite] = useState(null);
     const [showImportSites, setShowImportSites] = useState(false);
+    const [showGeofenceModal, setShowGeofenceModal] = useState(false);
 
     // Filters & View Modes
     const [searchQuery, setSearchQuery] = useState('');
@@ -451,6 +463,16 @@ const Sites = () => {
                         >
                             <Clock size={14} className="text-amber-300" /> Generate / Manage Shifts
                         </Link>
+                        {isSuperAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => setShowGeofenceModal(true)}
+                                className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 text-xs font-bold border border-sky-400/40 transition-all cursor-pointer"
+                                title="Super Admin: Set allowed attendance punch distance (meters) per site"
+                            >
+                                <Radar size={14} className="text-sky-300" /> Attendance Distance Control
+                            </button>
+                        )}
                     </div>
 
                     {canCreate && (
@@ -510,20 +532,29 @@ const Sites = () => {
                         <option value="INACTIVE">Inactive Sites</option>
                     </select>
 
-                    {/* View Mode Toggle: Cards vs Table */}
+                    {/* View Mode Toggle: Cards vs Map vs Table */}
                     <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
                         <button
                             type="button"
                             onClick={() => setViewMode('cards')}
-                            className={`p-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === 'cards' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}`}
+                            className={`p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'cards' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}`}
                             title="Visual Grid Cards View"
                         >
                             <LayoutGrid size={15} />
                         </button>
                         <button
                             type="button"
+                            onClick={() => setViewMode('map')}
+                            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'map' ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-500 hover:text-slate-900'}`}
+                            title="Interactive Site & Geofence Map View"
+                        >
+                            <Map size={15} />
+                            <span className="hidden sm:inline">Map</span>
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => setViewMode('table')}
-                            className={`p-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === 'table' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}`}
+                            className={`p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'table' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'}`}
                             title="Detailed Compliance Table View"
                         >
                             <List size={15} />
@@ -546,6 +577,12 @@ const Sites = () => {
                         No sites matched your search or filter criteria. Create a new site or clear filters.
                     </p>
                 </div>
+            ) : viewMode === 'map' ? (
+                <GeofenceMapBoard
+                    sites={filteredSites}
+                    mode="sites"
+                    onEditSite={canUpdate ? (site) => { setEditingSite(site); setShowForm(true); } : null}
+                />
             ) : viewMode === 'cards' ? (
                 /* Visual Infrastructure Cards View */
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -711,7 +748,7 @@ const Sites = () => {
 
                     <div className="hidden md:block enterprise-card overflow-hidden">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs text-slate-600">
+                            <WorkTable name="Sites-1"><table className="w-full text-left text-xs text-slate-600">
                                 <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
                                     <tr>
                                         <th className="py-3 px-4">Code</th>
@@ -730,7 +767,7 @@ const Sites = () => {
                                             <tr key={site.site_id} className="table-row-luxury">
                                                 <td className="py-3 px-4 font-mono font-bold text-slate-800">{site.site_code}</td>
                                                 <td className="py-3 px-4">
-                                                    <div className="font-bold text-slate-900">{site.site_name}</div>
+                                                    <div className="font-bold text-slate-900">{canUpdate ? <InlineName site={site} refresh={fetchSites}/> : site.site_name}</div>
                                                     <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase ${volt.color}`}>
                                                         {volt.label}
                                                     </span>
@@ -787,7 +824,7 @@ const Sites = () => {
                                     );
                                 })}
                             </tbody>
-                        </table>
+                        </table></WorkTable>
                         </div>
                     </div>
                 </div>
@@ -813,6 +850,19 @@ const Sites = () => {
                 templateFileName="Sites_Import_Template.xlsx"
                 onSuccess={() => fetchSites()}
             />
+
+            {isSuperAdmin && (
+                <SuperAdminGeofenceControl
+                    isOpen={showGeofenceModal}
+                    onClose={() => setShowGeofenceModal(false)}
+                    sites={sites}
+                    onUpdated={fetchSites}
+                    onPinSite={(site) => {
+                        setEditingSite(site);
+                        setShowForm(true);
+                    }}
+                />
+            )}
         </div>
     );
 };

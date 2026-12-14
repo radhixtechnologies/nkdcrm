@@ -1,9 +1,13 @@
+import { Feedback } from './components/layout/Preferences';
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import './index.css'
+import './workspace.css'
+import './interactions.css'
+import './studio.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
@@ -17,6 +21,7 @@ createRoot(document.getElementById('root')).render(
           containerStyle={{ top: 18, right: 18 }}
           toastOptions={{
             duration: 3800,
+            className: 'crm-toast',
             style: {
               background: 'rgba(255, 255, 255, 0.96)',
               color: '#0f172a',
@@ -36,6 +41,7 @@ createRoot(document.getElementById('root')).render(
             }
           }}
         />
+        <Feedback />
         <App />
       </BrowserRouter>
     </ErrorBoundary>

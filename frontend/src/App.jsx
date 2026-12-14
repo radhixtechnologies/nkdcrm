@@ -27,6 +27,8 @@ import DPRManagementHub from './pages/DPRManagementHub';
 import ProcurementTracker from './pages/ProcurementTracker';
 import AuditSecurityHub from './pages/AuditSecurityHub';
 import Letters from './pages/Letters';
+import SiteExpenses from './pages/SiteExpenses';
+import BankStatements from './pages/BankStatements';
 
 function App() {
   return (
@@ -58,6 +60,8 @@ function App() {
           <Route path="dpr" element={<ProtectedRoute requiredPermission="DPR.can_view"><DPRManagementHub /></ProtectedRoute>} />
           <Route path="dpr-reports" element={<ProtectedRoute requiredPermission="DPR.can_view"><DPRReports /></ProtectedRoute>} />
           <Route path="procurement" element={<ProtectedRoute requiredPermission="PROCUREMENT.can_view"><ProcurementTracker /></ProtectedRoute>} />
+          <Route path="site-expenses" element={<ProtectedRoute requiredPermission="SITE_EXPENSES.can_view"><SiteExpenses /></ProtectedRoute>} />
+          <Route path="bank-statements" element={<ProtectedRoute requiredPermission="BANK_STATEMENTS.can_view"><BankStatements /></ProtectedRoute>} />
           <Route path="mobile" element={<ProtectedRoute requiredPermission="ATTENDANCE.can_view"><MobileApp /></ProtectedRoute>} />
 
           <Route

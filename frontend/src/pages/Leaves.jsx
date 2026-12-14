@@ -1,3 +1,4 @@
+import WorkTable from '../components/common/WorkTable';
 import { useState, useEffect, useCallback } from 'react';
 import {
     CheckCircle, XCircle, Plus,
@@ -13,6 +14,7 @@ import { extractApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import ModalPortal from '../components/common/ModalPortal';
+import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid, EmptyState } from '../components/ui/SaaSPrimitives';
 
 const formatDateSafe = (val) => {
     if (!val) return '—';
@@ -298,7 +300,9 @@ const LeaveBalances = ({ employeeCode }) => {
                                     {isUnpaid ? 'Unpaid' : 'Paid'}
                                 </span>
                             </div>
-                            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{isUnpaid ? b.taken : b.remaining}</div>
+                            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tabular-nums">
+                                <AnimatedNumber value={isUnpaid ? (b.taken || 0) : (b.remaining || 0)} />
+                            </div>
                             {isUnpaid && <div className="text-[10px] text-slate-400">Days taken (Unpaid)</div>}
                         </div>
                         <div className="mt-3 space-y-1.5">
@@ -333,24 +337,23 @@ const Leaves = () => {
     const [hrRequestList, setHrRequestList] = useState([]);
     const [statusFilter, setStatusFilter] = useState('PENDING');
     const [myHistory, setMyHistory] = useState([]);
+    const [loading, setLoading] = useState(false);
 
     const loadData = useCallback(async () => {
-        if (activeTab === 'hr_dashboard' && isHR) {
-            try {
+        setLoading(true);
+        try {
+            if (activeTab === 'hr_dashboard' && isHR) {
                 const res = await leaveService.getAllRequests({ status: statusFilter });
                 setHrRequestList(res.data.data || []);
-            } catch (err) {
-                console.error(err);
-                toast.error(extractApiError(err, "Failed to load requests"));
-            }
-        } else if (currentEmployeeCode) {
-            try {
+            } else if (currentEmployeeCode) {
                 const res = await leaveService.getMyLeaveHistory(currentEmployeeCode);
                 setMyHistory(res.data.data || []);
-            } catch (err) {
-                console.error(err);
-                toast.error(extractApiError(err, "Failed to load leave history"));
             }
+        } catch (err) {
+            console.error(err);
+            toast.error(extractApiError(err, activeTab === 'hr_dashboard' ? "Failed to load requests" : "Failed to load leave history"));
+        } finally {
+            setLoading(false);
         }
     }, [activeTab, currentEmployeeCode, statusFilter, isHR]);
 
@@ -487,15 +490,20 @@ const Leaves = () => {
                             </div>
                             <span className="bg-primary-50 text-primary-700 border border-primary-200 px-3 py-1 rounded-full text-xs font-bold tabular-nums">{hrRequestList.length} Requests</span>
                         </div>
-                        {hrRequestList.length === 0 ? (
-                            <div className="p-12 text-center text-slate-500">
-                                <CheckCircle size={48} className="mx-auto text-green-200 mb-3" />
-                                <p>No {statusFilter.toLowerCase()} requests found.</p>
+                        {loading ? (
+                            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <SkeletonCardGrid count={4} />
                             </div>
+                        ) : hrRequestList.length === 0 ? (
+                            <EmptyState
+                                icon={CheckCircle}
+                                title={`No ${statusFilter.toLowerCase()} requests found`}
+                                description="All leave applications in this status bucket have been processed."
+                            />
                         ) : (
                             <div className="divide-y divide-slate-100">
-                                {hrRequestList.map(req => (
-                                    <div key={req.request_id} className="p-4 sm:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:bg-slate-50 transition-colors">
+                                {hrRequestList.map((req, idx) => (
+                                    <div key={req.request_id} style={{ '--row-index': idx }} className="row-enter p-4 sm:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:bg-sky-50/40 transition-colors">
                                         <div className="flex items-start gap-3 sm:gap-4 min-w-0">
                                             <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold shrink-0">
                                                 {req.first_name?.[0]}{req.last_name ? req.last_name[0] : ''}
@@ -558,10 +566,14 @@ const Leaves = () => {
 
                         {/* Mobile Cards View */}
                         <div className="block md:hidden divide-y divide-slate-100">
-                            {myHistory.length === 0 ? (
+                            {loading ? (
+                                <div className="p-3 space-y-3">
+                                    <SkeletonCardGrid count={3} />
+                                </div>
+                            ) : myHistory.length === 0 ? (
                                 <div className="p-8 text-center text-sm text-slate-500">No personal leave records found</div>
-                            ) : myHistory.map(req => (
-                                <div key={req.request_id} className="p-4 space-y-2">
+                            ) : myHistory.map((req, idx) => (
+                                <div key={req.request_id} style={{ '--row-index': idx }} className="p-4 space-y-2 row-enter">
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0">
                                             <p className="font-bold text-slate-900 text-sm">{req.leave_name || req.leave_code}</p>
@@ -596,7 +608,7 @@ const Leaves = () => {
 
                         {/* Desktop Table View */}
                         <div className="hidden md:block overflow-x-auto">
-                            <table className="w-full text-left text-sm">
+                            <WorkTable name="Leaves-1"><table className="w-full text-left text-sm">
                                 <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider font-bold">
                                     <tr>
                                         <th className="px-6 py-3">Type</th>
@@ -608,10 +620,12 @@ const Leaves = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {myHistory.length === 0 ? (
+                                    {loading ? (
+                                        <SkeletonTableRows rows={5} columns={6} />
+                                    ) : myHistory.length === 0 ? (
                                         <tr><td colSpan="6" className="px-6 py-8 text-center text-slate-500">No personal leave records found</td></tr>
-                                    ) : myHistory.map(req => (
-                                        <tr key={req.request_id} className="table-row-luxury">
+                                    ) : myHistory.map((req, idx) => (
+                                        <tr key={req.request_id} style={{ '--row-index': idx }} className="table-row-luxury row-enter">
                                             <td className="px-6 py-4 font-bold text-slate-900">{req.leave_code}</td>
                                             <td className="px-6 py-4 text-slate-600 tabular-nums">
                                                 {formatDateSafe(req.from_date)} - {formatDateSafe(req.to_date)}
@@ -642,7 +656,7 @@ const Leaves = () => {
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
+                            </table></WorkTable>
                         </div>
                     </div>
                 </div>

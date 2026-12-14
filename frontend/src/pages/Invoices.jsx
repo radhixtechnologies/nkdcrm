@@ -1,3 +1,4 @@
+import WorkTable from '../components/common/WorkTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     Receipt, Building2, Plus, Search, Filter,
@@ -17,6 +18,7 @@ import InvoiceDocumentPreviewModal from '../components/common/InvoiceDocumentPre
 import DonutChart from '../components/charts/DonutChart';
 import { CashflowSplitDiagram, HorizontalBarChart } from '../components/charts/OperationalDiagrams';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
+import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid } from '../components/ui/SaaSPrimitives';
 
 const getIstOffsetDate = (days) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
@@ -553,7 +555,7 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Billed (Gross)</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-slate-900 group-hover:text-primary-700 transition-colors tabular-nums truncate">
-                                {formatINR(stats.total_invoiced)}
+                                <AnimatedNumber value={stats.total_invoiced || 0} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-blue-50 text-blue-600 group-hover:scale-110 transition-transform shrink-0">
@@ -570,7 +572,7 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Received in Bank</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-emerald-600 group-hover:text-emerald-700 transition-colors tabular-nums truncate">
-                                {formatINR(stats.total_received)}
+                                <AnimatedNumber value={stats.total_received || 0} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-emerald-50 text-emerald-600 group-hover:scale-110 transition-transform shrink-0">
@@ -585,7 +587,7 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Client TDS (194C)</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-indigo-600 group-hover:text-indigo-700 transition-colors tabular-nums truncate">
-                                {formatINR(stats.total_tds)}
+                                <AnimatedNumber value={stats.total_tds || 0} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform shrink-0">
@@ -600,7 +602,7 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Pending Collections</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-amber-600 group-hover:text-amber-700 transition-colors tabular-nums truncate">
-                                {formatINR(stats.pending_amount)}
+                                <AnimatedNumber value={stats.pending_amount || 0} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-amber-50 text-amber-600 group-hover:scale-110 transition-transform shrink-0">
@@ -722,7 +724,7 @@ const Invoices = () => {
                     {/* Desktop Table */}
                     <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs">
                         <div className="responsive-table-wrap">
-                            <table className="w-full text-left text-xs text-slate-600">
+                            <WorkTable name="Invoices-1"><table className="w-full text-left text-xs text-slate-600">
                                 <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
                                     <tr>
                                         <th className="px-3 py-3 w-10">SN</th>
@@ -744,7 +746,7 @@ const Invoices = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {loading ? (
-                                        <tr><td colSpan="15" className="py-8 text-center text-slate-400">Loading sales bill register...</td></tr>
+                                        <SkeletonTableRows rows={6} columns={15} />
                                     ) : filteredInvoices.length === 0 ? (
                                         <tr>
                                             <td colSpan="15" className="py-8 text-center text-slate-400">
@@ -767,7 +769,7 @@ const Invoices = () => {
                                             }
 
                                             return (
-                                                <tr key={inv.invoice_id} className="table-row-luxury">
+                                                <tr key={inv.invoice_id} style={{ '--row-index': idx }} className="table-row-luxury row-enter">
                                                     <td className="px-3 py-3 font-semibold text-slate-400">{idx + 1}</td>
                                                     <td className="px-3 py-3 font-bold text-slate-900">
                                                         {inv.client_name || 'Unassigned'}
@@ -886,20 +888,20 @@ const Invoices = () => {
                                         })
                                     )}
                                 </tbody>
-                            </table>
+                            </table></WorkTable>
                         </div>
                     </div>
 
                     {/* Mobile Cards */}
                     <div className="block md:hidden space-y-3">
                         {loading ? (
-                            <div className="py-8 text-center text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">Loading invoices...</div>
+                            <SkeletonCardGrid count={4} />
                         ) : filteredInvoices.length === 0 ? (
                             <div className="py-8 text-center text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">
                                 No invoices found.
                             </div>
                         ) : (
-                            filteredInvoices.map((inv) => {
+                            filteredInvoices.map((inv, idx) => {
                                 const netVal = inv.net_receivable ?? (Number(inv.total_amount) - (Number(inv.tds_amount) || 0));
                                 const receivedVal = Number(inv.received_in_bank) || 0;
                                 const balanceDue = Math.max(0, netVal - receivedVal);
@@ -909,7 +911,7 @@ const Invoices = () => {
                                 else if (inv.status === 'OVERDUE') billStatus = 'Overdue';
 
                                 return (
-                                    <div key={inv.invoice_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
+                                    <div key={inv.invoice_id} style={{ '--row-index': idx }} className="enterprise-card card-glow-border row-enter p-4 space-y-2.5 text-xs">
                                         <div className="flex items-start justify-between gap-2">
                                             <div>
                                                 <div className="font-mono font-bold text-slate-900">{inv.invoice_number}</div>
@@ -1032,14 +1034,14 @@ const Invoices = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {loading ? (
-                            <div className="col-span-full text-center py-12 text-slate-400 text-sm">Loading clients...</div>
+                            <SkeletonCardGrid count={6} />
                         ) : clients.length === 0 ? (
                             <div className="col-span-full text-center py-12 text-slate-400 text-sm bg-white rounded-xl border border-dashed border-slate-200">
                                 No clients registered in Client Master yet.
                             </div>
                         ) : (
-                            clients.map((cli) => (
-                                <div key={cli.client_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between">
+                            clients.map((cli, idx) => (
+                                <div key={cli.client_id} style={{ '--row-index': idx }} className="enterprise-card card-glow-border row-enter p-5 flex flex-col justify-between">
                                     <div>
                                         <div className="flex items-start justify-between gap-2">
                                             <div>

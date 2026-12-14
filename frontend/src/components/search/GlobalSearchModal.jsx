@@ -1,3 +1,5 @@
+import VoiceInput from '../common/VoiceInput';
+import { usePreference } from '../../utils/usePreference';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
@@ -32,17 +34,19 @@ import {
     SlidersHorizontal,
     HardHat
 } from 'lucide-react';
-import { getBackendOrigin } from '../../services/api';
+import { downloadApk } from '../../services/downloadApk';
 
 const GlobalSearchModal = ({ isOpen, onClose }) => {
     const navigate = useNavigate();
     const inputRef = useRef(null);
     const listRef = useRef(null);
+    const [recent] = usePreference('recent', []);
+    const [pins] = usePreference('pins', []);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('ALL');
     const [selectedIndex, setSelectedIndex] = useState(0);
 
-    const apkUrl = `${getBackendOrigin()}/api/download/apk`;
+
 
     // Comprehensive Directory of all Modules, Features, Functions, and Quick Actions
     const SEARCH_ITEMS = useMemo(() => [
@@ -126,6 +130,26 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
             icon: <IndianRupee className="text-emerald-600" size={18} />,
             badge: 'FY 26-27',
             keywords: ['vendor payment', 'vendor payments', 'payment tracker', 'utr', 'bank payment', 'disbursement', 'paisa', 'hisab', 'due payment', 'pending']
+        },
+        {
+            id: 'mod-site-expenses',
+            title: 'Site Expense & Reimbursement',
+            subtitle: 'Upload material purchase bills, site invoices, Site Fund vs Finance payment requests & replies',
+            category: 'MODULES',
+            path: '/site-expenses',
+            icon: <Receipt className="text-sky-600" size={18} />,
+            badge: 'Live',
+            keywords: ['site expense', 'reimbursement', 'site fund', 'material bill', 'expense proof', 'finance reply', 'payment timeline', 'site engineer', 'site commercial']
+        },
+        {
+            id: 'mod-bank-statements',
+            title: 'Bank Statement Repository (Kotak / ICICI / IDFC)',
+            subtitle: 'Centralized PDF & Excel bank statements vault with role-based Finance & Management access',
+            category: 'MODULES',
+            path: '/bank-statements',
+            icon: <CreditCard className="text-indigo-600" size={18} />,
+            badge: 'Vault',
+            keywords: ['bank statement', 'bank statements', 'kotak', 'icici', 'idfc', 'pdf', 'excel', 'statement download', 'current account']
         },
         {
             id: 'mod-assets',
@@ -247,7 +271,7 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
             subtitle: 'Directly download the native Android mobile app for field engineers and on-site staff',
             category: 'ACTIONS',
             action: () => {
-                window.location.href = apkUrl;
+                downloadApk();
             },
             icon: <Download className="text-primary-600" size={18} />,
             badge: 'App File',
@@ -303,7 +327,7 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
             badge: 'Account',
             keywords: ['profile', 'my profile', 'account', 'password', 'change password', 'settings', 'email', 'avatar']
         }
-    ], [apkUrl]);
+    ], []);
 
     // Categories
     const CATEGORIES = [
@@ -318,6 +342,11 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
     const filteredItems = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
 
+        const rank = item => {
+            if (query && item.title.toLowerCase().startsWith(query)) return -2;
+            const index = [...pins,...recent].indexOf(item.path);
+            return index < 0 ? 1000 : index;
+        };
         return SEARCH_ITEMS.filter((item) => {
             // Category filter
             if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
@@ -334,8 +363,8 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
             const inPath = (item.path || '').toLowerCase().includes(query);
 
             return inTitle || inSubtitle || inKeywords || inCategory || inPath;
-        });
-    }, [SEARCH_ITEMS, searchQuery, selectedCategory]);
+        }).sort((a,b)=>rank(a)-rank(b));
+    }, [SEARCH_ITEMS, searchQuery, selectedCategory, recent, pins]);
 
     // Reset selected index when query or category changes
     useEffect(() => {
@@ -435,8 +464,9 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search any module, feature, action (e.g. DPR, Excel, Payroll, Restore, Helmet, Invoice)..."
-                                className="flex-1 bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none font-medium"
+                                className="flex-1 min-w-0 bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none font-medium"
                             />
+                            <VoiceInput onText={text=>setSearchQuery(text.replace(/^(open|go to|show)\s+/i,'').replace(/[.?!]$/,''))}/>
                             {searchQuery && (
                                 <button
                                     onClick={() => setSearchQuery('')}

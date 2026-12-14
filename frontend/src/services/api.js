@@ -1,7 +1,10 @@
+import { Capacitor } from '@capacitor/core';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 
 export const getApiBaseUrl = () => {
+    // A packaged WebView serves local assets from https://localhost.
+    if (Capacitor.isNativePlatform()) return 'https://nkdpowersolutions.in/api';
     const envUrl = import.meta.env.VITE_API_URL;
     if (envUrl && String(envUrl).trim()) {
         return String(envUrl).trim().replace(/\/+$/, '');

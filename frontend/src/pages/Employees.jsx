@@ -1,3 +1,4 @@
+import WorkTable from '../components/common/WorkTable';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,6 +13,7 @@ import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { AnimatedNumber } from '../components/ui/SaaSPrimitives';
 
 const formatJoiningDate = (val) => {
     if (!val) return 'N/A';
@@ -604,7 +606,7 @@ const Employees = () => {
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 block truncate">Total Workforce</span>
-                            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums">{employees.length}</div>
+                            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums"><AnimatedNumber value={employees.length} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary-50 text-primary-600 border border-primary-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-primary-600 group-hover:text-white transition-all duration-200 shrink-0">
                             <Users size={18} />
@@ -627,7 +629,7 @@ const Employees = () => {
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-600 block truncate">Active Deployed</span>
-                            <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 tabular-nums">{activeCount}</div>
+                            <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 tabular-nums"><AnimatedNumber value={activeCount} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-200 shrink-0">
                             <UserCheck size={18} />
@@ -647,11 +649,11 @@ const Employees = () => {
                     </div>
                 </button>
 
-                <div className="enterprise-card p-4 sm:p-5 animate-stagger-3 group cursor-default flex flex-col justify-between">
+                <div className="enterprise-card card-glow-border p-4 sm:p-5 animate-stagger-3 group cursor-default flex flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-indigo-600 block truncate">Departments</span>
-                            <div className="text-2xl sm:text-3xl font-black text-indigo-700 mt-1 tabular-nums">{departments.length}</div>
+                            <div className="text-2xl sm:text-3xl font-black text-indigo-700 mt-1 tabular-nums"><AnimatedNumber value={departments.length} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-200 shrink-0">
                             <Building2 size={18} />
@@ -675,7 +677,7 @@ const Employees = () => {
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-600 block truncate">
                                 New ({new Date().getFullYear()})
                             </span>
-                            <div className="text-2xl sm:text-3xl font-black text-amber-700 mt-1 tabular-nums">{currentYearJoiners}</div>
+                            <div className="text-2xl sm:text-3xl font-black text-amber-700 mt-1 tabular-nums"><AnimatedNumber value={currentYearJoiners} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white transition-all duration-200 shrink-0">
                             <CalendarCheck2 size={18} />
@@ -1058,7 +1060,7 @@ const Employees = () => {
 
                         {/* Desktop Luxury Sortable Table View */}
                         <div className={`${viewMode === 'TABLE' ? 'hidden md:block' : 'hidden'} overflow-x-auto`}>
-                            <table className="w-full text-left text-xs text-slate-600">
+                            <WorkTable name="Employees-1"><table className="w-full text-left text-xs text-slate-600">
                                 <thead>
                                     <tr className="border-b border-slate-200/80 bg-slate-50/90 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
                                         {[
@@ -1161,7 +1163,7 @@ const Employees = () => {
                                         );
                                     })}
                                 </tbody>
-                            </table>
+                            </table></WorkTable>
                         </div>
                     </>
                 )}

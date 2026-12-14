@@ -1,3 +1,4 @@
+import { useFence } from '../components/useFence';
 import { useState, useEffect, useCallback } from 'react';
 import api, { extractApiError } from '../services/api';
 import { Clock, Play, Square, History, MapPin, RefreshCw, AlertCircle, AlertTriangle, CheckCircle2, X } from 'lucide-react';
@@ -71,6 +72,7 @@ const AttendanceWidget = ({ embedded = false }) => {
     const [pastOutTime, setPastOutTime] = useState('18:30');
     const [pastOutReason, setPastOutReason] = useState('Forgot to punch out');
 
+    const fence = useFence();
     const getCoordinates = () => {
         return new Promise((resolve) => {
             if (!navigator.geolocation) {
@@ -187,6 +189,7 @@ const AttendanceWidget = ({ embedded = false }) => {
         setLoadingAction(true);
         try {
             await api.post(`${API_ENDPOINT}/check-out`, {
+                ...(await fence.punchLocation(getCoordinates) || {}),
                 punch_id: pendingYesterdayPunch.punch_id,
                 time: pastOutTime || '18:30:00',
                 remarks: `Missed Punch Out - Closed next day (${pastOutReason || 'Forgot to punch out'})`
@@ -210,7 +213,7 @@ const AttendanceWidget = ({ embedded = false }) => {
 
         setLoadingAction(true);
         try {
-            const coords = await getCoordinates();
+            const coords = await fence.punchLocation(getCoordinates);
             const res = await api.post(`${API_ENDPOINT}/check-in`, coords || {});
             const timeStr = res.data?.check_in || res.data?.data?.check_in || res.data?.in_time || getIstTimeStr();
             const dateStr = res.data?.date || res.data?.data?.date || getIstDateStr();
@@ -241,7 +244,7 @@ const AttendanceWidget = ({ embedded = false }) => {
     const handleCheckOut = async () => {
         setLoadingAction(true);
         try {
-            const coords = await getCoordinates();
+            const coords = await fence.punchLocation(getCoordinates);
             await api.post(`${API_ENDPOINT}/check-out`, coords || {});
             setStatus('CHECKED_OUT');
             setSessionStartMs(null);
@@ -314,6 +317,7 @@ const AttendanceWidget = ({ embedded = false }) => {
                 </div>
             )}
 
+            {fence.status}
             {pendingYesterdayPunch && (
                 <div className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-2 animate-in fade-in">
                     <div className="font-bold flex items-center justify-between">
@@ -369,7 +373,7 @@ const AttendanceWidget = ({ embedded = false }) => {
                     <button
                         type="button"
                         onClick={handleCheckOut}
-                        disabled={loadingAction}
+                        disabled={fence.blocked || loadingAction}
                         className="flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white py-3 px-4 rounded-xl font-bold text-sm transition-all shadow-sm disabled:opacity-50"
                     >
                         {loadingAction ? 'Recording Check Out...' : (
@@ -382,7 +386,7 @@ const AttendanceWidget = ({ embedded = false }) => {
                     <button
                         type="button"
                         onClick={handleCheckIn}
-                        disabled={loadingAction || status === 'LOADING'}
+                        disabled={fence.blocked || loadingAction || status === 'LOADING'}
                         className="flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white py-3 px-4 rounded-xl font-bold text-sm transition-all shadow-sm disabled:opacity-50"
                     >
                         {loadingAction ? 'Recording Check In...' : (
@@ -437,7 +441,9 @@ const AttendanceWidget = ({ embedded = false }) => {
                                             <span className="font-medium text-xs">
                                                 {formatDateShort(log)}
                                             </span>
-                                            {log.latitude && (
+                                            {log.punch_distance_meters != null && <div>In {log.punch_distance_meters} m</div>}
+                                            {log.checkout_distance_meters != null && <div>Out {log.checkout_distance_meters} m</div>}
+                                            {log.latitude != null && (
                                                 <a
                                                     href={`https://maps.google.com/?q=${log.latitude},${log.longitude}`}
                                                     target="_blank"
@@ -535,7 +541,7 @@ const AttendanceWidget = ({ embedded = false }) => {
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={loadingAction}
+                                    disabled={fence.blocked || loadingAction}
                                     className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-sm transition cursor-pointer"
                                 >
                                     {loadingAction ? 'Closing...' : 'Close & Enable Check In'}

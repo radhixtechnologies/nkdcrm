@@ -162,6 +162,14 @@ const ensureCoreSchema = async () => {
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        ALTER TABLE sites
+            ADD COLUMN IF NOT EXISTS geofence_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS latitude NUMERIC(10,7),
+            ADD COLUMN IF NOT EXISTS longitude NUMERIC(10,7),
+            ADD COLUMN IF NOT EXISTS geofence_radius_meters INTEGER NOT NULL DEFAULT 200;
+        ALTER TABLE attendance_punch_logs
+            ADD COLUMN IF NOT EXISTS punch_distance_meters INTEGER,
+            ADD COLUMN IF NOT EXISTS checkout_distance_meters INTEGER;
         CREATE INDEX IF NOT EXISTS idx_att_punch_emp_date ON attendance_punch_logs(employee_id, punch_date DESC, check_in DESC);
 
         CREATE TABLE IF NOT EXISTS attendance (
@@ -999,6 +1007,12 @@ const runExtendedModulesSchema = async () => {
 
     const fileStorageService = require('./fileStorageService');
     await fileStorageService.ensureTable();
+
+    const siteExpenseService = require('./siteExpenseService');
+    await siteExpenseService.ensureTable();
+
+    const bankStatementService = require('./bankStatementService');
+    await bankStatementService.ensureTable();
 };
 
 const createOrUpdateSuperAdmin = async () => {

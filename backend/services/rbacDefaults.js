@@ -3,8 +3,11 @@ const ROLES = [
     { name: 'HR Admin', code: 'HR_ADMIN', description: 'HR operations, recruitment & payroll processing' },
     { name: 'Compliance Officer', code: 'COMPLIANCE_OFFICER', description: 'Labour law, PF, ESIC, licensing & vendor statutory compliance' },
     { name: 'Accounts Team', code: 'ACCOUNTS_TEAM', description: 'Client billing, GST/TDS invoicing & payroll disbursement' },
-    { name: 'Site Manager', code: 'SITE_MANAGER', description: 'Site allocation, DPR, procurement, shift scheduling & attendance' },
+    { name: 'Site Manager', code: 'SITE_MANAGER', description: 'Site allocation, DPR, procurement, shift scheduling & site expenses' },
+    { name: 'Site Engineer', code: 'SITE_ENGINEER', description: 'Field engineering, DPR reporting, material logs & site expense uploads' },
+    { name: 'Site Commercial', code: 'SITE_COMMERCIAL', description: 'Site commercial billing, procurement, vendor docs & site expense management' },
     { name: 'Safety Incharge', code: 'SAFETY_INCHARGE', description: 'Site EHS/Safety supervision, DPR reporting, TPI tools & hazard compliance' },
+    { name: 'Management', code: 'MANAGEMENT', description: 'Executive leadership, financial oversight & centralized bank statements' },
     { name: 'Employee', code: 'EMPLOYEE', description: 'ESS self-service portal, attendance, leaves & payslips' },
     { name: 'Client Login', code: 'CLIENT_LOGIN', description: 'Client portal for DPRs, procurement tracking, sites & invoices' },
     { name: 'Finance Manager', code: 'FINANCE_MANAGER', description: 'Financial operations, invoicing & approvals' },
@@ -27,7 +30,9 @@ const MODULES = [
     { name: 'Vendor Management', code: 'VENDORS', description: 'Vendor compliance, agreements & ratings', order: 13 },
     { name: 'Asset Management', code: 'ASSETS', description: 'Uniforms, helmets, laptops & gear tracking', order: 14 },
     { name: 'Daily Progress Reports', code: 'DPR', description: 'Daily Site Progress Reports & Site Operations Hub', order: 15 },
-    { name: 'Procurement Tracker', code: 'PROCUREMENT', description: 'Project material supply chain and manufacturing tracker', order: 16 }
+    { name: 'Procurement Tracker', code: 'PROCUREMENT', description: 'Project material supply chain and manufacturing tracker', order: 16 },
+    { name: 'Site Expense & Reimbursement', code: 'SITE_EXPENSES', description: 'Site material bills, expense proofs, site fund tracking & finance replies', order: 17 },
+    { name: 'Bank Statement Management', code: 'BANK_STATEMENTS', description: 'Centralized Kotak, ICICI & IDFC First Bank statements vault', order: 18 }
 ];
 
 const perm = (flags = '') => ({
@@ -53,7 +58,8 @@ const ROLE_PERMISSION_MATRIX = {
         REPORTS: perm('E'),
         ASSETS: perm('CU'),
         VENDORS: perm(''),
-        DPR: perm('AE')
+        DPR: perm('AE'),
+        SITE_EXPENSES: perm('CUAE')
     },
     COMPLIANCE_OFFICER: {
         DASHBOARD: perm(''),
@@ -71,7 +77,9 @@ const ROLE_PERMISSION_MATRIX = {
         BENEFITS: perm('UA'),
         REPORTS: perm('E'),
         VENDORS: perm('CUD'),
-        PROCUREMENT: perm('E')
+        PROCUREMENT: perm('E'),
+        SITE_EXPENSES: perm('CUAE'),
+        BANK_STATEMENTS: perm('CUE')
     },
     FINANCE_MANAGER: {
         DASHBOARD: perm(''),
@@ -81,7 +89,24 @@ const ROLE_PERMISSION_MATRIX = {
         REPORTS: perm('E'),
         VENDORS: perm('CUDAE'),
         ASSETS: perm(''),
-        PROCUREMENT: perm('E')
+        PROCUREMENT: perm('E'),
+        SITE_EXPENSES: perm('CUDAE'),
+        BANK_STATEMENTS: perm('CUDAE')
+    },
+    MANAGEMENT: {
+        DASHBOARD: perm(''),
+        SITES: perm('E'),
+        EMPLOYEES: perm('E'),
+        PAYROLL: perm('AE'),
+        BENEFITS: perm('AE'),
+        REPORTS: perm('E'),
+        INVOICES: perm('AE'),
+        VENDORS: perm('AE'),
+        ASSETS: perm(''),
+        DPR: perm('AE'),
+        PROCUREMENT: perm('AE'),
+        SITE_EXPENSES: perm('CUDAE'),
+        BANK_STATEMENTS: perm('CUDAE')
     },
     SITE_MANAGER: {
         DASHBOARD: perm(''),
@@ -92,7 +117,29 @@ const ROLE_PERMISSION_MATRIX = {
         DPR: perm('CUDE'),
         PROCUREMENT: perm('CUE'),
         ASSETS: perm('CU'),
-        VENDORS: perm('U')
+        VENDORS: perm('U'),
+        SITE_EXPENSES: perm('CUE')
+    },
+    SITE_ENGINEER: {
+        DASHBOARD: perm(''),
+        ATTENDANCE: perm('C'),
+        LEAVES: perm('C'),
+        SITES: perm(''),
+        DPR: perm('CUE'),
+        PROCUREMENT: perm(''),
+        ASSETS: perm('CU'),
+        SITE_EXPENSES: perm('CU')
+    },
+    SITE_COMMERCIAL: {
+        DASHBOARD: perm(''),
+        ATTENDANCE: perm('C'),
+        LEAVES: perm('C'),
+        SITES: perm(''),
+        INVOICES: perm('CU'),
+        VENDORS: perm('CU'),
+        PROCUREMENT: perm('CUE'),
+        DPR: perm('E'),
+        SITE_EXPENSES: perm('CUE')
     },
     SAFETY_INCHARGE: {
         DASHBOARD: perm(''),
@@ -101,7 +148,8 @@ const ROLE_PERMISSION_MATRIX = {
         EMPLOYEES: perm(''),
         DPR: perm('CUE'),
         ASSETS: perm('CU'),
-        VENDORS: perm('')
+        VENDORS: perm(''),
+        SITE_EXPENSES: perm('C')
     },
     DEPT_MANAGER: {
         DASHBOARD: perm(''),
@@ -110,14 +158,16 @@ const ROLE_PERMISSION_MATRIX = {
         LEAVES: perm('CA'),
         BENEFITS: perm('CA'),
         DPR: perm('CUE'),
-        PROCUREMENT: perm('E')
+        PROCUREMENT: perm('E'),
+        SITE_EXPENSES: perm('CU')
     },
     EMPLOYEE: {
         DASHBOARD: perm(''),
         ATTENDANCE: perm('C'),
         LEAVES: perm('C'),
         PAYROLL: perm('E'),
-        BENEFITS: perm('C')
+        BENEFITS: perm('C'),
+        SITE_EXPENSES: perm('C')
     },
     CLIENT_LOGIN: {
         DASHBOARD: perm(''),

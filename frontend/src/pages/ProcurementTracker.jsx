@@ -1,3 +1,4 @@
+import WorkTable from '../components/common/WorkTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     Truck, Plus, Download, Search, Building2,
@@ -667,7 +668,7 @@ const ProcurementTracker = () => {
             {/* Desktop Table View */}
             <div className="hidden lg:block enterprise-card overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs xl:text-sm">
+                    <WorkTable name="ProcurementTracker-1"><table className="w-full text-left text-xs xl:text-sm">
                         <thead className="bg-slate-50/90 text-slate-600 border-b border-slate-200 text-[11px] uppercase tracking-wider font-bold">
                             <tr>
                                 <th className="px-2.5 xl:px-3.5 py-3.5 text-center w-10">#</th>
@@ -789,7 +790,7 @@ const ProcurementTracker = () => {
                                 ))
                             )}
                         </tbody>
-                    </table>
+                    </table></WorkTable>
                 </div>
             </div>
 

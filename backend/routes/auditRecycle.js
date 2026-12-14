@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const auditService = require('../services/auditService');
 const recycleBinService = require('../services/recycleBinService');
+const backupService = require('../services/backupService');
+const notificationCenterService = require('../services/notificationCenterService');
 const { authenticate, requireRole } = require('../middleware/auth');
 
 // All audit & recycle routes require authentication
@@ -166,6 +168,95 @@ router.delete('/recycle-bin/:id/permanent', requireRole(['SUPER_ADMIN']), async 
     } catch (err) {
         console.error('Recycle bin permanent delete error:', err);
         return res.status(err.status || 500).json({ success: false, message: err.message || 'Failed to permanently delete item' });
+    }
+});
+
+// ==================== SUPER ADMIN DATABASE BACKUP ENDPOINTS ==================== //
+
+/**
+ * GET /api/backup/summary
+ * Database tables, row counts, and size overview (Super Admin only)
+ */
+router.get('/backup/summary', requireRole('SUPER_ADMIN'), async (req, res) => {
+    try {
+        const summary = await backupService.getBackupSummary();
+        return res.json({ success: true, data: summary });
+    } catch (err) {
+        console.error('Backup summary error:', err);
+        return res.status(500).json({ success: false, message: err.message || 'Failed to fetch database backup summary' });
+    }
+});
+
+/**
+ * GET /api/backup/download
+ * Stream full PostgreSQL database backup in .json or .sql format (Super Admin only)
+ */
+router.get('/backup/download', requireRole('SUPER_ADMIN'), async (req, res) => {
+    try {
+        const format = String(req.query.format || 'json').toLowerCase() === 'sql' ? 'sql' : 'json';
+        const includeFiles = req.query.includeFiles !== 'false';
+        const actor = req.user?.email || req.user?.fullName || 'SUPER_ADMIN';
+
+        const backup = await backupService.exportFullBackup({
+            format,
+            includeFiles,
+            requestedBy: actor
+        });
+
+        auditService.logAction({
+            req,
+            action: 'EXPORT',
+            module: 'SYSTEM',
+            recordTitle: `Full Database Backup (${backup.filename})`,
+            details: {
+                format: backup.format,
+                includeFiles,
+                totalTables: backup.totalTables,
+                totalRows: backup.totalRows,
+                bytes: backup.content.length
+            }
+        });
+
+        res.setHeader('Content-Type', backup.mimeType);
+        res.setHeader('Content-Disposition', `attachment; filename="${backup.filename}"`);
+        res.setHeader('X-Backup-Tables', String(backup.totalTables));
+        res.setHeader('X-Backup-Rows', String(backup.totalRows));
+        return res.send(backup.content);
+    } catch (err) {
+        console.error('Backup download error:', err);
+        return res.status(500).json({ success: false, message: err.message || 'Failed to generate database backup' });
+    }
+});
+
+// ==================== UNIFIED NOTIFICATION CENTER ENDPOINTS ==================== //
+
+/**
+ * GET /api/notifications/center
+ * Live role-aware notification feed across Leaves, Site Expenses, DPR & Geofence alerts
+ */
+router.get('/notifications/center', async (req, res) => {
+    try {
+        const limit = parseInt(req.query.limit, 10) || 40;
+        const data = await notificationCenterService.getNotificationsForUser(req.user, { limit });
+        return res.json({ success: true, data });
+    } catch (err) {
+        console.error('Notification center fetch error:', err);
+        return res.status(500).json({ success: false, message: err.message || 'Failed to fetch notifications' });
+    }
+});
+
+/**
+ * POST /api/notifications/center/read
+ * Mark individual notification keys or all visible notifications as read
+ */
+router.post('/notifications/center/read', async (req, res) => {
+    try {
+        const { keys = [], all = false } = req.body || {};
+        const result = await notificationCenterService.markNotificationsRead(req.user, { keys, all });
+        return res.json({ success: true, data: result });
+    } catch (err) {
+        console.error('Notification mark read error:', err);
+        return res.status(500).json({ success: false, message: err.message || 'Failed to mark notifications read' });
     }
 });
 

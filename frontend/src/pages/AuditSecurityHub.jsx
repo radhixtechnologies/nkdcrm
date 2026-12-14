@@ -12,6 +12,7 @@ import { extractApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { getDeviceDataFromLog } from '../utils/deviceHelper';
 import ModalPortal from '../components/common/ModalPortal';
+import DatabaseBackupModal from '../components/ui/DatabaseBackupModal';
 
 const ACTION_COLORS = {
     CREATE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -99,6 +100,7 @@ const AuditSecurityHub = () => {
     const [binModuleFilter, setBinModuleFilter] = useState('ALL');
     const [binSearch, setBinSearch] = useState('');
     const [actionInProgress, setActionInProgress] = useState({});
+    const [showBackupModal, setShowBackupModal] = useState(false);
 
     // Load Audit Logs
     const loadAuditLogs = useCallback(async () => {
@@ -239,16 +241,28 @@ const AuditSecurityHub = () => {
                         </p>
                     </div>
 
-                    {/* Quick Stats Badges */}
-                    <div className="grid grid-cols-2 sm:flex items-center gap-3 shrink-0">
-                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
-                            <div className="text-xl sm:text-2xl font-black text-white tabular-nums">{auditStats.todayCount ?? 0}</div>
-                            <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">Today&apos;s Actions</div>
+                    {/* Quick Stats Badges & Super Admin Backup Action */}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+                        <div className="grid grid-cols-2 sm:flex items-center gap-3">
+                            <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
+                                <div className="text-xl sm:text-2xl font-black text-white tabular-nums">{auditStats.todayCount ?? 0}</div>
+                                <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">Today&apos;s Actions</div>
+                            </div>
+                            <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
+                                <div className="text-xl sm:text-2xl font-black text-rose-400 tabular-nums">{binStats.activeTrashCount ?? 0}</div>
+                                <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">In Recycle Bin</div>
+                            </div>
                         </div>
-                        <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
-                            <div className="text-xl sm:text-2xl font-black text-rose-400 tabular-nums">{binStats.activeTrashCount ?? 0}</div>
-                            <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">In Recycle Bin</div>
-                        </div>
+                        {isSuperAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => setShowBackupModal(true)}
+                                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg shadow-emerald-950/40 transition-all active:scale-95 cursor-pointer"
+                            >
+                                <Database size={16} />
+                                <span>Database Backup</span>
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -833,6 +847,13 @@ const AuditSecurityHub = () => {
                     </ModalPortal>
                 );
             })()}
+
+            {isSuperAdmin && (
+                <DatabaseBackupModal
+                    isOpen={showBackupModal}
+                    onClose={() => setShowBackupModal(false)}
+                />
+            )}
         </div>
     );
 };

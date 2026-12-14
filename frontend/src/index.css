@@ -300,6 +300,25 @@
   transform: scaleX(1);
 }
 
+.enterprise-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(14, 165, 233, 0.075),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.enterprise-card:hover::after {
+  opacity: 1;
+}
+
 /* Unified Modern SaaS Toolbar & Panel */
 .saas-toolbar {
   background: rgba(255, 255, 255, 0.92);
@@ -835,7 +854,8 @@ main::-webkit-scrollbar-thumb:hover {
     transform: none !important;
   }
 
-  .enterprise-card::before {
+  .enterprise-card::before,
+  .enterprise-card::after {
     display: none !important;
   }
 

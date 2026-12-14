@@ -73,6 +73,15 @@ class AttendanceDailyService {
     /**
      * Record a check-in or check-out punch session while keeping attendance_daily in sync
      */
+    async getFence(employeeId) {
+        const result = await db.query(`
+            SELECT s.site_name, s.geofence_enabled, s.latitude, s.longitude, s.geofence_radius_meters
+            FROM employees e LEFT JOIN sites s ON s.site_id = e.site_id
+            WHERE e.employee_id = $1`, [employeeId]);
+        if (!result.rows.length) throw Object.assign(new Error('Employee not found'), { status: 404 });
+        return result.rows[0];
+    }
+
     async recordPunch({
         employee_id,
         punch_type = 'IN',
@@ -87,6 +96,7 @@ class AttendanceDailyService {
         punch_id
     }) {
         await this.ensurePunchTable();
+        const distance = require('./geofence').verify(await this.getFence(employee_id), latitude, longitude);
         const hasLat = latitude !== undefined && latitude !== null && latitude !== '' && !Number.isNaN(Number(latitude));
         const hasLng = longitude !== undefined && longitude !== null && longitude !== '' && !Number.isNaN(Number(longitude));
         const hasAcc = location_accuracy !== undefined && location_accuracy !== null && location_accuracy !== '' && !Number.isNaN(Number(location_accuracy));
@@ -99,7 +109,8 @@ class AttendanceDailyService {
             const targetPunchId = punch_id || null;
             let openSession = null;
             if (targetPunchId) {
-                const pRes = await db.query('SELECT punch_id, employee_id, TO_CHAR(punch_date, \'YYYY-MM-DD\') AS date FROM attendance_punch_logs WHERE punch_id = $1', [targetPunchId]);
+                const pRes = await db.query('SELECT punch_id, employee_id, TO_CHAR(punch_date, \'YYYY-MM-DD\') AS date FROM attendance_punch_logs WHERE punch_id = $1 AND employee_id = $2 AND check_out IS NULL', [targetPunchId, employee_id]);
+                if (!pRes.rows.length) throw Object.assign(new Error('Invalid open punch'), { status: 400 });
                 openSession = pRes.rows[0];
             }
             if (!openSession) {
@@ -110,6 +121,7 @@ class AttendanceDailyService {
                 const updatedRes = await db.query(`
                     UPDATE attendance_punch_logs
                     SET check_out = $1,
+                        checkout_distance_meters = $9,
                         source = COALESCE(source, $2),
                         latitude = COALESCE(latitude, $3),
                         longitude = COALESCE(longitude, $4),
@@ -131,7 +143,7 @@ class AttendanceDailyService {
                             WHEN check_out >= check_in THEN EXTRACT(EPOCH FROM (check_out - check_in))::INTEGER
                             ELSE (EXTRACT(EPOCH FROM (check_out - check_in))::INTEGER + 86400)
                         END AS total_seconds
-                `, [time, finalSource, latVal, lngVal, accVal, punch_address || null, remarks || null, openSession.punch_id]);
+                `, [time, finalSource, latVal, lngVal, accVal, punch_address || null, remarks || null, openSession.punch_id, distance]);
 
                 await this.upsertAttendance({
                     employee_id,
@@ -157,9 +169,9 @@ class AttendanceDailyService {
                 await db.query(`
                     INSERT INTO attendance_punch_logs (
                         employee_id, punch_date, check_in, check_out, source,
-                        latitude, longitude, location_accuracy, punch_address
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-                `, [employee_id, targetDate, openDaily.check_in, time, finalSource, latVal, lngVal, accVal, punch_address || null]);
+                        latitude, longitude, location_accuracy, punch_address, checkout_distance_meters
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                `, [employee_id, targetDate, openDaily.check_in, time, finalSource, latVal, lngVal, accVal, punch_address || null, distance]);
             }
 
             return this.upsertAttendance({
@@ -179,8 +191,8 @@ class AttendanceDailyService {
         const insertedRes = await db.query(`
             INSERT INTO attendance_punch_logs (
                 employee_id, punch_date, check_in, source,
-                latitude, longitude, location_accuracy, punch_address
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                latitude, longitude, location_accuracy, punch_address, punch_distance_meters
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             RETURNING *,
                 TO_CHAR(punch_date, 'YYYY-MM-DD') AS date,
                 TO_CHAR(punch_date, 'DD/MM/YYYY') AS date_formatted,
@@ -188,7 +200,7 @@ class AttendanceDailyService {
                 NULL::TEXT AS check_out_fmt,
                 NULL::INTERVAL AS work_duration,
                 NULL::INTEGER AS total_seconds
-        `, [employee_id, date, time, finalSource, latVal, lngVal, accVal, punch_address || null]);
+        `, [employee_id, date, time, finalSource, latVal, lngVal, accVal, punch_address || null, distance]);
 
         await this.upsertAttendance({
             employee_id,
@@ -227,6 +239,7 @@ class AttendanceDailyService {
                 p.longitude,
                 p.location_accuracy,
                 p.punch_address,
+                p.punch_distance_meters, p.checkout_distance_meters,
                 CASE
                     WHEN p.check_in IS NOT NULL AND p.check_out IS NOT NULL AND p.check_out >= p.check_in
                     THEN (p.check_out - p.check_in)
@@ -264,6 +277,7 @@ class AttendanceDailyService {
                 a.longitude,
                 a.location_accuracy,
                 a.punch_address,
+                NULL::integer AS punch_distance_meters, NULL::integer AS checkout_distance_meters,
                 CASE
                     WHEN a.check_in IS NOT NULL AND a.check_out IS NOT NULL AND a.check_out >= a.check_in
                     THEN (a.check_out - a.check_in)
@@ -457,11 +471,22 @@ class AttendanceDailyService {
                 e.last_name,
                 e.site_id,
                 s.site_name,
+                s.latitude AS site_latitude,
+                s.longitude AS site_longitude,
+                s.geofence_enabled,
+                s.geofence_radius_meters,
                 (
                     SELECT COUNT(*)::int
                     FROM attendance_punch_logs p
                     WHERE p.employee_id = a.employee_id AND p.punch_date = a.date
                 ) AS punch_count,
+                (
+                    SELECT p.punch_distance_meters
+                    FROM attendance_punch_logs p
+                    WHERE p.employee_id = a.employee_id AND p.punch_date = a.date
+                    ORDER BY p.check_in DESC, p.punch_id DESC
+                    LIMIT 1
+                ) AS punch_distance_meters,
                 CASE
                     WHEN a.check_in IS NOT NULL AND a.check_out IS NOT NULL AND a.check_out >= a.check_in
                     THEN (a.check_out - a.check_in)

@@ -1,9 +1,14 @@
+import { usePreference } from '../../utils/usePreference';
+import { useLocation } from 'react-router-dom';
+import Preferences from './Preferences';
+import { Pin, ChevronDown } from 'lucide-react';
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import {
     Users,
+    Volume2, VolumeX,
     LayoutDashboard,
     CalendarCheck,
     IndianRupee,
@@ -24,11 +29,28 @@ import {
     Boxes,
     Activity,
     FileSignature,
+    Landmark,
     X
 } from 'lucide-react';
 
-const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
+const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar, soundOn, toggleSound }) => {
     const { user, hasPermission } = useAuth();
+    const { pathname } = useLocation();
+    const [pins,setPins] = usePreference('pins', []);
+    const [recent,setRecent] = usePreference('recent', []);
+    const [folded,setFolded] = usePreference('folded', []);
+    const [pending,setPending] = useState(0);
+    const expanded = isOpen || mobileOpen;
+    useEffect(() => {
+        const route = '/' + pathname.split('/')[1];
+        setRecent(old => [route, ...old.filter(item => item !== route)].slice(0,6));
+    }, [pathname,setRecent]);
+    useEffect(() => {
+        const update = event => setPending(event.detail);
+        window.addEventListener('nkd-approvals',update);
+        return () => window.removeEventListener('nkd-approvals',update);
+    }, []);
+    const flip = (set,key) => set(old => old.includes(key) ? old.filter(value=>value!==key) : [...old,key]);
     const [clickEffect, setClickEffect] = useState(null);
     const [hoveredTip, setHoveredTip] = useState(null);
     const clickTimerRef = useRef(null);
@@ -78,6 +100,8 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
             items: [
                 { title: 'Sales Bill Register', path: '/invoices', icon: <Receipt size={19} />, moduleCode: 'INVOICES' },
                 { title: 'Vendor Payments', path: '/vendor-payments', icon: <IndianRupee size={19} />, moduleCode: 'VENDORS', badge: 'FY 26-27' },
+                { title: 'Site Expenses', path: '/site-expenses', icon: <Receipt size={19} />, moduleCode: 'SITE_EXPENSES', badge: 'Live' },
+                { title: 'Bank Statements', path: '/bank-statements', icon: <Landmark size={19} />, moduleCode: 'BANK_STATEMENTS', badge: 'Vault' },
                 { title: 'Vendors', path: '/vendors', icon: <Truck size={19} />, moduleCode: 'VENDORS' },
                 { title: 'Payroll', path: '/payroll', icon: <IndianRupee size={19} />, moduleCode: 'PAYROLL' },
                 { title: 'Benefits & Perks', path: '/benefits', icon: <CreditCard size={19} />, moduleCode: 'BENEFITS' }
@@ -121,6 +145,13 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
         }))
         .filter((sec) => sec.items.length > 0);
 
+    const items = filteredSections.flatMap(sec => sec.items);
+    const shortcuts = paths => paths.map(path => items.find(i=>i.path===path)).filter(Boolean);
+    const groups = expanded ? [
+        {label:'Pinned', items:shortcuts(pins), quick:true},
+        {label:'Recent', items:shortcuts(recent.filter(path=>path!==pathname && !pins.includes(path))).slice(0,3), quick:true},
+        ...filteredSections
+    ].filter(group=>group.items.length) : filteredSections;
     return (
         <>
             {/* Mobile Backdrop Overlay */}
@@ -139,7 +170,7 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
 
             <aside
                 className={`
-                    fixed inset-y-0 left-0 z-50 h-full border-r border-slate-200/85 bg-white/95 backdrop-blur-xl flex flex-col
+                    crm-sidebar fixed inset-y-0 left-0 z-50 h-full border-r border-slate-200/85 bg-white/95 backdrop-blur-xl flex flex-col
                     transition-[width,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-[4px_0_24px_-14px_rgba(15,23,42,0.08)]
                     ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}
                     md:translate-x-0 md:sticky md:top-0 md:h-full md:shrink-0
@@ -148,6 +179,7 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
             >
                 {/* Desktop Toggle Button */}
                 <button
+                    data-nav-toggle
                     onClick={toggleSidebar}
                     className="hidden md:flex absolute -right-3 top-20 bg-white border border-slate-200 text-slate-500 rounded-full p-1.5 hover:text-primary-600 hover:border-primary-300 hover:scale-110 active:scale-95 shadow-sm transition-all z-50 items-center justify-center cursor-pointer"
                     aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
@@ -159,18 +191,19 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                 <div className={`flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-4.5 transition-all duration-300 ${!isOpen && 'md:justify-center md:px-0'}`}>
                     {isOpen ? (
                         <div className="flex items-center gap-2.5 overflow-hidden group/brand cursor-default">
-                            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 flex items-center justify-center text-white font-black text-sm shadow-sm shadow-primary-500/30 group-hover/brand:scale-105 transition-transform ring-1 ring-white/25">N</div>
+                            <img src="/icon.svg" alt="NKD Power Solutions" className="size-11 shrink-0" />
                             <div className="min-w-0 leading-tight">
                                 <h1 className="text-base font-extrabold text-slate-900 tracking-tight whitespace-nowrap overflow-hidden">
                                     NKD <span className="text-primary-600">CRM</span>
                                 </h1>
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">EPC Command Suite</p>
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">Power Solutions</p>
                             </div>
                         </div>
                     ) : (
                         <>
-                            <div className="hidden md:flex w-9 h-9 bg-gradient-to-tr from-primary-700 via-primary-600 to-sky-400 rounded-xl items-center justify-center text-white font-black text-base shadow-sm shadow-primary-500/30 hover:scale-105 transition-transform ring-1 ring-white/25">N</div>
-                            <div className="md:hidden">
+                            <img src="/icon.svg" alt="NKD Power Solutions" className="hidden md:block size-10" />
+                            <div className="md:hidden flex items-center gap-2">
+                                <img src="/icon.svg" alt="" className="size-9" />
                                 <h1 className="text-lg font-extrabold text-slate-900 tracking-tight whitespace-nowrap">NKD <span className="text-primary-600">CRM</span></h1>
                             </div>
                         </>
@@ -187,21 +220,21 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                 </div>
 
                 <nav className="sidebar-scroll flex-1 flex flex-col gap-3 p-3 overflow-y-auto min-h-0">
-                    {filteredSections.map((sec, sIdx) => (
+                    {groups.map((sec, sIdx) => (
                         <div key={sec.label || sIdx} className="space-y-1">
-                            {isOpen ? (
-                                <p className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400/90 select-none flex items-center gap-1.5">
-                                    <span className="w-1 h-1 rounded-full bg-slate-300" />
-                                    {sec.label}
-                                </p>
+                            {expanded ? (
+                                <button className="group-title" type="button" aria-expanded={!folded.includes(sec.label)}
+                                    onClick={()=>flip(setFolded,sec.label)}>
+                                    {sec.label}<ChevronDown size={13}/>
+                                </button>
                             ) : (
                                 sIdx > 0 && <div className="my-1.5 border-t border-slate-100 mx-2" />
                             )}
-                            {sec.items.map((item) => {
+                            {(!expanded || !folded.includes(sec.label)) && sec.items.map((item) => {
                                 const isJustClicked = clickEffect?.path === item.path;
                                 return (
+                                    <div key={item.path} className={expanded ? 'nav-entry' : ''}>
                                     <NavLink
-                                        key={item.path}
                                         to={item.path}
                                         onClick={(e) => handleNavClick(e, item.path)}
                                         onMouseEnter={(e) => {
@@ -226,7 +259,7 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                     >
                                         {({ isActive }) => (
                                             <>
-                                                {isActive && (
+                                                {isActive && !sec.quick && (
                                                     <Motion.span
                                                         layoutId="sidebar-active-pill"
                                                         transition={{ type: 'spring', stiffness: 420, damping: 34 }}
@@ -252,7 +285,8 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                                 <span className={`relative z-10 transition-all duration-200 truncate flex-1 group-hover:translate-x-1 ${isOpen ? 'opacity-100' : 'md:opacity-0 md:w-0 md:hidden opacity-100'}`}>
                                                     {item.title}
                                                 </span>
-                                                {item.badge && isOpen ? (
+                                                {item.path === '/dashboard' && pending > 0 && expanded && <span title="Pending approvals" className="pending-tag">{pending}</span>}
+                                                {item.badge && expanded ? (
                                                     <span className={`relative z-10 ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide border shrink-0 flex items-center gap-1 ${
                                                         item.badge === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 shadow-2xs' :
                                                         item.badge === 'Hub' ? 'bg-sky-50 text-sky-700 border-sky-200' :
@@ -268,6 +302,10 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                                             </>
                                         )}
                                     </NavLink>
+                                    {expanded && <button className="pin-action" type="button" aria-pressed={pins.includes(item.path)}
+                                        aria-label={'Pin '+item.title} title={pins.includes(item.path)?'Unpin':'Pin to top'}
+                                        onClick={()=>flip(setPins,item.path)}><Pin size={13}/></button>}
+                                    </div>
                                 );
                             })}
                         </div>
@@ -295,14 +333,15 @@ const Sidebar = ({ isOpen, toggleSidebar, mobileOpen, closeMobileSidebar }) => {
                     )}
                 </AnimatePresence>
 
-                <div className={`shrink-0 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-400 transition-all duration-300 ${isOpen ? 'opacity-100' : 'md:hidden opacity-100'}`}>
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-[11px] font-semibold text-slate-500">&copy; 2026 NKD Group</p>
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white border border-slate-200/80 text-[10px] font-bold text-slate-500 shadow-2xs">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            v2.0
-                        </span>
-                    </div>
+                <div className={expanded ? "sidebar-foot" : "sidebar-foot compact"}>
+                    <Preferences />
+                    <button type="button" aria-label="Navigation sounds" aria-pressed={soundOn}
+                        title={soundOn ? 'Mute navigation sounds' : 'Enable navigation sounds'}
+                        onClick={toggleSound} className="sound-toggle">
+                        {soundOn ? <Volume2 size={17} /> : <VolumeX size={17} />}
+                        <span className={expanded ? 'flex-1 text-left' : 'flex-1 text-left md:hidden'}>Menu sounds</span>
+                        <span className={expanded ? 'sound-switch' : 'sound-switch md:hidden'} aria-hidden="true" />
+                    </button>
                 </div>
             </aside>
         </>

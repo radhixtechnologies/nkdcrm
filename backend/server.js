@@ -167,6 +167,7 @@ const serveApkHandler = (req, res) => {
     ];
     const apkPath = candidateApks.find(p => fs.existsSync(p));
     if (apkPath) {
+        res.setHeader('Cache-Control', 'no-store');
         res.setHeader('Content-Type', 'application/vnd.android.package-archive');
         return res.download(apkPath, 'NKD-CRM.apk', (err) => {
             if (err && !res.headersSent) {

@@ -1,16 +1,20 @@
+import { useFence } from '../components/useFence';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
     MapPin, Clock, CheckCircle,
     Download, Shield, Calendar, Check, X,
     ChevronRight, Smartphone, RefreshCw, UserCheck,
-    Navigation, ExternalLink, Loader
+    Navigation, ExternalLink, Loader, Receipt, Plus, Wallet, Send
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import api, { getBackendOrigin, extractApiError } from '../services/api';
+import { apkUrl, downloadApk } from '../services/downloadApk';
+import api, { extractApiError } from '../services/api';
 import leaveService from '../services/leaveService';
 import payrollService from '../services/payrollService';
+import siteExpenseService from '../services/siteExpenseService';
+import SiteExpenseSubmitModal from '../components/expenses/SiteExpenseSubmitModal';
 
 const getIstDateStr = (date = new Date()) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
@@ -33,11 +37,14 @@ const MobileApp = () => {
     const canViewLeaves = hasPermission('LEAVES', 'can_view');
     const canViewPayroll = hasPermission('PAYROLL', 'can_view');
     const canViewAssets = hasPermission('ASSETS', 'can_view');
+    const canSiteExpenses = hasPermission('SITE_EXPENSES', 'can_view') || hasPermission('SITE_EXPENSES', 'can_create') || hasPermission('BENEFITS', 'can_create');
+    const canCreateSiteExpense = hasPermission('SITE_EXPENSES', 'can_create') || hasPermission('BENEFITS', 'can_create');
 
     const [currentTime, setCurrentTime] = useState(new Date());
     const [activePunch, setActivePunch] = useState(null);
     const [todayPunches, setTodayPunches] = useState([]);
     const [loadingPunch, setLoadingPunch] = useState(false);
+    const fence = useFence();
     const [gpsLocation, setGpsLocation] = useState(null);
     const [gpsError, setGpsError] = useState(null);
 
@@ -48,6 +55,8 @@ const MobileApp = () => {
     // ESS Quick Stats
     const [leaveBalance, setLeaveBalance] = useState({ remaining: 0, total: 0 });
     const [latestSalary, setLatestSalary] = useState(null);
+    const [recentExpenses, setRecentExpenses] = useState([]);
+    const [showExpenseModal, setShowExpenseModal] = useState(false);
 
     // PWA Install prompt
     const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -167,21 +176,31 @@ const MobileApp = () => {
         }
     }, [user?.employeeCode, user?.employeeId, canViewLeaves, canViewPayroll]);
 
+    const fetchMobileExpenses = useCallback(async () => {
+        if (!canSiteExpenses) return;
+        try {
+            const res = await siteExpenseService.list();
+            const list = res.data?.data || [];
+            setRecentExpenses(Array.isArray(list) ? list.slice(0, 3) : []);
+        } catch (err) {
+            console.warn('Site expense mobile load note:', err);
+        }
+    }, [canSiteExpenses]);
+
     useEffect(() => {
         detectGps();
         fetchTodayAttendance();
         fetchApprovals();
         fetchEmployeeStats();
-    }, [detectGps, fetchTodayAttendance, fetchApprovals, fetchEmployeeStats]);
+        fetchMobileExpenses();
+    }, [detectGps, fetchTodayAttendance, fetchApprovals, fetchEmployeeStats, fetchMobileExpenses]);
 
     const handlePunch = async (punchType) => {
         setLoadingPunch(true);
         try {
-            let lat = gpsLocation?.latitude;
-            let lon = gpsLocation?.longitude;
-            let acc = gpsLocation?.accuracy;
-
-            if ((!lat || !lon) && navigator.geolocation) {
+            const payload = await fence.punchLocation(async () => {
+            let lat, lon, acc;
+            if (navigator.geolocation) {
                 await new Promise((resolve) => {
                     navigator.geolocation.getCurrentPosition(
                         (p) => {
@@ -197,11 +216,12 @@ const MobileApp = () => {
                 });
             }
 
-            const payload = {
+            return {
                 latitude: lat,
                 longitude: lon,
                 location_accuracy: acc
             };
+            });
 
             const endpoint = punchType === 'IN' ? '/attendance/tracker/check-in' : '/attendance/tracker/check-out';
             await api.post(endpoint, payload);
@@ -309,7 +329,8 @@ const MobileApp = () => {
                         </div>
                     </div>
                     <a
-                        href={`${getBackendOrigin()}/api/download/apk`}
+                        href={apkUrl}
+                        onClick={downloadApk}
                         download="NKD-CRM.apk"
                         className="px-3 py-2 btn-enterprise-primary btn-shimmer rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 shrink-0"
                     >
@@ -388,11 +409,12 @@ const MobileApp = () => {
                         </div>
                     )}
 
+            {fence.status}
                     {/* Punch-In / Punch-Out Buttons (Supports Multiple Check-Ins Per Day) */}
                     <div className="grid grid-cols-2 gap-3">
                         <button
                             onClick={() => handlePunch('IN')}
-                            disabled={loadingPunch || isCheckedIn}
+                            disabled={fence.blocked || loadingPunch || isCheckedIn}
                             className={`py-3.5 px-3 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition-all shadow-xs ${
                                 isCheckedIn
                                     ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-not-allowed'
@@ -408,7 +430,7 @@ const MobileApp = () => {
 
                         <button
                             onClick={() => handlePunch('OUT')}
-                            disabled={loadingPunch || !isCheckedIn}
+                            disabled={fence.blocked || loadingPunch || !isCheckedIn}
                             className={`py-3.5 px-3 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition-all shadow-xs ${
                                 !isCheckedIn
                                     ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
@@ -515,6 +537,76 @@ const MobileApp = () => {
                 </div>
             )}
 
+            {/* SECTION 2B: MOBILE SITE EXPENSE & BILL UPLOAD */}
+            {canSiteExpenses && (
+                <div className="enterprise-card p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <div className="p-2 rounded-xl bg-sky-50 text-sky-600 shrink-0">
+                                <Receipt size={17} />
+                            </div>
+                            <div className="min-w-0">
+                                <h2 className="text-sm font-bold text-slate-900 truncate">Site Bills &amp; Expenses</h2>
+                                <p className="text-[11px] text-slate-500 truncate">Upload material bills, invoices &amp; track Finance ETA</p>
+                            </div>
+                        </div>
+                        {canCreateSiteExpense && (
+                            <button
+                                type="button"
+                                onClick={() => setShowExpenseModal(true)}
+                                className="btn-enterprise-primary btn-shimmer px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                                <Plus size={14} /> Upload Bill
+                            </button>
+                        )}
+                    </div>
+
+                    {recentExpenses.length === 0 ? (
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-500 text-center">
+                            No site expense requests submitted yet.
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            {recentExpenses.map((exp) => (
+                                <Link
+                                    key={exp.expense_id}
+                                    to="/site-expenses"
+                                    className="block p-3 rounded-xl bg-slate-50 hover:bg-sky-50/60 border border-slate-200/80 transition-colors text-xs"
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-mono font-bold text-primary-700">{exp.request_code}</span>
+                                        <span className="font-mono font-black text-slate-900">
+                                            ₹{Math.round(Number(exp.amount) || 0).toLocaleString('en-IN')}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 mt-1">
+                                        <span className="font-semibold text-slate-700 truncate">{exp.expense_category}</span>
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 shrink-0">
+                                            {exp.payment_source === 'SITE_FUND' ? <Wallet size={10} className="text-emerald-600" /> : <Send size={10} className="text-indigo-600" />}
+                                            {String(exp.status || '').replace(/_/g, ' ')}
+                                        </span>
+                                    </div>
+                                    {(exp.expected_payment_date || exp.latest_finance_reply) && (
+                                        <p className="text-[11px] text-indigo-700 font-semibold mt-1 truncate">
+                                            {exp.expected_payment_date ? `ETA ${formatDateShort(exp.expected_payment_date)} • ` : ''}
+                                            {exp.latest_finance_reply || ''}
+                                        </p>
+                                    )}
+                                </Link>
+                            ))}
+                        </div>
+                    )}
+
+                    <Link
+                        to="/site-expenses"
+                        className="flex items-center justify-between text-xs font-bold text-primary-700 hover:underline pt-1"
+                    >
+                        <span>Open Full Site Expense Hub</span>
+                        <ChevronRight size={14} />
+                    </Link>
+                </div>
+            )}
+
             {/* Quick Link Navigation Tiles */}
             <div className="enterprise-card p-4 sm:p-5 space-y-1.5">
                 <h3 className="text-xs font-black text-slate-500 uppercase tracking-wider mb-2.5">Quick Services</h3>
@@ -570,6 +662,11 @@ const MobileApp = () => {
             </div>
                 </div>
             </div>
+            <SiteExpenseSubmitModal
+                isOpen={showExpenseModal}
+                onClose={() => setShowExpenseModal(false)}
+                onSuccess={fetchMobileExpenses}
+            />
         </div>
     );
 };

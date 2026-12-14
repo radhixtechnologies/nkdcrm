@@ -6,6 +6,7 @@ import {
     User,
     LogOut,
     Menu,
+    Sparkles,
     Smartphone,
     ShieldCheck,
     Search,
@@ -14,7 +15,9 @@ import {
     Minimize2,
     ChevronRight
 } from 'lucide-react';
-import { getBackendOrigin, getFileUrl } from '../../services/api';
+import { apkUrl, downloadApk } from '../../services/downloadApk';
+import { getFileUrl } from '../../services/api';
+import NotificationBell from './NotificationBell';
 
 const ROUTE_META = {
     '/dashboard': { section: 'Operations & Sites', title: 'Executive Dashboard' },
@@ -26,6 +29,8 @@ const ROUTE_META = {
     '/assets': { section: 'Operations & Sites', title: 'Assets & PPE' },
     '/invoices': { section: 'Finance & Accounts', title: 'Sales Bill Register' },
     '/vendor-payments': { section: 'Finance & Accounts', title: 'Vendor Payments' },
+    '/site-expenses': { section: 'Finance & Accounts', title: 'Site Expense & Reimbursement' },
+    '/bank-statements': { section: 'Finance & Accounts', title: 'Bank Statement Vault' },
     '/vendors': { section: 'Finance & Accounts', title: 'Vendors Master' },
     '/payroll': { section: 'Finance & Accounts', title: 'Monthly Payroll' },
     '/benefits': { section: 'Finance & Accounts', title: 'Benefits & Perks' },
@@ -49,7 +54,7 @@ const resolveRouteMeta = (pathname) => {
     return { section: 'NKD Power Solutions', title: 'Operations Portal' };
 };
 
-const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
+const Header = ({ toggleMobileSidebar, onOpenSearch, onOpenAI, aiOpen }) => {
     const { user, logout, getRoleCode } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -62,7 +67,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
     const roleCode = (user?.roleCode || user?.role?.roleCode || (typeof user?.role === 'string' ? user.role : '') || getRoleCode() || '').toUpperCase();
     const isAdminOrSuperAdmin = roleCode === 'SUPER_ADMIN' || roleCode === 'ADMIN' || roleCode === 'ADMINISTRATOR';
 
-    const apkUrl = `${getBackendOrigin()}/api/download/apk`;
+
     const roleLabel = user?.role?.roleName || (typeof user?.role === 'string' ? user.role : '') || user?.roleName || getRoleCode() || 'User';
 
     const handleLogout = async () => {
@@ -122,10 +127,11 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
     }, []);
 
     return (
-        <header className="shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white/88 backdrop-blur-xl border-b border-slate-200/85 px-3 sm:px-5 md:px-7 lg:px-8 shadow-[0_1px_12px_-6px_rgba(15,23,42,0.06)] transition-all duration-200">
+        <header className="crm-header shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white/88 backdrop-blur-xl border-b border-slate-200/85 px-3 sm:px-5 md:px-7 lg:px-8 shadow-[0_1px_12px_-6px_rgba(15,23,42,0.06)] transition-all duration-200">
             {/* Left Side: Mobile Hamburger, Logo & Dynamic Route Breadcrumb */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
+                    data-nav-toggle
                     onClick={toggleMobileSidebar}
                     className="md:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all active:scale-95 focus:outline-none shrink-0"
                     aria-label="Open sidebar"
@@ -133,7 +139,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                     <Menu size={22} />
                 </button>
                 <Link to="/dashboard" className="flex items-center gap-2 md:hidden min-w-0 group">
-                    <div className="w-8 h-8 bg-gradient-to-tr from-primary-700 to-primary-500 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-xs shadow-primary-500/30 group-hover:scale-105 transition-transform shrink-0">N</div>
+                    <img src="/icon.svg" alt="" className="size-9 shrink-0" />
                     <span className="font-bold text-slate-900 text-base tracking-tight truncate">NKD <span className="text-primary-600">CRM</span></span>
                 </Link>
 
@@ -147,8 +153,8 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                         Live
                     </span>
                     <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="hidden lg:inline text-slate-400 font-semibold truncate">{pageMeta.section}</span>
-                        <ChevronRight size={13} className="hidden lg:inline text-slate-300 shrink-0" />
+                        <span className="hidden 2xl:inline text-slate-400 font-semibold truncate">{pageMeta.section}</span>
+                        <ChevronRight size={13} className="hidden 2xl:inline text-slate-300 shrink-0" />
                         <Motion.span
                             key={pageMeta.title}
                             initial={{ opacity: 0, y: 3 }}
@@ -165,7 +171,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
             {/* Right Side Actions */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 {/* Desktop Live IST Control Room Clock */}
-                <div className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-2xs shrink-0 whitespace-nowrap">
+                <div className="hidden min-[1700px]:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-2xs shrink-0 whitespace-nowrap">
                     <Clock size={13} className="text-primary-600 shrink-0 animate-pulse" />
                     <span className="font-mono font-bold text-slate-800 tabular-nums">{currentTime || '12:00:00 PM'}</span>
                     <span className="text-slate-400 font-bold text-[10px]">IST</span>
@@ -202,6 +208,10 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                     </kbd>
                 </button>
 
+                <button type="button" className="md:hidden w-10 rounded-xl text-primary-700 flex items-center justify-center bg-sky-50"
+                    aria-label="Toggle NKD AI assistant" aria-expanded={aiOpen} onClick={onOpenAI}>
+                    <Sparkles size={20} className="ai-spark" />
+                </button>
                 {/* Mobile Search Icon Button */}
                 <button
                     type="button"
@@ -229,6 +239,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                 {/* Download Android APK Direct Action Button */}
                 <a
                     href={apkUrl}
+                    onClick={downloadApk}
                     download="NKD-CRM.apk"
                     className="group btn-shimmer hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50/90 hover:bg-primary-100 text-primary-700 border border-primary-200/80 hover:border-primary-300 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
                     title="Download NKD CRM Android APK"
@@ -236,6 +247,9 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                     <Smartphone size={14} className="text-primary-600 group-hover:-rotate-6 group-hover:scale-110 transition-transform" />
                     <span>Download APK</span>
                 </a>
+
+                {/* Live Notification Bell Center */}
+                <NotificationBell />
 
                 {/* User quick pill */}
                 <div className="hidden lg:flex flex-col text-right shrink-0 max-w-[130px] truncate">
@@ -320,7 +334,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch }) => {
                                     href={apkUrl}
                                     download="NKD-CRM.apk"
                                     className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-slate-700 hover:text-primary-600 hover:bg-primary-50/80 transition-colors rounded-lg mx-1"
-                                    onClick={() => setDropdownOpen(false)}
+                                    onClick={event => { setDropdownOpen(false); downloadApk(event); }}
                                 >
                                     <Smartphone size={15} className="text-primary-600" /> Download APK File
                                 </a>

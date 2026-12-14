@@ -1,3 +1,4 @@
+import WorkTable from '../components/common/WorkTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     DollarSign, CheckCircle, FileText,
@@ -10,6 +11,7 @@ import { extractApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import ModalPortal from '../components/common/ModalPortal';
+import { AnimatedNumber, SkeletonTable, SkeletonCardGrid } from '../components/ui/SaaSPrimitives';
 
 const numVal = (v) => {
     const n = parseFloat(v);
@@ -191,15 +193,22 @@ const Payroll = () => {
 
                 <div className="enterprise-card overflow-hidden">
                     {loading ? (
-                        <div className="p-8 text-center text-slate-400 text-sm">Loading...</div>
+                        <div className="p-4">
+                            <div className="grid grid-cols-1 gap-3 md:hidden">
+                                <SkeletonCardGrid count={3} />
+                            </div>
+                            <div className="hidden md:block">
+                                <SkeletonTable rows={5} columns={6} />
+                            </div>
+                        </div>
                     ) : myHistory.length === 0 ? (
                         <div className="p-8 text-center text-slate-400 text-sm">No payslips found for {year}</div>
                     ) : (
                         <>
                             {/* Mobile Card View */}
                             <div className="block md:hidden divide-y divide-slate-100">
-                                {myHistory.map((p) => (
-                                    <div key={p.payroll_id} className="p-4 space-y-3">
+                                {myHistory.map((p, idx) => (
+                                    <div key={p.payroll_id} style={{ '--row-index': idx }} className="p-4 space-y-3 row-enter">
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="font-bold text-slate-900 text-sm">
                                                 {months[(p.month || 1) - 1]} {p.year}
@@ -235,7 +244,7 @@ const Payroll = () => {
 
                             {/* Desktop Table View */}
                             <div className="hidden md:block overflow-x-auto">
-                                <table className="w-full text-left text-sm">
+                                <WorkTable name="Payroll-1"><table className="w-full text-left text-sm">
                                     <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider font-bold">
                                         <tr>
                                             <th className="px-6 py-3.5">Period</th>
@@ -247,8 +256,8 @@ const Payroll = () => {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
-                                        {myHistory.map((p) => (
-                                            <tr key={p.payroll_id} className="table-row-luxury">
+                                        {myHistory.map((p, idx) => (
+                                            <tr key={p.payroll_id} style={{ '--row-index': idx }} className="table-row-luxury row-enter">
                                                 <td className="px-6 py-4 font-bold text-slate-900 whitespace-nowrap">
                                                     {months[(p.month || 1) - 1]} {p.year}
                                                 </td>
@@ -278,7 +287,7 @@ const Payroll = () => {
                                             </tr>
                                         ))}
                                     </tbody>
-                                </table>
+                                </table></WorkTable>
                             </div>
                         </>
                     )}
@@ -392,24 +401,32 @@ const Payroll = () => {
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="enterprise-card card-glow-border animate-stagger-1 p-5">
+                <div className="enterprise-card card-glow-border animate-stagger-1 p-5 group">
                     <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Total Gross Earnings</div>
-                    <div className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">₹ {totalGross.toLocaleString('en-IN')}</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums group-hover:text-primary-700 transition-colors">
+                        <AnimatedNumber value={totalGross} format="currency" />
+                    </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Earned Basic + Allowances + OT</div>
                 </div>
-                <div className="enterprise-card card-glow-border animate-stagger-2 p-5">
+                <div className="enterprise-card card-glow-border animate-stagger-2 p-5 group">
                     <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Statutory Pool (PF + ESI)</div>
-                    <div className="text-2xl font-black text-indigo-700 mt-1.5 tabular-nums">₹ {(totalPF + totalESI).toLocaleString('en-IN')}</div>
+                    <div className="text-2xl font-black text-indigo-700 mt-1.5 tabular-nums">
+                        <AnimatedNumber value={totalPF + totalESI} format="currency" />
+                    </div>
                     <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">PF ₹{totalPF.toLocaleString('en-IN')} | ESI ₹{totalESI.toLocaleString('en-IN')}</div>
                 </div>
-                <div className="enterprise-card card-glow-border animate-stagger-3 p-5">
+                <div className="enterprise-card card-glow-border animate-stagger-3 p-5 group">
                     <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Site Advances Deducted</div>
-                    <div className="text-2xl font-black text-amber-600 mt-1.5 tabular-nums">₹ {totalAdvance.toLocaleString('en-IN')}</div>
+                    <div className="text-2xl font-black text-amber-600 mt-1.5 tabular-nums">
+                        <AnimatedNumber value={totalAdvance} format="currency" />
+                    </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Cash / mid-month site advances</div>
                 </div>
-                <div className="enterprise-card card-glow-border animate-stagger-4 p-5">
+                <div className="enterprise-card card-glow-border animate-stagger-4 p-5 group">
                     <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Final Bank Disbursal</div>
-                    <div className="text-2xl font-black text-emerald-600 mt-1.5 tabular-nums">₹ {totalPayout.toLocaleString('en-IN')}</div>
+                    <div className="text-2xl font-black text-emerald-600 mt-1.5 tabular-nums">
+                        <AnimatedNumber value={totalPayout} format="currency" />
+                    </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Net transferable to bank accounts</div>
                 </div>
             </div>
@@ -471,7 +488,14 @@ const Payroll = () => {
             {/* Payroll List / Table */}
             <div className="enterprise-card overflow-hidden">
                 {loading ? (
-                    <div className="p-8 text-center text-slate-500 text-sm">Loading payroll data...</div>
+                    <div className="p-4">
+                        <div className="grid grid-cols-1 gap-3 md:hidden">
+                            <SkeletonCardGrid count={4} />
+                        </div>
+                        <div className="hidden md:block">
+                            <SkeletonTable rows={6} columns={8} />
+                        </div>
+                    </div>
                 ) : filteredPayrollList.length === 0 ? (
                     <div className="p-10 text-center text-slate-400 text-sm">
                         No payroll records found for {months[month]} {year}.
@@ -480,8 +504,8 @@ const Payroll = () => {
                     <>
                         {/* Mobile Cards View */}
                         <div className="block md:hidden divide-y divide-slate-100">
-                            {filteredPayrollList.map((row) => (
-                                <div key={row.payroll_id} className="p-4 space-y-2.5">
+                            {filteredPayrollList.map((row, idx) => (
+                                <div key={row.payroll_id} style={{ '--row-index': idx }} className="p-4 space-y-2.5 row-enter">
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-start gap-2.5 min-w-0">
                                             {canFinalize && (
@@ -542,7 +566,7 @@ const Payroll = () => {
 
                         {/* Desktop Table View */}
                         <div className="hidden md:block overflow-x-auto">
-                            <table className="w-full text-left text-sm">
+                            <WorkTable name="Payroll-2"><table className="w-full text-left text-sm">
                                 <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider font-bold">
                                     <tr>
                                         {canFinalize && (
@@ -565,8 +589,8 @@ const Payroll = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {filteredPayrollList.map((row) => (
-                                        <tr key={row.payroll_id} className="table-row-luxury">
+                                    {filteredPayrollList.map((row, idx) => (
+                                        <tr key={row.payroll_id} style={{ '--row-index': idx }} className="table-row-luxury row-enter">
                                             {canFinalize && (
                                                 <td className="px-4 py-3">
                                                     <button
@@ -626,7 +650,7 @@ const Payroll = () => {
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
+                            </table></WorkTable>
                         </div>
                     </>
                 )}

@@ -1,3 +1,4 @@
+import WorkTable from '../components/common/WorkTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -644,7 +645,7 @@ const Vendors = () => {
                     {/* Desktop Table */}
                     <div className="hidden md:block enterprise-card overflow-hidden">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm text-slate-600">
+                            <WorkTable name="Vendors-1"><table className="w-full text-left text-sm text-slate-600">
                                 <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-bold border-b border-slate-200">
                                     <tr>
                                         <th className="py-3.5 px-4">Vendor Info</th>
@@ -779,7 +780,7 @@ const Vendors = () => {
                                         ))
                                     )}
                                 </tbody>
-                            </table>
+                            </table></WorkTable>
                         </div>
                     </div>
 
@@ -856,7 +857,7 @@ const Vendors = () => {
                     {/* Desktop Table */}
                     <div className="hidden md:block enterprise-card overflow-hidden">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm text-slate-600">
+                            <WorkTable name="Vendors-2"><table className="w-full text-left text-sm text-slate-600">
                                 <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-bold border-b border-slate-200">
                                     <tr>
                                         <th className="py-3 px-4">Agreement Code</th>
@@ -939,7 +940,7 @@ const Vendors = () => {
                                         ))
                                     )}
                                 </tbody>
-                            </table>
+                            </table></WorkTable>
                         </div>
                     </div>
 

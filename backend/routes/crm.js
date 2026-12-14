@@ -42,6 +42,10 @@ const bulkImportService = require('../services/bulkImportService');
 const pdfInvoiceParserService = require('../services/pdfInvoiceParserService');
 const invoiceAttachmentService = require('../services/invoiceAttachmentService');
 const fileStorageService = require('../services/fileStorageService');
+const siteExpenseService = require('../services/siteExpenseService');
+const bankStatementService = require('../services/bankStatementService');
+const auditService = require('../services/auditService');
+const siteProfitabilityService = require('../services/siteProfitabilityService');
 
 const router = express.Router();
 router.use(authenticate);
@@ -297,6 +301,29 @@ router.get('/dashboard/stats', requirePermission('DASHBOARD', 'can_view'), async
             year: payrollRes.rows[0].year
         } : { amount: 0, month: Number(istDate.slice(5, 7)), year: Number(istDate.slice(0, 4)) };
 
+        let financialTrend = [];
+        if (siteExpenseService.isFinanceActor(req.user) &&
+            await checkUserPermission(req.user, 'INVOICES', 'can_view') &&
+            await checkUserPermission(req.user, 'SITE_EXPENSES', 'can_view')) {
+            try {
+                await siteExpenseService.ensureTable();
+                const trend = await db.query(`
+                    WITH months AS (
+                        SELECT generate_series(date_trunc('month',$1::date) - interval '5 months',
+                            date_trunc('month',$1::date),interval '1 month') AS start_date
+                    )
+                    SELECT to_char(start_date,'Mon YYYY') AS label,
+                        (SELECT COALESCE(SUM(total_amount),0) FROM invoices
+                          WHERE issue_date >= start_date AND issue_date < start_date + interval '1 month') AS billed,
+                        (SELECT COALESCE(SUM(COALESCE(paid_amount,amount)),0) FROM site_expense_requests
+                          WHERE status IN ('PAID','SETTLED_FROM_SITE_FUND')
+                          AND COALESCE(paid_on,expense_date) >= start_date
+                          AND COALESCE(paid_on,expense_date) < start_date + interval '1 month') AS expenses
+                    FROM months ORDER BY start_date`, [istDate]);
+                financialTrend = trend.rows;
+            } catch (error) { console.warn('Financial chart unavailable', error.code); }
+        }
+
         const attendanceRate = totalEmployees > 0
             ? Math.round((presentToday / totalEmployees) * 100)
             : 0;
@@ -313,6 +340,7 @@ router.get('/dashboard/stats', requirePermission('DASHBOARD', 'can_view'), async
             presentToday,
             absentToday,
             onLeaveToday,
+            financialTrend,
             attendanceRate,
             pendingLeaves,
             pendingClaims,
@@ -905,6 +933,17 @@ router.delete('/employees/:employeeCode', requirePermission('EMPLOYEES', 'can_de
 // ==========================================
 // 2. SITES & SHIFTS
 // ==========================================
+router.get('/sites/profitability', requireAnyPermission('SITES.can_view', 'INVOICES.can_view', 'DASHBOARD.can_view'), async (req, res, next) => {
+    try {
+        const canSeeFinance = siteExpenseService.isFinanceActor(req.user)
+            || await checkUserPermission(req.user, 'INVOICES', 'can_view')
+            || await checkUserPermission(req.user, 'SITE_EXPENSES', 'can_approve');
+        if (!canSeeFinance) {
+            return res.status(403).json({ success: false, message: 'Finance or Management permission required' });
+        }
+        return sendData(res, await siteProfitabilityService.getSiteProfitability());
+    } catch (error) { return sendError(next, error); }
+});
 router.get(
     '/sites',
     requireAnyPermission('SITES.can_view', 'EMPLOYEES.can_view', 'DPR.can_view', 'PROCUREMENT.can_view', 'ATTENDANCE.can_view', 'INVOICES.can_view', 'ASSETS.can_view', 'RECRUITMENT.can_view'),
@@ -913,10 +952,48 @@ router.get(
     }
 );
 router.post('/sites', requirePermission('SITES', 'can_create'), async (req, res, next) => {
-    try { return sendData(res, await siteService.createSite(req.body), 201); } catch (error) { return sendError(next, error); }
+    try {
+        const isSuperAdmin = String(req.user?.roleCode || '').toUpperCase() === 'SUPER_ADMIN';
+        return sendData(res, await siteService.createSite(req.body, { allowGeofenceEdit: isSuperAdmin }), 201);
+    } catch (error) { return sendError(next, error); }
+});
+router.put('/sites/geofence/bulk', requireRole('SUPER_ADMIN'), async (req, res, next) => {
+    try {
+        const result = await siteService.bulkUpdateGeofence(req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'SITES',
+            recordTitle: `Bulk Geofence Radius (${result.geofence_radius_meters}m across ${result.updated_count} sites)`,
+            details: { geofence_radius_meters: result.geofence_radius_meters, updated_count: result.updated_count }
+        });
+        return sendData(res, result);
+    } catch (error) { return sendError(next, error); }
+});
+router.put('/sites/:id/geofence', requireRole('SUPER_ADMIN'), async (req, res, next) => {
+    try {
+        const updated = await siteService.updateSiteGeofence(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'SITES',
+            recordId: String(updated.site_id),
+            recordTitle: `${updated.site_name} Geofence (${updated.geofence_enabled ? `${updated.geofence_radius_meters}m` : 'OFF'})`,
+            details: {
+                geofence_enabled: updated.geofence_enabled,
+                geofence_radius_meters: updated.geofence_radius_meters,
+                latitude: updated.latitude,
+                longitude: updated.longitude
+            }
+        });
+        return sendData(res, updated);
+    } catch (error) { return sendError(next, error); }
 });
 router.put('/sites/:id', requirePermission('SITES', 'can_update'), async (req, res, next) => {
-    try { return sendData(res, await siteService.updateSite(req.params.id, req.body)); } catch (error) { return sendError(next, error); }
+    try {
+        const isSuperAdmin = String(req.user?.roleCode || '').toUpperCase() === 'SUPER_ADMIN';
+        return sendData(res, await siteService.updateSite(req.params.id, req.body, { allowGeofenceEdit: isSuperAdmin }));
+    } catch (error) { return sendError(next, error); }
 });
 router.delete('/sites/:id', requirePermission('SITES', 'can_delete'), async (req, res, next) => {
     try { return sendData(res, await siteService.deleteSite(req.params.id)); } catch (error) { return sendError(next, error); }
@@ -1079,6 +1156,7 @@ router.post(
 
             try {
                 const auditService = require('../services/auditService');
+const siteProfitabilityService = require('../services/siteProfitabilityService');
                 await auditService.logAction({
                     entityType: 'ATTENDANCE',
                     entityId: employee_id,
@@ -1108,6 +1186,7 @@ router.post(
             }
             try {
                 const auditService = require('../services/auditService');
+const siteProfitabilityService = require('../services/siteProfitabilityService');
                 await auditService.logAction({
                     entityType: 'ATTENDANCE',
                     entityId: 0,
@@ -1185,6 +1264,14 @@ router.get('/daily-attendance/list', requirePermission('ATTENDANCE', 'can_view')
 });
 
 // Time tracker endpoints (always scoped to requester's own employee record)
+router.get('/attendance/tracker/geofence', requirePermission('ATTENDANCE', 'can_create'), async (req, res, next) => {
+    try {
+        const emp = await getRequesterEmployee(req.user);
+        const site = emp && await attendanceDailyService.getFence(emp.employee_id);
+        return res.json({ site: site?.geofence_enabled ? site : null });
+    } catch (error) { return sendError(next, error); }
+});
+
 router.get('/attendance/tracker/history', requirePermission('ATTENDANCE', 'can_view'), async (req, res, next) => {
     try {
         const emp = await getRequesterEmployee(req.user);
@@ -1198,9 +1285,33 @@ router.get('/attendance/tracker/history', requirePermission('ATTENDANCE', 'can_v
     } catch (error) { return sendError(next, error); }
 });
 
-router.post('/attendance/tracker/check-in', requirePermission('ATTENDANCE', 'can_create'), async (req, res, next) => {
+const logAttendanceSecurityBlock = async (req, emp, punchType, message, coords = {}, isMock = false) => {
     try {
-        const emp = await getRequesterEmployee(req.user);
+        const site = emp?.employee_id ? await attendanceDailyService.getFence(emp.employee_id).catch(() => null) : null;
+        await auditService.logAction({
+            req,
+            action: isMock ? 'MOCK_LOCATION_BLOCKED' : 'GEOFENCE_BLOCKED',
+            module: 'ATTENDANCE',
+            recordId: emp?.employee_id ? String(emp.employee_id) : null,
+            recordTitle: `${emp?.full_name || `${emp?.first_name || ''} ${emp?.last_name || ''}`.trim() || emp?.employee_code || 'Employee'} (${punchType})`,
+            details: {
+                message,
+                site_name: site?.site_name || null,
+                allowed_radius_meters: site?.geofence_radius_meters || null,
+                latitude: coords.latitude ?? null,
+                longitude: coords.longitude ?? null
+            }
+        });
+    } catch (_) {
+        // Non-blocking audit trail
+    }
+};
+
+router.post('/attendance/tracker/check-in', requirePermission('ATTENDANCE', 'can_create'), async (req, res, next) => {
+    const { latitude, longitude, location_accuracy, punch_address } = req.body;
+    let emp = null;
+    try {
+        emp = await getRequesterEmployee(req.user);
         if (!emp) {
             return res.status(400).json({
                 success: false,
@@ -1210,9 +1321,12 @@ router.post('/attendance/tracker/check-in', requirePermission('ATTENDANCE', 'can
         }
 
         const { date, time: check_in } = getIstDateTime();
-        const { latitude, longitude, location_accuracy, punch_address } = req.body;
         const hasCoords = latitude !== undefined && latitude !== null && latitude !== '' && !Number.isNaN(Number(latitude));
 
+        if (req.body.is_mock != null && req.body.is_mock !== false) {
+            await logAttendanceSecurityBlock(req, emp, 'IN', 'Mock location detected. Punch denied.', { latitude, longitude }, true);
+            return res.status(403).json({ message: 'Mock location detected. Punch denied.' });
+        }
         const log = await attendanceDailyService.recordPunch({
             employee_id: emp.employee_id,
             punch_type: 'IN',
@@ -1225,12 +1339,19 @@ router.post('/attendance/tracker/check-in', requirePermission('ATTENDANCE', 'can
             punch_address: punch_address || null
         });
         return res.json({ success: true, date, check_in, data: log });
-    } catch (error) { return sendError(next, error); }
+    } catch (error) {
+        if (error?.status === 403 && emp) {
+            await logAttendanceSecurityBlock(req, emp, 'IN', error.message, { latitude, longitude }, false);
+        }
+        return sendError(next, error);
+    }
 });
 
 router.post('/attendance/tracker/check-out', requirePermission('ATTENDANCE', 'can_create'), async (req, res, next) => {
+    const { latitude, longitude, location_accuracy, punch_address, punch_id, time: customTime, remarks } = req.body;
+    let emp = null;
     try {
-        const emp = await getRequesterEmployee(req.user);
+        emp = await getRequesterEmployee(req.user);
         if (!emp) {
             return res.status(400).json({
                 success: false,
@@ -1240,10 +1361,13 @@ router.post('/attendance/tracker/check-out', requirePermission('ATTENDANCE', 'ca
         }
 
         const { date, time: defaultTime } = getIstDateTime();
-        const { latitude, longitude, location_accuracy, punch_address, punch_id, time: customTime, remarks } = req.body;
         const check_out = customTime || defaultTime;
         const hasCoords = latitude !== undefined && latitude !== null && latitude !== '' && !Number.isNaN(Number(latitude));
 
+        if (req.body.is_mock != null && req.body.is_mock !== false) {
+            await logAttendanceSecurityBlock(req, emp, 'OUT', 'Mock location detected. Punch denied.', { latitude, longitude }, true);
+            return res.status(403).json({ message: 'Mock location detected. Punch denied.' });
+        }
         const log = await attendanceDailyService.recordPunch({
             employee_id: emp.employee_id,
             punch_type: 'OUT',
@@ -1258,13 +1382,20 @@ router.post('/attendance/tracker/check-out', requirePermission('ATTENDANCE', 'ca
             remarks: remarks || null
         });
         return res.json({ success: true, check_out, date: log?.date || date, data: log });
-    } catch (error) { return sendError(next, error); }
+    } catch (error) {
+        if (error?.status === 403 && emp) {
+            await logAttendanceSecurityBlock(req, emp, 'OUT', error.message, { latitude, longitude }, false);
+        }
+        return sendError(next, error);
+    }
 });
 
 router.post('/attendance/gps-punch', requirePermission('ATTENDANCE', 'can_create'), async (req, res, next) => {
+    const { employee_id, latitude, longitude, location_accuracy, punch_address, punch_type } = req.body;
+    const normalizedType = String(punch_type || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+    let targetEmp = null;
     try {
-        const { employee_id, latitude, longitude, location_accuracy, punch_address, punch_type } = req.body;
-        const targetEmp = (!isSelfScopedEmployee(req.user) && employee_id)
+        targetEmp = (!isSelfScopedEmployee(req.user) && employee_id)
             ? await resolveEmployee(employee_id)
             : await getRequesterEmployee(req.user);
         if (!targetEmp) {
@@ -1276,8 +1407,11 @@ router.post('/attendance/gps-punch', requirePermission('ATTENDANCE', 'can_create
         }
 
         const { date, time: timeStr } = getIstDateTime();
-        const normalizedType = String(punch_type || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
 
+        if (req.body.is_mock != null && req.body.is_mock !== false) {
+            await logAttendanceSecurityBlock(req, targetEmp, normalizedType, 'Mock location detected. Punch denied.', { latitude, longitude }, true);
+            return res.status(403).json({ message: 'Mock location detected. Punch denied.' });
+        }
         const log = await attendanceDailyService.recordPunch({
             employee_id: targetEmp.employee_id,
             punch_type: normalizedType,
@@ -1297,7 +1431,12 @@ router.post('/attendance/gps-punch', requirePermission('ATTENDANCE', 'can_create
             message: `GPS punch ${normalizedType} recorded successfully at ${timeStr} IST`,
             data: log
         });
-    } catch (error) { return sendError(next, error); }
+    } catch (error) {
+        if (error?.status === 403 && targetEmp) {
+            await logAttendanceSecurityBlock(req, targetEmp, normalizedType, error.message, { latitude, longitude }, false);
+        }
+        return sendError(next, error);
+    }
 });
 
 // ==========================================
@@ -3104,5 +3243,295 @@ router.get('/health/db', requirePermission('DASHBOARD', 'can_view'), async (req,
         return sendData(res, result.rows[0]);
     } catch (error) { return sendError(next, error); }
 });
+
+// ============================================================================
+// SITE EXPENSE & REIMBURSEMENT MANAGEMENT (Mobile & Web)
+// ============================================================================
+const canAccessExpenseRecord = async (req, record) => {
+    if (!record) return false;
+    if (siteExpenseService.isFinanceActor(req.user)) return true;
+    if (await checkUserPermission(req.user, 'SITE_EXPENSES', 'can_approve')) return true;
+    if (Number(record.submitted_by_user_id) === Number(req.user?.userId)) return true;
+    const roleCode = String(req.user?.roleCode || '').toUpperCase();
+    if (['SITE_MANAGER', 'SITE_COMMERCIAL'].includes(roleCode) && req.user?.siteId && Number(record.site_id) === Number(req.user.siteId)) {
+        return true;
+    }
+    return false;
+};
+
+router.post(
+    '/site-expenses/upload-proof',
+    requireAnyPermission('SITE_EXPENSES.can_create', 'SITE_EXPENSES.can_update', 'SITE_EXPENSES.can_approve', 'BENEFITS.can_create'),
+    upload.uploadMemory.any(),
+    async (req, res, next) => {
+        try {
+            const files = req.files || (req.file ? [req.file] : []);
+            if (!files || files.length === 0) {
+                return res.status(400).json({ success: false, message: 'Please attach a bill, invoice, or payment proof file' });
+            }
+            const uploaded = await Promise.all(
+                files.map((f) => fileStorageService.saveFile({
+                    buffer: getFileBuffer(f),
+                    originalName: f.originalname,
+                    mimeType: f.mimetype,
+                    category: req.body?.category || 'SITE_EXPENSE_PROOF',
+                    uploadedBy: req.user?.userId || null
+                }))
+            );
+            return res.json({
+                success: true,
+                url: uploaded[0]?.url || '',
+                files: uploaded,
+                data: uploaded
+            });
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.get(
+    '/site-expenses/meta',
+    requireAnyPermission('SITE_EXPENSES.can_view', 'BENEFITS.can_view'),
+    async (req, res, next) => {
+        try {
+            const meta = await siteExpenseService.getMeta(req.user);
+            const canApprove = await checkUserPermission(req.user, 'SITE_EXPENSES', 'can_approve');
+            return sendData(res, { ...meta, canApprove });
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.get(
+    '/site-expenses/stats',
+    requireAnyPermission('SITE_EXPENSES.can_view', 'BENEFITS.can_view'),
+    async (req, res, next) => {
+        try {
+            const canSeeAll = await checkUserPermission(req.user, 'SITE_EXPENSES', 'can_approve');
+            return sendData(res, await siteExpenseService.getStats({ user: req.user, canSeeAll }));
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.get(
+    '/site-expenses',
+    requireAnyPermission('SITE_EXPENSES.can_view', 'BENEFITS.can_view'),
+    async (req, res, next) => {
+        try {
+            const canSeeAll = await checkUserPermission(req.user, 'SITE_EXPENSES', 'can_approve');
+            const rows = await siteExpenseService.listExpenses({
+                user: req.user,
+                filters: req.query,
+                canSeeAll
+            });
+            return sendData(res, rows);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.get(
+    '/site-expenses/:id(\\d+)',
+    requireAnyPermission('SITE_EXPENSES.can_view', 'BENEFITS.can_view'),
+    async (req, res, next) => {
+        try {
+            const record = await siteExpenseService.getExpenseById(req.params.id);
+            if (!record) return res.status(404).json({ success: false, message: 'Site expense request not found' });
+            if (!(await canAccessExpenseRecord(req, record))) {
+                return res.status(403).json({ success: false, message: 'Access denied to this site expense request' });
+            }
+            return sendData(res, record);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.post(
+    '/site-expenses',
+    requireAnyPermission('SITE_EXPENSES.can_create', 'BENEFITS.can_create'),
+    async (req, res, next) => {
+        try {
+            const created = await siteExpenseService.createExpense({ user: req.user, payload: req.body });
+            auditService.logAction({
+                req,
+                action: 'CREATE',
+                module: 'SITE_EXPENSES',
+                recordId: created.expense_id,
+                recordTitle: `${created.request_code} (${created.payment_source})`,
+                details: { amount: created.amount, site_name: created.site_name, payment_source: created.payment_source }
+            });
+            return sendData(res, created, 201);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.post(
+    '/site-expenses/:id(\\d+)/reply',
+    requireAnyPermission('SITE_EXPENSES.can_view', 'SITE_EXPENSES.can_create', 'SITE_EXPENSES.can_approve', 'BENEFITS.can_view'),
+    async (req, res, next) => {
+        try {
+            const existing = await siteExpenseService.getExpenseById(req.params.id);
+            if (!existing) return res.status(404).json({ success: false, message: 'Site expense request not found' });
+            if (!(await canAccessExpenseRecord(req, existing))) {
+                return res.status(403).json({ success: false, message: 'Access denied to reply on this expense request' });
+            }
+            const updated = await siteExpenseService.addReply({
+                expenseId: req.params.id,
+                user: req.user,
+                payload: req.body
+            });
+            return sendData(res, updated);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.post(
+    '/site-expenses/:id(\\d+)/finance-action',
+    requirePermission('SITE_EXPENSES', 'can_approve'),
+    async (req, res, next) => {
+        try {
+            const updated = await siteExpenseService.applyFinanceAction({
+                expenseId: req.params.id,
+                user: req.user,
+                payload: req.body
+            });
+            auditService.logAction({
+                req,
+                action: 'UPDATE',
+                module: 'SITE_EXPENSES',
+                recordId: updated.expense_id,
+                recordTitle: `${updated.request_code} → ${updated.status}`,
+                details: {
+                    status: updated.status,
+                    expected_payment_date: updated.expected_payment_date,
+                    payment_reference: updated.payment_reference
+                }
+            });
+            return sendData(res, updated);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.delete(
+    '/site-expenses/:id(\\d+)',
+    requireAnyPermission('SITE_EXPENSES.can_delete', 'SITE_EXPENSES.can_create'),
+    async (req, res, next) => {
+        try {
+            const existing = await siteExpenseService.getExpenseById(req.params.id);
+            if (!existing) return res.status(404).json({ success: false, message: 'Site expense request not found' });
+            const canDeletePerm = await checkUserPermission(req.user, 'SITE_EXPENSES', 'can_delete');
+            const isCreatorPending = Number(existing.submitted_by_user_id) === Number(req.user?.userId) && existing.status === 'PENDING_FINANCE';
+            if (!canDeletePerm && !isCreatorPending) {
+                return res.status(403).json({ success: false, message: 'Only Finance/Admin or creator (while pending) can delete' });
+            }
+            const deleted = await siteExpenseService.deleteExpense({ expenseId: req.params.id });
+            auditService.logAction({
+                req,
+                action: 'DELETE',
+                module: 'SITE_EXPENSES',
+                recordId: deleted.expense_id,
+                recordTitle: deleted.request_code
+            });
+            return sendData(res, deleted);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+// ============================================================================
+// BANK STATEMENT MANAGEMENT (Kotak, ICICI, IDFC First - Finance & Management Only)
+// ============================================================================
+router.get(
+    '/bank-statements',
+    requirePermission('BANK_STATEMENTS', 'can_view'),
+    async (req, res, next) => {
+        try {
+            const [statements, summary] = await Promise.all([
+                bankStatementService.listStatements(req.query),
+                bankStatementService.getSummary()
+            ]);
+            return sendData(res, { statements, summary });
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.post(
+    '/bank-statements',
+    requirePermission('BANK_STATEMENTS', 'can_create'),
+    upload.uploadMemory.single('file'),
+    async (req, res, next) => {
+        try {
+            if (!req.file || !req.file.buffer) {
+                return res.status(400).json({ success: false, message: 'Please attach a PDF or Excel (.xlsx, .xls, .csv) bank statement file' });
+            }
+            const created = await bankStatementService.saveStatement({
+                buffer: req.file.buffer,
+                fileName: req.file.originalname,
+                mimeType: req.file.mimetype,
+                payload: req.body,
+                user: req.user
+            });
+            auditService.logAction({
+                req,
+                action: 'CREATE',
+                module: 'BANK_STATEMENTS',
+                recordId: created.statement_id,
+                recordTitle: `${created.bank_name} (${created.account_number})`,
+                details: { file_name: created.file_name, statement_period: created.statement_period, file_format: created.file_format }
+            });
+            return sendData(res, created, 201);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.get(
+    '/bank-statements/:id(\\d+)/download',
+    requireAnyPermission('BANK_STATEMENTS.can_view', 'BANK_STATEMENTS.can_export'),
+    async (req, res, next) => {
+        try {
+            const stmt = await bankStatementService.getStatementFileById(req.params.id);
+            if (!stmt || !stmt.file_data) {
+                return res.status(404).json({ success: false, message: 'Bank statement file not found' });
+            }
+            const mode = String(req.query.mode || 'download').toLowerCase();
+            const disposition = mode === 'view' ? 'inline' : 'attachment';
+            const safeName = String(stmt.file_name || `${stmt.bank_code}_statement.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
+            res.setHeader('Content-Type', stmt.mime_type || 'application/octet-stream');
+            res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+            return res.send(stmt.file_data);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.put(
+    '/bank-statements/:id(\\d+)',
+    requirePermission('BANK_STATEMENTS', 'can_update'),
+    async (req, res, next) => {
+        try {
+            const updated = await bankStatementService.updateStatementMetadata(req.params.id, req.body);
+            auditService.logAction({
+                req,
+                action: 'UPDATE',
+                module: 'BANK_STATEMENTS',
+                recordId: updated.statement_id,
+                recordTitle: `${updated.bank_name} (${updated.account_number})`
+            });
+            return sendData(res, updated);
+        } catch (error) { return sendError(next, error); }
+    }
+);
+
+router.delete(
+    '/bank-statements/:id(\\d+)',
+    requirePermission('BANK_STATEMENTS', 'can_delete'),
+    async (req, res, next) => {
+        try {
+            const deleted = await bankStatementService.deleteStatement(req.params.id);
+            auditService.logAction({
+                req,
+                action: 'DELETE',
+                module: 'BANK_STATEMENTS',
+                recordId: deleted.statement_id,
+                recordTitle: `${deleted.bank_name} - ${deleted.file_name}`
+            });
+            return sendData(res, deleted);
+        } catch (error) { return sendError(next, error); }
+    }
+);
 
 module.exports = router;

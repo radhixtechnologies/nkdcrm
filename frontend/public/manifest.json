@@ -9,9 +9,15 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "192x192 512x512",
-      "type": "image/svg+xml",
+      "src": "/nkd-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/nkd-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
@@ -21,22 +27,39 @@
       "short_name": "Punch",
       "description": "Live GPS Attendance Punch-in / Punch-out",
       "url": "/mobile",
-      "icons": [{ "src": "/icon.svg", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/nkd-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Apply Leave",
       "short_name": "Leaves",
       "description": "Apply for casual, sick, or earned leave",
       "url": "/leaves",
-      "icons": [{ "src": "/icon.svg", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/nkd-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "My Payslip",
       "short_name": "Payslip",
       "description": "View and download monthly payslips",
       "url": "/payroll",
-      "icons": [{ "src": "/icon.svg", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/nkd-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
-

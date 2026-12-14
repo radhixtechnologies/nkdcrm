@@ -253,6 +253,51 @@ export const SkeletonTable = ({ rows = 6, columns = 5 }) => (
 );
 
 /**
+ * Shimmer skeleton rows rendered inside existing table <tbody> elements.
+ */
+export const SkeletonTableRows = ({ rows = 6, columns = 6 }) => (
+    <>
+        {Array.from({ length: rows }).map((_, rIdx) => (
+            <tr key={`sk-row-${rIdx}`} className="border-b border-slate-100 last:border-b-0">
+                {Array.from({ length: columns }).map((__, cIdx) => (
+                    <td key={`sk-cell-${rIdx}-${cIdx}`} className="px-4 py-3.5">
+                        <div
+                            className={`shimmer-skeleton h-3.5 rounded-md ${
+                                cIdx === 0 ? 'w-4/5' : cIdx === columns - 1 ? 'w-14 ml-auto' : 'w-3/4'
+                            }`}
+                        />
+                    </td>
+                ))}
+            </tr>
+        ))}
+    </>
+);
+
+/**
+ * Shimmer skeleton cards rendered inside mobile or directory card grids.
+ */
+export const SkeletonCardGrid = ({ count = 4, className = '' }) => (
+    <>
+        {Array.from({ length: count }).map((_, idx) => (
+            <div key={`sk-card-${idx}`} className={`enterprise-card p-4 space-y-3 ${className}`}>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2 flex-1">
+                        <div className="shimmer-skeleton h-3 w-24 rounded-md" />
+                        <div className="shimmer-skeleton h-4 w-40 rounded-md" />
+                        <div className="shimmer-skeleton h-3 w-28 rounded-md" />
+                    </div>
+                    <div className="shimmer-skeleton h-5 w-16 rounded-full shrink-0" />
+                </div>
+                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="shimmer-skeleton h-3 w-28 rounded-md" />
+                    <div className="shimmer-skeleton h-7 w-20 rounded-lg" />
+                </div>
+            </div>
+        ))}
+    </>
+);
+
+/**
  * Interactive Light-Mode Cursor Spotlight Card with spring elevation.
  */
 export const SpotlightCard = ({ children, className = '', spotlightColor = 'rgba(14, 165, 233, 0.11)', ...props }) => {

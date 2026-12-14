@@ -1,7 +1,8 @@
+import WorkTable from '../components/common/WorkTable';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     Users, Shield, Search, UserPlus, CheckCircle2, XCircle,
-    Clock, Mail, X, RefreshCw, KeyRound, SlidersHorizontal, Layers, Eye, EyeOff
+    Clock, Mail, X, RefreshCw, KeyRound, SlidersHorizontal, Layers, Eye, EyeOff, Database
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { extractApiError } from '../services/api';
@@ -10,6 +11,7 @@ import ModalPortal from '../components/common/ModalPortal';
 import ResetPasswordModal from '../components/employees/ResetPasswordModal';
 import ModulePermissionsModal from '../components/users/ModulePermissionsModal';
 import RolePermissionsMatrix from '../components/users/RolePermissionsMatrix';
+import DatabaseBackupModal from '../components/ui/DatabaseBackupModal';
 
 const formatLastLoginIST = (val) => {
     if (!val) return 'Never';
@@ -27,7 +29,9 @@ const formatLastLoginIST = (val) => {
 };
 
 const UserManagement = () => {
-    const { hasPermission, refreshSession } = useAuth();
+    const { user, hasPermission, refreshSession } = useAuth();
+    const roleCode = String(user?.roleCode || user?.role?.roleCode || '').toUpperCase();
+    const isSuperAdmin = roleCode === 'SUPER_ADMIN';
     const canCreate = hasPermission('USERS', 'can_create');
     const canUpdate = hasPermission('USERS', 'can_update');
 
@@ -42,6 +46,7 @@ const UserManagement = () => {
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [resetTargetUser, setResetTargetUser] = useState(null);
     const [permTargetUser, setPermTargetUser] = useState(null);
+    const [showBackupModal, setShowBackupModal] = useState(false);
     const [selectedEmployee, setSelectedEmployee] = useState(null);
     const [submitting, setSubmitting] = useState(false);
 
@@ -273,15 +278,26 @@ const UserManagement = () => {
                             </p>
                         </div>
 
-                        {canCreate && (
-                            <button
-                                type="button"
-                                onClick={() => openCreateModal(null)}
-                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-lg cursor-pointer shrink-0 self-start"
-                            >
-                                <UserPlus size={15} /> Create Portal User
-                            </button>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                            {isSuperAdmin && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowBackupModal(true)}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg cursor-pointer transition-all active:scale-95"
+                                >
+                                    <Database size={15} /> Database Backup
+                                </button>
+                            )}
+                            {canCreate && (
+                                <button
+                                    type="button"
+                                    onClick={() => openCreateModal(null)}
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-lg cursor-pointer"
+                                >
+                                    <UserPlus size={15} /> Create Portal User
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     {/* Bottom Tier: Tabs & Refresh */}
@@ -482,7 +498,7 @@ const UserManagement = () => {
 
                                 {/* Desktop Table */}
                                 <div className="hidden md:block overflow-x-auto">
-                                    <table className="w-full text-left text-xs text-slate-600">
+                                    <WorkTable name="UserManagement-1"><table className="w-full text-left text-xs text-slate-600">
                                         <thead>
                                             <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
                                                 <th className="px-3.5 lg:px-4 py-3.5">Account Holder</th>
@@ -583,7 +599,7 @@ const UserManagement = () => {
                                                 );
                                             })}
                                         </tbody>
-                                    </table>
+                                    </table></WorkTable>
                                 </div>
                             </>
                         )}
@@ -872,6 +888,13 @@ const UserManagement = () => {
                         fetchData();
                         if (refreshSession) refreshSession();
                     }}
+                />
+            )}
+
+            {isSuperAdmin && (
+                <DatabaseBackupModal
+                    isOpen={showBackupModal}
+                    onClose={() => setShowBackupModal(false)}
                 />
             )}
         </div>

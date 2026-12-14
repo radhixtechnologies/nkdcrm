@@ -3,20 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#2563eb" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#073451" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="NKD CRM" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/nkd-180.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>NKD CRM - Enterprise Workforce & HRMS</title>
-    <script type="module" crossorigin src="/assets/index-CchXemUY.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BhUP3mr7.css">
+    <style>
+      .startup{display:grid;place-items:center;position:fixed;inset:0;background:white}
+      @media(prefers-reduced-motion:no-preference){.startup img{animation:appear .42s ease-out}@keyframes appear{from{opacity:.25;transform:translateY(8px)}}}
+    </style>
+    <script type="module" crossorigin src="/assets/index-CoKLqdqF.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D1IXV2CG.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="startup" role="status" aria-label="Opening NKD CRM">
+        <img src="/nkd-logo.svg" alt="NKD Power Solutions" width="152" height="127" />
+      </div>
+    </div>
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {

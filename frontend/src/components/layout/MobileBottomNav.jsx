@@ -41,7 +41,7 @@ const MobileBottomNav = () => {
                 className="relative z-10 flex flex-col items-center gap-0.5 max-w-full"
             >
                 {icon}
-                <span className="truncate max-w-[54px]">{label}</span>
+                <span className="whitespace-nowrap tracking-tight">{label}</span>
             </Motion.span>
         </>
     );
@@ -109,12 +109,16 @@ const MobileBottomNav = () => {
                 }
             >
                 <div className="p-1">
-                    <MapPin size={20} className="animate-bounce" />
+                    <MapPin size={20} />
                 </div>
                 <span className="text-[9px] font-bold tracking-tight">Punch</span>
             </NavLink>
 
-            {hasPermission('LEAVES', 'can_view') ? (
+            {hasPermission('SITE_EXPENSES', 'can_view') ? (
+                <NavLink to="/site-expenses" className={getNavLinkClass}>
+                    {({ isActive }) => renderNavContent(<Receipt size={19} />, 'Expenses', isActive)}
+                </NavLink>
+            ) : hasPermission('LEAVES', 'can_view') ? (
                 <NavLink to="/leaves" className={getNavLinkClass}>
                     {({ isActive }) => renderNavContent(<Briefcase size={19} />, 'Leaves', isActive)}
                 </NavLink>

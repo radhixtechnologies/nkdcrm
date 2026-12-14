@@ -17,7 +17,7 @@ const SITES_PIPELINE = [
             { id: 1, name: 'Site Survey & Mobilization', status: 'COMPLETED', progress: 100, date: 'Completed 12-Jul-2026' },
             { id: 2, name: 'Civil Foundation & Earthing Grid', status: 'COMPLETED', progress: 100, date: 'Completed 28-Aug-2026' },
             { id: 3, name: 'HT/LT Equipment & Cable Supply', status: 'COMPLETED', progress: 100, date: 'Delivered at Site' },
-            { id: 4, name: 'Panel Erection & Cable Laying', status: 'IN_PROGRESS', progress: 78, date: 'Active Execution (DPR Live)' },
+            { id: 4, name: 'Panel Erection & Cable Laying', status: 'IN_PROGRESS', progress: 78, date: 'Active execution' },
             { id: 5, name: 'Joint Meggering & Relay Testing', status: 'SCHEDULED', progress: 15, date: 'Scheduled for Dec 2026' },
             { id: 6, name: 'Grid Charging & Handover', status: 'PENDING', progress: 0, date: 'Milestone Target Q1 2027' }
         ]
@@ -93,11 +93,11 @@ const EpcMilestonePipeline = () => {
                             <Zap size={16} />
                         </span>
                         <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-                            EPC Project Execution & Commissioning Pipeline
+                            Project milestones (sample data)
                         </h3>
                         <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot-pulse" />
-                            Live Turnkey Tracking
+                            Demo
                         </span>
                     </div>
                     <p className="text-xs text-slate-500">

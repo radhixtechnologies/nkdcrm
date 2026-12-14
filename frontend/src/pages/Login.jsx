@@ -1,3 +1,4 @@
+import PowerGrid from '../components/common/PowerGrid';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
@@ -34,7 +35,7 @@ const Login = () => {
     };
 
     return (
-        <div className="min-h-[100dvh] h-full enterprise-mesh-bg flex items-center justify-center p-3 sm:p-5 lg:p-6 relative overflow-y-auto overflow-x-hidden">
+        <div className="login-surface min-h-[100dvh] h-full enterprise-mesh-bg flex items-center justify-center p-3 sm:p-5 lg:p-6 relative overflow-y-auto overflow-x-hidden">
             {/* Ambient Background Glows */}
             <div className="fixed inset-0 overflow-hidden pointer-events-none">
                 <div className="absolute top-[-15%] right-[-10%] w-[520px] h-[520px] bg-primary-200/40 rounded-full blur-3xl animate-orb-float" />
@@ -48,16 +49,14 @@ const Login = () => {
                 className="w-full max-w-5xl rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 bg-white shadow-[0_28px_70px_-18px_rgba(15,23,42,0.22)] border border-slate-200/85 relative z-10 my-auto"
             >
                 {/* Left Executive Architectural Showcase (Desktop) */}
-                <div className="lg:col-span-6 hidden lg:flex flex-col justify-between p-8 lg:p-9 bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white relative overflow-hidden">
-                    <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-65" />
+                <div className="login-brand lg:col-span-6 hidden lg:flex flex-col justify-between p-8 lg:p-9 bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white relative overflow-hidden">
+                    <PowerGrid />
                     <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-500/20 blur-3xl animate-orb-float" />
                     <div className="pointer-events-none absolute -bottom-24 left-10 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl" />
 
                     <div className="relative z-10 space-y-6">
                         <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 bg-gradient-to-tr from-primary-600 via-primary-500 to-sky-400 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-primary-500/35 ring-2 ring-white/15">
-                                N
-                            </div>
+                            <img src="/nkd-logo.svg" alt="" className="w-28 shrink-0 rounded-xl bg-white p-2 shadow-sm" />
                             <div>
                                 <h2 className="text-lg font-black tracking-tight text-white leading-tight">
                                     NKD POWER SOLUTIONS
@@ -71,10 +70,10 @@ const Login = () => {
 
                         <div className="space-y-3 pt-2">
                             <h3 className="text-2xl xl:text-3xl font-black tracking-tight leading-tight text-white">
-                                Unified EPC, Workforce &amp; Operations Command
+                                Site operations and payroll
                             </h3>
                             <p className="text-xs xl:text-sm text-slate-300 leading-relaxed">
-                                Centralized platform for multi-site attendance, statutory payroll, daily site DPRs, GTPL procurement tracking, and financial ledgers.
+                                Manage attendance, project reports and payments across your sites.
                             </p>
                         </div>
 
@@ -83,20 +82,20 @@ const Login = () => {
                                 {
                                     icon: Users,
                                     color: 'text-sky-300 bg-sky-500/20 border-sky-400/25',
-                                    title: 'Workforce & Biometric Attendance',
+                                    title: 'Workforce and attendance',
                                     desc: 'Geo-verified daily logs, shifts & Form XIII compliance'
                                 },
                                 {
                                     icon: Zap,
                                     color: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/25',
-                                    title: 'Live Site DPR & Safety Telemetry',
-                                    desc: 'Zero-Harm OSH reporting across 10+ active power sites'
+                                    title: 'Daily progress and safety',
+                                    desc: 'Review daily reports and site safety checks'
                                 },
                                 {
                                     icon: Building2,
                                     color: 'text-indigo-300 bg-indigo-500/20 border-indigo-400/25',
                                     title: 'Vendor Ledger & GST/TDS Billing',
-                                    desc: 'Real-time partial payment tracking & client realization'
+                                    desc: 'Track invoices, receipts and outstanding balances'
                                 }
                             ].map((item, idx) => {
                                 const IconComp = item.icon;
@@ -136,9 +135,7 @@ const Login = () => {
                     <div className="lg:hidden relative overflow-hidden bg-gradient-to-br from-slate-950 via-[#0b1b36] to-slate-900 text-white p-5">
                         <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-60" />
                         <div className="relative z-10 flex items-center gap-3">
-                            <div className="w-11 h-11 bg-gradient-to-tr from-primary-600 via-primary-500 to-sky-400 rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-lg shadow-primary-500/30 ring-2 ring-white/15 shrink-0">
-                                N
-                            </div>
+                            <img src="/icon.svg" alt="" className="w-14 h-14 shrink-0 rounded-xl bg-white p-1" />
                             <div className="min-w-0">
                                 <h2 className="text-sm font-black tracking-tight text-white truncate">NKD POWER SOLUTIONS</h2>
                                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 mt-0.5">
@@ -155,7 +152,7 @@ const Login = () => {
                                 Sign in to NKD CRM
                             </h1>
                             <p className="text-slate-500 text-xs sm:text-sm mt-1 font-medium">
-                                Enter your official work email and portal password to continue
+                                Use your work email and password.
                             </p>
                         </div>
 

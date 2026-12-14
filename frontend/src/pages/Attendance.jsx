@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { UploadCloud, Calendar as CalendarIcon, Clock, GitBranch, Plus, ShieldCheck } from 'lucide-react';
+import { UploadCloud, Calendar as CalendarIcon, Clock, GitBranch, Plus, ShieldCheck, MapPin } from 'lucide-react';
 import ShiftManagement from '../components/attendance/ShiftManagement';
 import AttendanceImport from '../components/attendance/AttendanceImport';
 import DailyAttendance from '../components/attendance/DailyAttendance';
+import AttendanceGeofenceMap from '../components/attendance/AttendanceGeofenceMap';
 import AttendanceWidget from '../components/AttendanceWidget';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +18,7 @@ const Attendance = () => {
 
     const tabs = [
         { id: 'daily', label: 'Daily Logs', icon: CalendarIcon, visible: true },
+        { id: 'map', label: 'Geofence Map', icon: MapPin, visible: true },
         { id: 'tracker', label: 'Time Tracker', icon: Clock, visible: true },
         { id: 'import', label: 'Import / Upload', icon: UploadCloud, visible: canImport },
         { id: 'shifts', label: 'Shifts & Generator', icon: Clock, visible: canManageShifts },
@@ -101,6 +103,12 @@ const Attendance = () => {
                 {activeTab === 'daily' && (
                     <div className="animate-slide-up">
                         <DailyAttendance openPastTrigger={openPastTrigger} hideAddPastButton={true} />
+                    </div>
+                )}
+
+                {activeTab === 'map' && (
+                    <div className="animate-slide-up">
+                        <AttendanceGeofenceMap />
                     </div>
                 )}
 

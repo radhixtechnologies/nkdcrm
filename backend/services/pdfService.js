@@ -427,7 +427,7 @@ class PDFService {
         // PAGE 1: OFFICIAL WORKER APPOINTMENT LETTER
         // ==========================================
         if (fs.existsSync(logoPath)) {
-            doc.image(logoPath, 38, 30, { width: 115 });
+            doc.image(logoPath, 38, 30, { fit: [100, 62] });
         }
 
         doc.font('Helvetica-Bold').fontSize(11).fillColor('#000000').text('NKD POWER SOLUTIONS PVT LTD', 230, 30, { align: 'right', width: 327 });
@@ -515,7 +515,7 @@ class PDFService {
         doc.addPage();
 
         if (fs.existsSync(logoPath)) {
-            doc.image(logoPath, 38, 30, { width: 95 });
+            doc.image(logoPath, 38, 30, { fit: [100, 62] });
         }
         doc.font('Helvetica-Bold').fontSize(10).fillColor('#000000').text('NKD POWER SOLUTIONS PVT LTD', 200, 30, { align: 'right', width: 357 });
         doc.fontSize(7).font('Helvetica').text('A-41 Ground Floor, Park Elite, Sec-85, Faridabad, Haryana-121002 | CIN: U45309HR2021PTC097238', 200, 43, { align: 'right', width: 357 });
@@ -948,7 +948,7 @@ class PDFService {
         // PAGE 1: HEADER & TERMS 1 TO 6
         // ==========================================
         if (fs.existsSync(logoPath)) {
-            doc.image(logoPath, 40, 30, { width: 115 });
+            doc.image(logoPath, 40, 30, { fit: [100, 62] });
         }
 
         doc.font('Helvetica-Bold').fontSize(11).fillColor('#000000').text('NKD POWER SOLUTIONS PVT LTD', 230, 30, { align: 'right', width: 325 });
@@ -1382,7 +1382,7 @@ class PDFService {
 
         // --- Header ---
         if (fs.existsSync(logoPath)) {
-            doc.image(logoPath, 36, 28, { width: 110 });
+            doc.image(logoPath, 36, 28, { fit: [100, 62] });
         }
         doc.font('Helvetica-Bold').fontSize(11.5).fillColor('#0f172a').text('NKD POWER SOLUTIONS PVT LTD', 200, 28, { align: 'right', width: 358 });
         doc.fontSize(7.5).font('Helvetica-Bold').fillColor('#334155').text('A-41 GROUND FLOOR, PARK ELITE, SEC-85, FARIDABAD, HARYANA-121002', 200, 42, { align: 'right', width: 358 });
@@ -1594,7 +1594,7 @@ class PDFService {
 
         // --- Header ---
         if (fs.existsSync(logoPath)) {
-            doc.image(logoPath, 36, 28, { width: 110 });
+            doc.image(logoPath, 36, 28, { fit: [100, 62] });
         }
         doc.font('Helvetica-Bold').fontSize(11).fillColor('#0f172a').text('NKD POWER SOLUTIONS PVT LTD', 200, 26, { align: 'right', width: 358 });
         doc.fontSize(7.5).font('Helvetica-Bold').fillColor('#334155').text('A-41 GROUND FLOOR, PARK ELITE, SEC-85, FARIDABAD, HARYANA-121002', 200, 39, { align: 'right', width: 358 });

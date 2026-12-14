@@ -10,7 +10,19 @@ const auditRecycleService = {
     getRecycleBinItems: (params = {}) => api.get('/recycle-bin', { params }),
     getRecycleBinStats: () => api.get('/recycle-bin/stats'),
     restoreItem: (binId) => api.post(`/recycle-bin/${binId}/restore`),
-    permanentDeleteItem: (binId) => api.delete(`/recycle-bin/${binId}/permanent`)
+    permanentDeleteItem: (binId) => api.delete(`/recycle-bin/${binId}/permanent`),
+
+    // Super Admin Database Backup
+    getBackupSummary: () => api.get('/backup/summary'),
+    downloadBackup: (format = 'json', includeFiles = true) =>
+        api.get('/backup/download', {
+            params: { format, includeFiles },
+            responseType: 'blob'
+        }),
+
+    // Live Notification Center
+    getNotificationCenter: (limit = 40) => api.get('/notifications/center', { params: { limit } }),
+    markNotificationsRead: (payload = {}) => api.post('/notifications/center/read', payload)
 };
 
 export default auditRecycleService;

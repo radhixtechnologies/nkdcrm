@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="633" height="528" viewBox="0 0 633 528">
+  <title>NKD Power Solutions</title>
+  <defs>
+    <linearGradient id="green" x2="0" y2="1">
+      <stop stop-color="#74b53d"/><stop offset=".49" stop-color="#c4dc32"/><stop offset="1" stop-color="#70ab40"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".95" y2=".3">
+      <stop stop-color="#060d32"/><stop offset=".6" stop-color="#003a6a"/><stop offset="1" stop-color="#091448"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 0)">
+    <path fill="#078dca" d="M12 42C189 10 509 149 501 251L495 265L484 263C526 188 202 19 12 42M11 60C222 43 502 202 445 316L430 322C488 221 226 54 11 60"/>
+    <path fill="url(#green)" d="M199 109L248 65V338L199 293ZM271 61L306 11L341 61V345L306 398L271 345ZM364 64L414 108V293L364 339Z"/>
+    <path fill="#67a13a" d="M271 61L306 11V298L271 345ZM306 298L341 345L306 398L271 345Z"/>
+    <path fill="#65a842" d="M199 293L248 244V338ZM364 243L414 293L364 339Z"/>
+    <path fill="url(#blue)" d="M101 81Q244 161 347 154L292 182C389 238 486 276 500 254Q493 285 457 281C368 273 211 177 101 81Z"/>
+    <path fill="url(#blue)" d="M101 81C218 197 406 337 443 314C421 367 271 271 234 241L214 290Q197 200 101 81Z"/>
+  </g>
+
+  <g fill="#00365c">
+    <path d="M169 478L180 418Q184 399 200 409L238 449L246 407H266L255 466Q252 485 235 477L196 436L189 478ZM266 478L279 407H300L295 436L334 407H366L314 442L355 478H322L293 448L288 478ZM372 426L390 407H431C474 407 468 478 413 478H363L371 434H393L388 460H416C441 460 446 426 422 426Z"/>
+    <g transform="translate(87 486) skewX(-13)" fill-rule="evenodd">
+      <path id="P" d="M0 25V11H23Q30 11 27 6H0L5 0H25C41 0 39 17 25 17H8V25Z"/>
+      <path id="O" transform="translate(36)" d="M18 0C-6 -2 -6 27 18 25C42 27 42 -2 18 0ZM18 6C31 5 31 20 18 19C5 20 5 5 18 6Z"/>
+      <path d="M71 0H80L85 16L93 0H100L106 16L113 0H122L109 25H101L96 10L88 25H80Z"/>
+      <path id="E" transform="translate(122)" d="M0 25V0H32L27 6H8V10H30L25 15H8V19H32L27 25Z"/>
+      <use href="#P" x="155"/><path d="M171 14H181L194 25H183Z"/>
+      <path id="S" transform="translate(207)" d="M34 0L29 6H10Q6 9 11 10H25C38 10 37 25 24 25H0L5 19H24Q29 16 23 15H10C-3 15 -2 0 10 0Z"/>
+      <use href="#O" x="206"/><path d="M280 0H288V19H310L305 25H280ZM311 0H319V13Q319 20 329 19Q338 20 338 13V0H346V14C346 30 311 30 311 14ZM347 6L352 0H384L379 6H369V25H361V6ZM385 0H393V25H385Z"/>
+      <use href="#O" x="360"/><path d="M434 25V0H442L462 15V0H470V25H462L442 10V25Z"/>
+      <use href="#S" x="265"/>
+    </g>
+  </g>
+</svg>
