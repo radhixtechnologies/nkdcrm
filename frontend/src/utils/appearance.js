@@ -4,7 +4,7 @@
  */
 
 export const APPEARANCE_DEFAULTS = {
-    theme: 'system',
+    theme: 'light',
     color: '#0874ab',
     volume: 45,
     haptic: false,
