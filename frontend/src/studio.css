@@ -91,7 +91,8 @@
   [data-theme=dark] :is(.bg-primary-600,.bg-primary-700) { background-color:var(--action); }
   [data-theme=dark] :is(.sidebar-scroll,.mobile-dock-glass) [class*="from-primary-50"] {background:#193b53;}
   [data-theme=dark] .crm-shell main table thead { background:var(--soft) !important; color:var(--muted) !important; }
-  [data-theme=dark] :is(.crm-sidebar,.crm-header) img[src="/icon.svg"] {background:white;border-radius:10px;padding:3px;}
+  [data-theme=dark] :is(img[src="/nkd-logo.svg"],img[src="/icon.svg"]) {background:#ffffff !important;border-radius:12px;}
+  [data-theme=dark] :is(.crm-sidebar,.crm-header) img[src="/icon.svg"] {padding:3px;border-radius:10px;}
   .crm-shell .btn-enterprise-primary, .login-surface button[type=submit] { background:linear-gradient(112deg,var(--action),color-mix(in srgb,var(--action),#00685f)); }
   .sidebar-scroll .sidebar-active-glow::before, .sound-toggle[aria-pressed=true] .sound-switch { background:var(--action); }
   .sidebar-scroll a[aria-current=page] .sidebar-active-glow {background:linear-gradient(100deg,var(--tint),var(--paper));}
