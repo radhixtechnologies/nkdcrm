@@ -434,7 +434,7 @@ const ProcurementTracker = () => {
                 onStageClick={(key) => setSelectedStage(key)}
             />
 
-            <div className="flex justify-end">
+            <div className="flex justify-start">
                 <button
                     type="button"
                     onClick={() => setShowVisuals((p) => !p)}
