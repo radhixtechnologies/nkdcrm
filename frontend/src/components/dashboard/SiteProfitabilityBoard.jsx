@@ -73,7 +73,9 @@ const SiteProfitabilityBoard = () => {
                             <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
                                 Site-Wise Profitability &amp; Burn Rate
                             </h3>
-                            {summary.overrun_sites > 0 ? (
+                            {loading ? (
+                                <span className="shimmer-skeleton h-5 w-24 rounded-full inline-block" />
+                            ) : summary.overrun_sites > 0 ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-black">
                                     <AlertTriangle size={11} /> {summary.overrun_sites} Overrun
                                 </span>
@@ -134,7 +136,7 @@ const SiteProfitabilityBoard = () => {
                         <IndianRupee size={11} className="text-sky-600" /> Total Site Billed
                     </span>
                     <div className="text-lg sm:text-xl font-black text-slate-900 mt-1 tabular-nums">
-                        <AnimatedNumber value={summary.total_billed || 0} format="currency" />
+                        <AnimatedNumber value={summary.total_billed || 0} loading={loading} format="currency" />
                     </div>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/80">
@@ -142,7 +144,7 @@ const SiteProfitabilityBoard = () => {
                         <Clock size={11} className="text-amber-600" /> Total Project Burn
                     </span>
                     <div className="text-lg sm:text-xl font-black text-amber-700 mt-1 tabular-nums">
-                        <AnimatedNumber value={summary.total_cost || 0} format="currency" />
+                        <AnimatedNumber value={summary.total_cost || 0} loading={loading} format="currency" />
                     </div>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/80">
@@ -152,7 +154,7 @@ const SiteProfitabilityBoard = () => {
                     <div className={`text-lg sm:text-xl font-black mt-1 tabular-nums ${
                         (summary.net_margin || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
                     }`}>
-                        <AnimatedNumber value={summary.net_margin || 0} format="currency" />
+                        <AnimatedNumber value={summary.net_margin || 0} loading={loading} format="currency" />
                     </div>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/80">
@@ -160,7 +162,7 @@ const SiteProfitabilityBoard = () => {
                         <Building2 size={11} className="text-indigo-600" /> Portfolio Margin %
                     </span>
                     <div className="text-lg sm:text-xl font-black text-indigo-700 mt-1 tabular-nums">
-                        <AnimatedNumber value={summary.avg_margin_pct || 0} suffix="%" />
+                        <AnimatedNumber value={summary.avg_margin_pct || 0} loading={loading} suffix="%" />
                     </div>
                 </div>
             </div>

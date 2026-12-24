@@ -2,25 +2,14 @@
 import { Monitor, Sun, Moon, X, Check, SlidersHorizontal } from 'lucide-react';
 import { useToasterStore } from 'react-hot-toast';
 import { playClick } from '../../utils/navigationSound';
+import {
+    APPEARANCE_DEFAULTS,
+    readAppearancePreferences,
+    applyAppearancePreferences,
+    saveAndApplyAppearance
+} from '../../utils/appearance';
 
-const defaults = { theme: 'system', color: '#0874ab', volume: 45, haptic: false, alerts: true, motion: true };
-export function preferences() {
-    try { return { ...defaults, ...JSON.parse(localStorage.getItem('nkd.appearance')) }; }
-    catch { return defaults; }
-}
-function apply(p) {
-    const root = document.documentElement;
-    const dark = p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-    root.dataset.theme = dark ? 'dark' : 'light';
-    root.dataset.motion = p.motion ? 'on' : 'off';
-    const colour = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : defaults.color;
-    root.style.setProperty('--accent', colour);
-    const rgb = colour.slice(1).match(/../g).map(x=>parseInt(x,16)/255);
-    const luminance=rgb.reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
-    root.style.setProperty('--action', 'color-mix(in srgb,'+colour+' '+(luminance>.45?35:luminance>.18?55:84)+'%,#00213c)');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101d2c' : p.color);
-}
-apply(preferences());
+applyAppearancePreferences(readAppearancePreferences());
 
 export function Feedback() {
     const { toasts } = useToasterStore();
@@ -31,11 +20,11 @@ export function Feedback() {
         const id = first.id + first.createdAt + first.type;
         if (last.current === id) return;
         last.current = id;
-        if (preferences().alerts && ['success','error','blank'].includes(first.type)) playClick(first.type);
+        if (readAppearancePreferences().alerts && ['success','error','blank'].includes(first.type)) playClick(first.type);
     }, [toasts]);
     useEffect(() => {
         const media = matchMedia('(prefers-color-scheme: dark)');
-        const sync = () => apply(preferences());
+        const sync = () => applyAppearancePreferences(readAppearancePreferences());
         media.addEventListener('change', sync);
         window.addEventListener('storage', sync);
         return () => {
@@ -48,12 +37,20 @@ export function Feedback() {
 
 export default function Preferences() {
     const dialog = useRef(null);
-    const [p, set] = useState(preferences);
+    const [p, set] = useState(readAppearancePreferences);
+    useEffect(() => {
+        const sync = () => set(readAppearancePreferences());
+        window.addEventListener('nkd-appearance-change', sync);
+        window.addEventListener('storage', sync);
+        return () => {
+            window.removeEventListener('nkd-appearance-change', sync);
+            window.removeEventListener('storage', sync);
+        };
+    }, []);
     const update = changes => {
         const next = { ...p, ...changes };
         set(next);
-        apply(next);
-        try { localStorage.setItem('nkd.appearance', JSON.stringify(next)); } catch { /* session only */ }
+        saveAndApplyAppearance(next);
     };
     return <>
         <button type="button" className="prefs-open" title="Appearance and feedback" aria-label="Appearance and feedback"
@@ -79,7 +76,7 @@ export default function Preferences() {
                 onChange={e=>update({volume:Number(e.target.value)})} onPointerUp={()=>playClick('success')}/>
             {[['alerts','Save, error and notification sounds'],['motion','Animated effects'],['haptic','Vibration on supported phones']].map(([key,label])=>
                 <label className="setting-row" key={key}>{label}<input type="checkbox" checked={p[key]} onChange={()=>update({[key]:!p[key]})}/></label>)}
-            <div className="flex items-center justify-between mt-4"><button type="button" onClick={()=>update(defaults)}>Reset defaults</button>
+            <div className="flex items-center justify-between mt-4"><button type="button" onClick={()=>update(APPEARANCE_DEFAULTS)}>Reset defaults</button>
                 <button type="button" className="studio-primary" onClick={()=>dialog.current.close()}>Done</button></div>
         </dialog>
     </>;

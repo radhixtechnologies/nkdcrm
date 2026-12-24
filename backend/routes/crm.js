@@ -335,6 +335,11 @@ router.get('/dashboard/stats', requirePermission('DASHBOARD', 'can_view'), async
             console.warn('Compliance alerts fetch error:', e.message);
         }
 
+        const totalDprsRes = await db.query(
+            'SELECT COUNT(*)::int AS count FROM daily_progress_reports'
+        ).catch(() => ({ rows: [{ count: 0 }] }));
+        const totalDprs = totalDprsRes.rows[0]?.count || 0;
+
         return sendData(res, {
             totalEmployees,
             presentToday,
@@ -345,6 +350,7 @@ router.get('/dashboard/stats', requirePermission('DASHBOARD', 'can_view'), async
             pendingLeaves,
             pendingClaims,
             totalSites,
+            totalDprs,
             latestPayroll,
             complianceAlerts,
             invoiceStats
@@ -954,7 +960,16 @@ router.get(
 router.post('/sites', requirePermission('SITES', 'can_create'), async (req, res, next) => {
     try {
         const isSuperAdmin = String(req.user?.roleCode || '').toUpperCase() === 'SUPER_ADMIN';
-        return sendData(res, await siteService.createSite(req.body, { allowGeofenceEdit: isSuperAdmin }), 201);
+        const created = await siteService.createSite(req.body, { allowGeofenceEdit: isSuperAdmin });
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'SITES',
+            recordId: String(created.site_id),
+            recordTitle: `${created.site_name} (${created.site_code || 'SITE'})`,
+            details: { city: created.city, state: created.state }
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 router.put('/sites/geofence/bulk', requireRole('SUPER_ADMIN'), async (req, res, next) => {
@@ -992,11 +1007,30 @@ router.put('/sites/:id/geofence', requireRole('SUPER_ADMIN'), async (req, res, n
 router.put('/sites/:id', requirePermission('SITES', 'can_update'), async (req, res, next) => {
     try {
         const isSuperAdmin = String(req.user?.roleCode || '').toUpperCase() === 'SUPER_ADMIN';
-        return sendData(res, await siteService.updateSite(req.params.id, req.body, { allowGeofenceEdit: isSuperAdmin }));
+        const updated = await siteService.updateSite(req.params.id, req.body, { allowGeofenceEdit: isSuperAdmin });
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'SITES',
+            recordId: String(updated.site_id || req.params.id),
+            recordTitle: `${updated.site_name || 'Site'} (${updated.site_code || req.params.id})`,
+            details: { city: updated.city, state: updated.state }
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 router.delete('/sites/:id', requirePermission('SITES', 'can_delete'), async (req, res, next) => {
-    try { return sendData(res, await siteService.deleteSite(req.params.id)); } catch (error) { return sendError(next, error); }
+    try {
+        const removed = await siteService.deleteSite(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'SITES',
+            recordId: String(req.params.id),
+            recordTitle: removed?.site_name || `Site #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, removed);
+    } catch (error) { return sendError(next, error); }
 });
 
 router.get(
@@ -1007,16 +1041,57 @@ router.get(
     }
 );
 router.post('/shifts', requirePermission('SITES', 'can_create'), async (req, res, next) => {
-    try { return sendData(res, await shiftService.createShift(req.body), 201); } catch (error) { return sendError(next, error); }
+    try {
+        const created = await shiftService.createShift(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'SHIFTS',
+            recordId: String(created.shift_id || ''),
+            recordTitle: created.shift_name || 'New Shift'
+        }).catch(() => {});
+        return sendData(res, created, 201);
+    } catch (error) { return sendError(next, error); }
 });
 router.put('/shifts/:id', requirePermission('SITES', 'can_update'), async (req, res, next) => {
-    try { return sendData(res, await shiftService.updateShift(req.params.id, req.body)); } catch (error) { return sendError(next, error); }
+    try {
+        const updated = await shiftService.updateShift(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'SHIFTS',
+            recordId: String(req.params.id),
+            recordTitle: updated?.shift_name || `Shift #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, updated);
+    } catch (error) { return sendError(next, error); }
 });
 router.delete('/shifts/:id', requirePermission('SITES', 'can_delete'), async (req, res, next) => {
-    try { return sendData(res, await shiftService.deleteShift(req.params.id)); } catch (error) { return sendError(next, error); }
+    try {
+        const removed = await shiftService.deleteShift(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'SHIFTS',
+            recordId: String(req.params.id),
+            recordTitle: removed?.shift_name || `Shift #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, removed);
+    } catch (error) { return sendError(next, error); }
 });
 router.put('/shifts/:employeeCode/assign', requireAnyPermission('SITES.can_update', 'EMPLOYEES.can_update'), async (req, res, next) => {
-    try { return sendData(res, await shiftService.assignShiftToEmployee(req.params.employeeCode, req.body.shift_id)); } catch (error) { return sendError(next, error); }
+    try {
+        const assigned = await shiftService.assignShiftToEmployee(req.params.employeeCode, req.body.shift_id);
+        auditService.logAction({
+            req,
+            action: 'ASSIGN_SHIFT',
+            module: 'EMPLOYEES',
+            recordId: String(req.params.employeeCode),
+            recordTitle: `Shift ${req.body.shift_id || 'Cleared'} -> ${req.params.employeeCode}`,
+            details: { employee_code: req.params.employeeCode, shift_id: req.body.shift_id }
+        }).catch(() => {});
+        return sendData(res, assigned);
+    } catch (error) { return sendError(next, error); }
 });
 
 // ==========================================
@@ -1220,6 +1295,14 @@ router.put(
                 const [y, m] = String(updated.date).split('-').map(Number);
                 if (y && m) await attendanceService.aggregateDailyLogs(m, y);
             } catch {}
+            auditService.logAction({
+                req,
+                action: 'UPDATE',
+                module: 'ATTENDANCE',
+                recordId: String(req.params.id),
+                recordTitle: `Attendance #${req.params.id} (${updated.date})`,
+                details: { status: updated.status, date: updated.date }
+            }).catch(() => {});
             return res.json({ success: true, message: 'Attendance updated successfully', data: updated });
         } catch (error) { return sendError(next, error); }
     }
@@ -1235,6 +1318,13 @@ router.delete(
                 const [y, m] = String(removed.date).split('-').map(Number);
                 if (y && m) await attendanceService.aggregateDailyLogs(m, y);
             } catch {}
+            auditService.logAction({
+                req,
+                action: 'DELETE',
+                module: 'ATTENDANCE',
+                recordId: String(req.params.id),
+                recordTitle: `Attendance #${req.params.id} (${removed?.date || ''})`
+            }).catch(() => {});
             return res.json({ success: true, message: 'Attendance record deleted', data: removed });
         } catch (error) { return sendError(next, error); }
     }
@@ -1678,6 +1768,14 @@ router.post('/payroll/generate', requirePermission('PAYROLL', 'can_create'), asy
         }
 
         const results = await payrollService.bulkCalculatePayroll(month, year);
+        auditService.logAction({
+            req,
+            action: 'PAYROLL_GENERATE',
+            module: 'PAYROLL',
+            recordId: `${year}-${String(month).padStart(2, '0')}`,
+            recordTitle: `Payroll ${String(month).padStart(2, '0')}/${year}`,
+            details: { month, year, processed_count: results?.processedCount || results?.length || 0 }
+        }).catch(() => {});
         return res.json({ success: true, summary: results, data: results });
     } catch (error) { return sendError(next, error); }
 });
@@ -1703,6 +1801,13 @@ router.post('/payroll/finalize', requirePermission('PAYROLL', 'can_approve'), as
             SET payment_status = 'PAID', payment_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
             WHERE payroll_id = ANY($1::int[])
         `, [payroll_ids]);
+        auditService.logAction({
+            req,
+            action: 'PAYROLL_FINALIZE',
+            module: 'PAYROLL',
+            recordTitle: `Finalized ${payroll_ids.length} payroll record(s)`,
+            details: { payroll_ids }
+        }).catch(() => {});
         return res.json({ success: true, message: `Finalized ${payroll_ids.length} payroll records` });
     } catch (error) { return sendError(next, error); }
 });
@@ -2371,32 +2476,74 @@ router.get('/invoices/:id(\\d+)/pdf', requirePermission('INVOICES', 'can_view'),
 
 router.post('/invoices', requirePermission('INVOICES', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await invoiceService.createInvoice(req.body), 201);
+        const created = await invoiceService.createInvoice(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'INVOICES',
+            recordId: String(created.invoice_id || ''),
+            recordTitle: `${created.invoice_number || 'Invoice'} (${created.client_name || 'Client'})`,
+            details: { total_amount: created.total_amount, site_id: created.site_id }
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.post('/invoices/:id/payment', requirePermission('INVOICES', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await invoiceService.recordInvoicePayment(req.params.id, req.body));
+        const updated = await invoiceService.recordInvoicePayment(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'RECORD_PAYMENT',
+            module: 'INVOICES',
+            recordId: String(req.params.id),
+            recordTitle: `Invoice ${updated?.invoice_number || `#${req.params.id}`} Payment`,
+            details: { received_in_bank: req.body.received_in_bank, payment_mode: req.body.payment_mode }
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/invoices/:id/status', requirePermission('INVOICES', 'can_update'), async (req, res, next) => {
     try {
         const { status, payment_mode } = req.body;
-        return sendData(res, await invoiceService.updateInvoiceStatus(req.params.id, status, { payment_mode }));
+        const updated = await invoiceService.updateInvoiceStatus(req.params.id, status, { payment_mode });
+        auditService.logAction({
+            req,
+            action: 'STATUS_UPDATE',
+            module: 'INVOICES',
+            recordId: String(req.params.id),
+            recordTitle: `Invoice ${updated?.invoice_number || `#${req.params.id}`} -> ${status}`
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/invoices/:id(\\d+)', requirePermission('INVOICES', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await invoiceService.updateInvoice(req.params.id, req.body));
+        const updated = await invoiceService.updateInvoice(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'INVOICES',
+            recordId: String(req.params.id),
+            recordTitle: `${updated?.invoice_number || `Invoice #${req.params.id}`}`
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/invoices/:id(\\d+)', requirePermission('INVOICES', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await invoiceService.deleteInvoice(req.params.id));
+        const removed = await invoiceService.deleteInvoice(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'INVOICES',
+            recordId: String(req.params.id),
+            recordTitle: `${removed?.invoice_number || `Invoice #${req.params.id}`}`
+        }).catch(() => {});
+        return sendData(res, removed);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2420,19 +2567,43 @@ router.get('/recruitment/requisitions', requirePermission('RECRUITMENT', 'can_vi
 
 router.post('/recruitment/requisitions', requirePermission('RECRUITMENT', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await recruitmentService.createRequisition(req.body), 201);
+        const created = await recruitmentService.createRequisition(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'RECRUITMENT',
+            recordId: String(created.requisition_id || ''),
+            recordTitle: `Requisition: ${created.title || req.body.title || ''}`
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/recruitment/requisitions/:id', requirePermission('RECRUITMENT', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await recruitmentService.updateRequisition(req.params.id, req.body));
+        const updated = await recruitmentService.updateRequisition(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'RECRUITMENT',
+            recordId: String(req.params.id),
+            recordTitle: `Requisition: ${updated?.title || `#${req.params.id}`}`
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/recruitment/requisitions/:id', requirePermission('RECRUITMENT', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await recruitmentService.deleteRequisition(req.params.id));
+        const removed = await recruitmentService.deleteRequisition(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'RECRUITMENT',
+            recordId: String(req.params.id),
+            recordTitle: `Requisition #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, removed);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2444,13 +2615,29 @@ router.get('/recruitment/candidates', requirePermission('RECRUITMENT', 'can_view
 
 router.post('/recruitment/candidates', requirePermission('RECRUITMENT', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await recruitmentService.createCandidate(req.body), 201);
+        const created = await recruitmentService.createCandidate(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'RECRUITMENT',
+            recordId: String(created.candidate_id || ''),
+            recordTitle: `Candidate: ${created.full_name || req.body.full_name || ''}`
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/recruitment/candidates/:id', requirePermission('RECRUITMENT', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await recruitmentService.deleteCandidate(req.params.id));
+        const removed = await recruitmentService.deleteCandidate(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'RECRUITMENT',
+            recordId: String(req.params.id),
+            recordTitle: `Candidate #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, removed);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2575,13 +2762,31 @@ router.get('/vendors', requireAnyPermission('VENDORS.can_view', 'DPR.can_view', 
 
 router.post('/vendors', requirePermission('VENDORS', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await vendorService.createVendor(req.body), 201);
+        const created = await vendorService.createVendor(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'VENDORS',
+            recordId: String(created.vendor_id || ''),
+            recordTitle: `${created.vendor_name || req.body.vendor_name || ''} (${created.vendor_code || 'VENDOR'})`,
+            details: { category: created.category, city: created.city }
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/vendors/:id(\\d+)', requirePermission('VENDORS', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await vendorService.updateVendor(req.params.id, req.body));
+        const updated = await vendorService.updateVendor(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'VENDORS',
+            recordId: String(req.params.id),
+            recordTitle: `${updated?.vendor_name || `Vendor #${req.params.id}`} (${updated?.vendor_code || ''})`,
+            details: { city: updated?.city }
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2630,25 +2835,59 @@ router.get('/vendor-payments/invoices/:id(\\d+)/pdf', requireAnyPermission('VEND
 
 router.post('/vendor-payments/invoices', requirePermission('VENDORS', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await vendorPaymentService.createInvoice(req.body), 201);
+        const created = await vendorPaymentService.createInvoice(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'VENDOR_PAYMENTS',
+            recordId: String(created.invoice_id || ''),
+            recordTitle: `${created.invoice_number || 'Vendor Bill'} (${created.vendor_name || ''})`,
+            details: { total_payable: created.total_payable, payment_status: created.payment_status }
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/vendor-payments/invoices/:id(\\d+)', requirePermission('VENDORS', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await vendorPaymentService.updateInvoice(req.params.id, req.body));
+        const updated = await vendorPaymentService.updateInvoice(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'VENDOR_PAYMENTS',
+            recordId: String(req.params.id),
+            recordTitle: `${updated?.invoice_number || `Vendor Bill #${req.params.id}`}`
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/vendor-payments/invoices/:id(\\d+)', requirePermission('VENDORS', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await vendorPaymentService.deleteInvoice(req.params.id));
+        const removed = await vendorPaymentService.deleteInvoice(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'VENDOR_PAYMENTS',
+            recordId: String(req.params.id),
+            recordTitle: `Vendor Bill #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, removed);
     } catch (error) { return sendError(next, error); }
 });
 
 router.post('/vendor-payments/invoices/:id(\\d+)/payments', requirePermission('VENDORS', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await vendorPaymentService.recordPayment(req.params.id, req.body), 201);
+        const paid = await vendorPaymentService.recordPayment(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'RECORD_PAYMENT',
+            module: 'VENDOR_PAYMENTS',
+            recordId: String(req.params.id),
+            recordTitle: `Vendor Bill #${req.params.id} Payment`,
+            details: { amount_paid: req.body.amount_paid }
+        }).catch(() => {});
+        return sendData(res, paid, 201);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2696,13 +2935,30 @@ router.get('/assets/allocations/:id/handover-form', async (req, res, next) => {
 
 router.post('/assets/allocate', requirePermission('ASSETS', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await assetService.allocateAsset(req.body), 201);
+        const allocated = await assetService.allocateAsset(req.body);
+        auditService.logAction({
+            req,
+            action: 'ALLOCATE',
+            module: 'ASSETS',
+            recordId: String(allocated.allocation_id || req.body.asset_id || ''),
+            recordTitle: `Asset #${req.body.asset_id} -> Employee #${req.body.employee_id}`,
+            details: { asset_id: req.body.asset_id, employee_id: req.body.employee_id, quantity: req.body.quantity }
+        }).catch(() => {});
+        return sendData(res, allocated, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.post('/assets/return/:id', requirePermission('ASSETS', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await assetService.returnAsset(req.params.id, req.body));
+        const returned = await assetService.returnAsset(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'RETURN',
+            module: 'ASSETS',
+            recordId: String(req.params.id),
+            recordTitle: `Asset Return Allocation #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, returned);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -2714,19 +2970,44 @@ router.get('/assets', requirePermission('ASSETS', 'can_view'), async (req, res, 
 
 router.post('/assets', requirePermission('ASSETS', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await assetService.createAsset(req.body), 201);
+        const created = await assetService.createAsset(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'ASSETS',
+            recordId: String(created.asset_id || ''),
+            recordTitle: `${created.asset_name || req.body.asset_name || ''} (${created.asset_code || ''})`,
+            details: { category: created.category, quantity_total: created.quantity_total }
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/assets/:id(\\d+)', requirePermission('ASSETS', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await assetService.updateAsset(req.params.id, req.body));
+        const updated = await assetService.updateAsset(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'ASSETS',
+            recordId: String(req.params.id),
+            recordTitle: `${updated?.asset_name || `Asset #${req.params.id}`}`
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/assets/:id(\\d+)', requirePermission('ASSETS', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await assetService.deleteAsset(req.params.id));
+        const removed = await assetService.deleteAsset(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'ASSETS',
+            recordId: String(req.params.id),
+            recordTitle: `${removed?.asset_name || `Asset #${req.params.id}`}`
+        }).catch(() => {});
+        return sendData(res, removed);
     } catch (error) { return sendError(next, error); }
 });
 
@@ -3094,19 +3375,44 @@ router.get('/procurement', requirePermission('PROCUREMENT', 'can_view'), async (
 
 router.post('/procurement', requirePermission('PROCUREMENT', 'can_create'), async (req, res, next) => {
     try {
-        return sendData(res, await procurementService.createItem(req.body), 201);
+        const created = await procurementService.createItem(req.body);
+        auditService.logAction({
+            req,
+            action: 'CREATE',
+            module: 'PROCUREMENT',
+            recordId: String(created.item_id || ''),
+            recordTitle: `${created.item_description || req.body.item_description || ''} (${created.po_number || 'NO-PO'})`,
+            details: { vendor_name: created.vendor_name, milestone_stage: created.milestone_stage }
+        }).catch(() => {});
+        return sendData(res, created, 201);
     } catch (error) { return sendError(next, error); }
 });
 
 router.put('/procurement/:id(\\d+)', requirePermission('PROCUREMENT', 'can_update'), async (req, res, next) => {
     try {
-        return sendData(res, await procurementService.updateItem(req.params.id, req.body));
+        const updated = await procurementService.updateItem(req.params.id, req.body);
+        auditService.logAction({
+            req,
+            action: 'UPDATE',
+            module: 'PROCUREMENT',
+            recordId: String(req.params.id),
+            recordTitle: `${updated?.item_description || `Procurement #${req.params.id}`}`
+        }).catch(() => {});
+        return sendData(res, updated);
     } catch (error) { return sendError(next, error); }
 });
 
 router.delete('/procurement/:id(\\d+)', requirePermission('PROCUREMENT', 'can_delete'), async (req, res, next) => {
     try {
-        return sendData(res, await procurementService.deleteItem(req.params.id));
+        const removed = await procurementService.deleteItem(req.params.id);
+        auditService.logAction({
+            req,
+            action: 'DELETE',
+            module: 'PROCUREMENT',
+            recordId: String(req.params.id),
+            recordTitle: `Procurement #${req.params.id}`
+        }).catch(() => {});
+        return sendData(res, removed);
     } catch (error) { return sendError(next, error); }
 });
 

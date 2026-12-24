@@ -112,6 +112,31 @@ class EmployeeService {
         }
         role_id = cleanInt(role_id || roleId);
 
+        if (email && String(email).trim() !== '') {
+            const cleanEmail = String(email).trim().toLowerCase();
+            const emailDup = await db.query(
+                "SELECT employee_id FROM employees WHERE LOWER(email) = LOWER($1) AND COALESCE(employment_status, '') <> 'TERMINATED' LIMIT 1",
+                [cleanEmail]
+            );
+            if (emailDup.rows.length > 0) {
+                const err = new Error(`An employee record with email "${cleanEmail}" already exists`);
+                err.status = 409;
+                throw err;
+            }
+        }
+        if (mobile && String(mobile).replace(/\D/g, '').length >= 10) {
+            const mob10 = String(mobile).replace(/\D/g, '').slice(-10);
+            const mobDup = await db.query(
+                "SELECT employee_id FROM employees WHERE RIGHT(REGEXP_REPLACE(COALESCE(mobile, ''), '[^0-9]', '', 'g'), 10) = $1 AND COALESCE(employment_status, '') <> 'TERMINATED' LIMIT 1",
+                [mob10]
+            );
+            if (mobDup.rows.length > 0) {
+                const err = new Error(`An employee record with mobile ending in ${mob10} already exists`);
+                err.status = 409;
+                throw err;
+            }
+        }
+
         if (!employee_code || String(employee_code).trim() === '') {
             const seqRes = await db.query(`
                 SELECT COALESCE(

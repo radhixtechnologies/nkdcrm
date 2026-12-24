@@ -245,7 +245,7 @@ class AuditService {
         const todayQuery = `
             SELECT COUNT(*) AS today_count 
             FROM audit_logs 
-            WHERE created_at >= CURRENT_DATE
+            WHERE (created_at AT TIME ZONE 'Asia/Kolkata')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
         `;
         const actionBreakdownQuery = `
             SELECT action, COUNT(*) AS count 

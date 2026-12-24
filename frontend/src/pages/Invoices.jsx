@@ -18,7 +18,8 @@ import InvoiceDocumentPreviewModal from '../components/common/InvoiceDocumentPre
 import DonutChart from '../components/charts/DonutChart';
 import { CashflowSplitDiagram, HorizontalBarChart } from '../components/charts/OperationalDiagrams';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
-import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid } from '../components/ui/SaaSPrimitives';
+import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid, EmptyState } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const getIstOffsetDate = (days) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
@@ -93,6 +94,7 @@ const defaultInvoiceForm = () => {
 };
 
 const Invoices = () => {
+    const confirm = useConfirm();
     const { hasPermission } = useAuth();
     const canCreate = hasPermission('INVOICES', 'can_create');
     const canUpdate = hasPermission('INVOICES', 'can_update');
@@ -345,15 +347,14 @@ const Invoices = () => {
 
             if (editingInvoice) {
                 await invoiceService.updateInvoice(editingInvoice.invoice_id, payload);
-                toast.success(`Invoice ${payload.invoice_number || editingInvoice.invoice_number} updated!`);
             } else {
                 await invoiceService.createInvoice(payload);
-                toast.success('Invoice generated successfully!');
             }
+            await loadData();
             setShowInvoiceModal(false);
             setEditingInvoice(null);
             setInvoiceForm(defaultInvoiceForm());
-            loadData();
+            toast.success(editingInvoice ? `Invoice ${payload.invoice_number || editingInvoice.invoice_number} updated!` : 'Invoice generated successfully!');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to save invoice'), { id: 'invoice-save-err' });
         } finally {
@@ -362,11 +363,17 @@ const Invoices = () => {
     };
 
     const handleDeleteInvoice = async (inv) => {
-        if (!window.confirm(`Delete invoice ${inv.invoice_number}?`)) return;
+        const ok = await confirm({
+            title: 'Delete Client Invoice?',
+            message: `Are you sure you want to delete invoice ${inv.invoice_number}?`,
+            confirmText: 'Delete Invoice',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await invoiceService.deleteInvoice(inv.invoice_id);
+            await loadData();
             toast.success(`Invoice ${inv.invoice_number} deleted`);
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete invoice'));
         }
@@ -394,10 +401,10 @@ const Invoices = () => {
                 payment_mode: paymentMode,
                 notes: paymentNotes
             });
+            await loadData();
             toast.success(`Bank payment recorded for ${selectedInvoice.invoice_number}`);
             setShowPaymentModal(false);
             setSelectedInvoice(null);
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to record invoice payment'));
         }
@@ -555,7 +562,7 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Billed (Gross)</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-slate-900 group-hover:text-primary-700 transition-colors tabular-nums truncate">
-                                <AnimatedNumber value={stats.total_invoiced || 0} format="currency" />
+                                <AnimatedNumber value={stats.total_invoiced || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-blue-50 text-blue-600 group-hover:scale-110 transition-transform shrink-0">
@@ -563,7 +570,7 @@ const Invoices = () => {
                         </div>
                     </div>
                     <p className="mt-3 text-[11px] text-slate-500 tabular-nums truncate">
-                        Basic: {formatINR(stats.total_basic)} | GST: {formatINR(stats.total_gst)}
+                        {loading ? 'Loading invoice totals...' : `Basic: ${formatINR(stats.total_basic)} | GST: ${formatINR(stats.total_gst)}`}
                     </p>
                 </div>
 
@@ -572,14 +579,14 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Received in Bank</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-emerald-600 group-hover:text-emerald-700 transition-colors tabular-nums truncate">
-                                <AnimatedNumber value={stats.total_received || 0} format="currency" />
+                                <AnimatedNumber value={stats.total_received || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-emerald-50 text-emerald-600 group-hover:scale-110 transition-transform shrink-0">
                             <CheckCircle size={20} />
                         </div>
                     </div>
-                    <p className="mt-3 text-[11px] text-slate-500 tabular-nums">{stats.paid_count || 0} Invoices 100% Realized</p>
+                    <p className="mt-3 text-[11px] text-slate-500 tabular-nums">{loading ? 'Loading...' : `${stats.paid_count || 0} Invoices 100% Realized`}</p>
                 </div>
 
                 <div className="enterprise-card card-glow-border animate-stagger-3 p-5 group cursor-default">
@@ -587,7 +594,7 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Client TDS (194C)</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-indigo-600 group-hover:text-indigo-700 transition-colors tabular-nums truncate">
-                                <AnimatedNumber value={stats.total_tds || 0} format="currency" />
+                                <AnimatedNumber value={stats.total_tds || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform shrink-0">
@@ -602,14 +609,14 @@ const Invoices = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Pending Collections</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-amber-600 group-hover:text-amber-700 transition-colors tabular-nums truncate">
-                                <AnimatedNumber value={stats.pending_amount || 0} format="currency" />
+                                <AnimatedNumber value={stats.pending_amount || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="rounded-xl p-2.5 bg-amber-50 text-amber-600 group-hover:scale-110 transition-transform shrink-0">
                             <Clock size={20} />
                         </div>
                     </div>
-                    <p className="mt-3 text-[11px] text-slate-500 tabular-nums truncate">Retention Held: {formatINR(stats.total_retention)}</p>
+                    <p className="mt-3 text-[11px] text-slate-500 tabular-nums truncate">{loading ? 'Loading...' : `Retention Held: ${formatINR(stats.total_retention)}`}</p>
                 </div>
             </div>
 
@@ -745,12 +752,34 @@ const Invoices = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {loading ? (
+                                    {loading && invoices.length === 0 ? (
                                         <SkeletonTableRows rows={6} columns={15} />
                                     ) : filteredInvoices.length === 0 ? (
                                         <tr>
-                                            <td colSpan="15" className="py-8 text-center text-slate-400">
-                                                No bills recorded. {canCreate ? 'Click "+ New Bill Entry" to record a bill.' : ''}
+                                            <td colSpan="15" className="p-4">
+                                                <EmptyState
+                                                    icon={Receipt}
+                                                    title="No Sales Bills Found"
+                                                    description="Record a new client RA bill or import billing sheets from Excel/PDF."
+                                                    action={canCreate ? (
+                                                        <div className="flex items-center gap-2 flex-wrap justify-center">
+                                                            <button
+                                                                type="button"
+                                                                onClick={openCreateInvoiceModal}
+                                                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                                                            >
+                                                                <Plus size={14} /> New Bill Entry
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setShowBillsImportModal(true)}
+                                                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                                                            >
+                                                                <Upload size={14} /> Import Excel
+                                                            </button>
+                                                        </div>
+                                                    ) : null}
+                                                />
                                             </td>
                                         </tr>
                                     ) : (

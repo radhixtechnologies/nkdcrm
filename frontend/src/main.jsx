@@ -20,7 +20,7 @@ createRoot(document.getElementById('root')).render(
           gutter={10}
           containerStyle={{ top: 18, right: 18 }}
           toastOptions={{
-            duration: 3800,
+            duration: 4000,
             className: 'crm-toast',
             style: {
               background: 'rgba(255, 255, 255, 0.96)',

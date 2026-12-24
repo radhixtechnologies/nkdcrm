@@ -186,6 +186,13 @@ app.get('/api/download/apk', serveApkHandler);
 app.get('/download/apk', serveApkHandler);
 app.get('/NKD-CRM.apk', serveApkHandler);
 
+app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api', auditRecycleRoutes);

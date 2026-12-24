@@ -410,11 +410,16 @@ class DprService {
         });
 
         const isApprover = user ? await checkUserPermission(user, 'DPR', 'can_approve') : false;
-        const submitPendingFlag = Boolean(data.submit_for_approval);
-        const approvalStatus = (isApprover && !submitPendingFlag) ? 'APPROVED' : 'PENDING_APPROVAL';
+        const autoApproveFlag = Boolean(data.auto_approve);
+        const approvalStatus = (isApprover && autoApproveFlag) ? 'APPROVED' : 'PENDING_APPROVAL';
         const actorUserId = cleanInt(user?.userId ?? userId);
 
         const siteId = cleanInt(data.site_id);
+        let resolvedClientName = data.client_name && String(data.client_name).trim();
+        if (!resolvedClientName && siteId) {
+            const siteRes = await pool.query('SELECT principal_employer_name FROM sites WHERE site_id = $1 LIMIT 1', [siteId]).catch(() => ({ rows: [] }));
+            resolvedClientName = String(siteRes.rows[0]?.principal_employer_name || '').trim();
+        }
         let reportNo = data.report_no && String(data.report_no).trim() !== ''
             ? String(data.report_no).trim()
             : await this.generateNextReportNo(siteId);
@@ -455,7 +460,7 @@ class DprService {
             reportNo,
             siteId,
             finalReportDate,
-            (data.client_name && String(data.client_name).trim()) || 'LUMINA',
+            resolvedClientName || '',
             (data.contractor_name && String(data.contractor_name).trim()) || 'NKD POWER SOLUTIONS PVT LTD',
             data.po_number || '',
             poValue,
@@ -1447,25 +1452,56 @@ class DprService {
             return photoBufferMap.get(photoUrl) || null;
         };
 
-        const tryEmbedImage = (photoUrl, x, y, maxW, maxH) => {
-            if (!photoUrl || typeof photoUrl !== 'string') return false;
+        const normalizePhotoItem = (item) => {
+            if (!item) return null;
+            if (typeof item === 'string') {
+                return { url: item, caption: '', fitMode: 'cover', zoom: 1, panX: 50, panY: 50, rotation: 0 };
+            }
+            const rawFit = String(item.fitMode || 'cover').toLowerCase();
+            const fitMode = rawFit === 'contain' ? 'contain' : 'cover';
+            const zoomNum = parseFloat(item.zoom);
+            const zoom = Number.isFinite(zoomNum) ? Math.min(3, Math.max(1, zoomNum)) : 1;
+            const pxNum = parseFloat(item.panX);
+            const pyNum = parseFloat(item.panY);
+            const panX = Number.isFinite(pxNum) ? Math.min(100, Math.max(0, pxNum)) : 50;
+            const panY = Number.isFinite(pyNum) ? Math.min(100, Math.max(0, pyNum)) : 50;
+            const rotRaw = parseInt(item.rotation, 10) || 0;
+            const rotNorm = ((rotRaw % 360) + 360) % 360;
+            const rotation = [0, 90, 180, 270].includes(rotNorm) ? rotNorm : 0;
+            return {
+                url: item.url || item.path || null,
+                caption: item.caption || '',
+                fitMode,
+                zoom,
+                panX,
+                panY,
+                rotation
+            };
+        };
+
+        const tryEmbedImage = (photoItem, x, y, maxW, maxH) => {
+            const norm = normalizePhotoItem(photoItem);
+            if (!norm?.url || typeof norm.url !== 'string') return false;
             try {
-                const imgSource = resolveImageSource(photoUrl);
+                const imgSource = resolveImageSource(norm.url);
                 if (!imgSource) return false;
 
-                // Subtle neutral viewport matte + clipped bounds so images never distort or overflow borders
+                // Subtle neutral viewport matte + clipped bounds so zoomed/cropped images never overflow borders
                 doc.save();
                 doc.rect(x, y, maxW, maxH).fill('#f8fafc');
                 doc.rect(x, y, maxW, maxH).clip();
 
                 const imgObj = doc.openImage(imgSource);
                 if (imgObj && imgObj.width > 0 && imgObj.height > 0) {
-                    const scale = Math.min(maxW / imgObj.width, maxH / imgObj.height);
-                    const drawW = imgObj.width * scale;
-                    const drawH = imgObj.height * scale;
-                    const drawX = x + (maxW - drawW) / 2;
-                    const drawY = y + (maxH - drawH) / 2;
-                    doc.image(imgObj, drawX, drawY, { width: drawW, height: drawH });
+                    const placement = this.computePhotoPlacement(imgObj.width, imgObj.height, maxW, maxH, norm);
+                    doc.translate(x + placement.cx, y + placement.cy);
+                    if (placement.rotation) {
+                        doc.rotate(placement.rotation);
+                    }
+                    doc.image(imgObj, -placement.rawDrawW / 2, -placement.rawDrawH / 2, {
+                        width: placement.rawDrawW,
+                        height: placement.rawDrawH
+                    });
                 } else {
                     doc.image(imgSource, x, y, {
                         fit: [maxW, maxH],
@@ -1485,10 +1521,7 @@ class DprService {
 
         const getPhotoItem = (idx) => {
             if (!Array.isArray(dpr.photos)) return null;
-            const item = dpr.photos[idx];
-            if (!item) return null;
-            if (typeof item === 'string') return { url: item, caption: '' };
-            return { url: item.url || item.path || null, caption: item.caption || '' };
+            return normalizePhotoItem(dpr.photos[idx]);
         };
 
         const renderPhotoSlot = ({ x, y, w, h, photoIdx, badgeLabel, badgeBorder, badgeText, placeholderLabel }) => {
@@ -1498,7 +1531,7 @@ class DprService {
             const imgW = w - imgPad * 2;
             const imgH = Math.max(h - footerH - imgPad * 2, 24);
             const item = getPhotoItem(photoIdx);
-            const drawn = item?.url ? tryEmbedImage(item.url, x + imgPad, y + imgPad, imgW, imgH) : false;
+            const drawn = item?.url ? tryEmbedImage(item, x + imgPad, y + imgPad, imgW, imgH) : false;
 
             if (!drawn) {
                 doc.fillColor('#64748b').font('Helvetica').fontSize(9)
@@ -2494,6 +2527,47 @@ class DprService {
         const sql = `UPDATE sites SET ${fields.join(', ')} WHERE site_id = $${pIdx} RETURNING site_id, site_code, site_name, google_sheet_url, excel_grid`;
         const res = await pool.query(sql, params);
         return res.rows[0];
+    }
+
+    computePhotoPlacement(imgW, imgH, maxW, maxH, adjust = {}) {
+        const rawFit = String(adjust?.fitMode || 'cover').toLowerCase();
+        const fitMode = rawFit === 'contain' ? 'contain' : 'cover';
+        const zoomNum = parseFloat(adjust?.zoom);
+        const zoom = Number.isFinite(zoomNum) ? Math.min(3, Math.max(1, zoomNum)) : 1;
+        const pxNum = parseFloat(adjust?.panX);
+        const pyNum = parseFloat(adjust?.panY);
+        const panX = Number.isFinite(pxNum) ? Math.min(100, Math.max(0, pxNum)) : 50;
+        const panY = Number.isFinite(pyNum) ? Math.min(100, Math.max(0, pyNum)) : 50;
+        const rotRaw = parseInt(adjust?.rotation, 10) || 0;
+        const rotNorm = ((rotRaw % 360) + 360) % 360;
+        const rotation = [0, 90, 180, 270].includes(rotNorm) ? rotNorm : 0;
+
+        const swap = rotation === 90 || rotation === 270;
+        const effW = swap ? imgH : imgW;
+        const effH = swap ? imgW : imgH;
+
+        const baseScale = fitMode === 'contain'
+            ? Math.min(maxW / effW, maxH / effH)
+            : Math.max(maxW / effW, maxH / effH);
+        const scale = baseScale * zoom;
+
+        const effDrawW = effW * scale;
+        const effDrawH = effH * scale;
+        const rawDrawW = imgW * scale;
+        const rawDrawH = imgH * scale;
+
+        const drawX = (maxW - effDrawW) * (panX / 100);
+        const drawY = (maxH - effDrawH) * (panY / 100);
+
+        return {
+            cx: drawX + effDrawW / 2,
+            cy: drawY + effDrawH / 2,
+            rawDrawW,
+            rawDrawH,
+            effDrawW,
+            effDrawH,
+            rotation
+        };
     }
 }
 

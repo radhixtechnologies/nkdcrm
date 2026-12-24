@@ -1,8 +1,9 @@
-import { preferences } from './Preferences';
+import { readAppearancePreferences } from '../../utils/appearance';
 import MobileTools from './MobileTools';
 import { soundEnabled, saveSound, playClick } from '../../utils/navigationSound';
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { MotionConfig, motion as Motion } from 'framer-motion';
 import Sidebar from './Sidebar';
 import Header from './Header';
@@ -13,31 +14,91 @@ import GlobalSearchModal from '../search/GlobalSearchModal';
 const MainLayout = () => {
     const location = useLocation();
     const mainScrollRef = useRef(null);
+    const shellRef = useRef(null);
+    const [headerScrolled, setHeaderScrolled] = useState(false);
+
     useEffect(() => {
         const root = mainScrollRef.current;
+        if (!root) return undefined;
         const media = matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
         let frame = 0;
+        const resetTilt = (card) => {
+            if (!card) return;
+            card.style.removeProperty('--tilt-x');
+            card.style.removeProperty('--tilt-y');
+        };
         function shine(e) {
-            if (!media.matches || document.documentElement.dataset.motion==='off') return;
-            const card=e.target.closest('.metric-card,.pulse-card,.saas-hero-banner,.enterprise-card');
-            if(!card || frame) return;
-            frame=requestAnimationFrame(()=>{
-                frame=0;
-                const bounds=card.getBoundingClientRect();
-                card.style.setProperty('--spot-x', (e.clientX-bounds.left)+'px');
-                card.style.setProperty('--spot-y', (e.clientY-bounds.top)+'px');
+            if (!media.matches || document.documentElement.dataset.motion === 'off') return;
+            const card = e.target.closest('.metric-card,.pulse-card,.saas-hero-banner,.enterprise-card,.card-glow-border');
+            if (!card || frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                const bounds = card.getBoundingClientRect();
+                const rx = e.clientX - bounds.left;
+                const ry = e.clientY - bounds.top;
+                card.style.setProperty('--spot-x', `${rx}px`);
+                card.style.setProperty('--spot-y', `${ry}px`);
+
+                // Apply gentle 3D tilt only on compact KPI/metric cards, never large table wrappers
+                if (bounds.height <= 380 && bounds.width > 0 && !card.hasAttribute('data-no-tilt')) {
+                    const normX = (rx / bounds.width - 0.5) * 2;
+                    const normY = (ry / bounds.height - 0.5) * 2;
+                    card.style.setProperty('--tilt-x', `${(-normY * 2.2).toFixed(2)}deg`);
+                    card.style.setProperty('--tilt-y', `${(normX * 2.2).toFixed(2)}deg`);
+                } else {
+                    resetTilt(card);
+                }
             });
         }
-        root.addEventListener('pointermove', shine, {passive:true});
-        return ()=>{ cancelAnimationFrame(frame); root.removeEventListener('pointermove',shine); };
+        function leave(e) {
+            const card = e.target.closest('.metric-card,.pulse-card,.saas-hero-banner,.enterprise-card,.card-glow-border');
+            if (!card) return;
+            if (!e.relatedTarget || !card.contains(e.relatedTarget)) {
+                resetTilt(card);
+            }
+        }
+        root.addEventListener('pointermove', shine, { passive: true });
+        root.addEventListener('pointerout', leave, { passive: true });
+        return () => {
+            cancelAnimationFrame(frame);
+            root.removeEventListener('pointermove', shine);
+            root.removeEventListener('pointerout', leave);
+        };
     }, []);
+
+    useEffect(() => {
+        const root = mainScrollRef.current;
+        const shell = shellRef.current;
+        if (!root || !shell) return undefined;
+        let scrollFrame = 0;
+        const syncScroll = () => {
+            scrollFrame = 0;
+            const maxScroll = Math.max(1, root.scrollHeight - root.clientHeight);
+            const pct = root.scrollHeight <= root.clientHeight + 4
+                ? 0
+                : Math.min(100, Math.max(0, (root.scrollTop / maxScroll) * 100));
+            shell.style.setProperty('--scroll-progress', `${pct.toFixed(1)}%`);
+            setHeaderScrolled(root.scrollTop > 10);
+        };
+        const onScroll = () => {
+            if (!scrollFrame) scrollFrame = requestAnimationFrame(syncScroll);
+        };
+        syncScroll();
+        root.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll, { passive: true });
+        return () => {
+            cancelAnimationFrame(scrollFrame);
+            root.removeEventListener('scroll', onScroll);
+            window.removeEventListener('resize', onScroll);
+        };
+    }, [location.pathname]);
     const [sidebarOpen, setSidebarOpen] = useState(() => (
         typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
     ));
     const [soundOn, setSoundOn] = useState(soundEnabled);
 
     const onNavClick = (event) => {
-        if (preferences().haptic && event.target.closest('a,button') && navigator.vibrate) {
+        if (readAppearancePreferences().haptic && event.target.closest('a,button') && navigator.vibrate) {
             try { navigator.vibrate(9); } catch { /* Unsupported device */ }
         }
         if (!soundOn || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -51,6 +112,7 @@ const MainLayout = () => {
 
     useEffect(() => {
         setMobileOpen(false);
+        toast.dismiss();
         if (mainScrollRef.current) {
             mainScrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
         }
@@ -78,7 +140,7 @@ const MainLayout = () => {
 
     return (
         <MotionConfig reducedMotion="user">
-            <div onClickCapture={onNavClick} className="crm-shell fixed inset-0 flex h-full w-full overflow-hidden bg-slate-50 text-slate-900 font-sans">
+            <div ref={shellRef} onClickCapture={onNavClick} className="crm-shell fixed inset-0 flex h-full w-full overflow-hidden bg-slate-50 text-slate-900 font-sans">
                 <a className="skip-nav" href="#workspace">Skip to content</a>
                 <Sidebar
                     soundOn={soundOn}
@@ -90,11 +152,13 @@ const MainLayout = () => {
                 />
                 <div className="relative flex-1 flex flex-col h-full min-w-0 overflow-hidden">
                     <Header
+                        scrolled={headerScrolled}
                         toggleMobileSidebar={() => setMobileOpen(!mobileOpen)}
                         onOpenAI={() => setAiOpen(open => !open)}
                         aiOpen={aiOpen}
                         onOpenSearch={() => setSearchOpen(true)}
                     />
+                    <div className="workspace-scroll-bar" aria-hidden="true" />
                     <span key={location.pathname} className="route-accent" aria-hidden="true" />
                     <main id="workspace" tabIndex={-1}
                         ref={mainScrollRef}

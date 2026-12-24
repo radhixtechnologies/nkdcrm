@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useId } from 'react';
+import React, { useEffect, useState, useId, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { X, ChevronDown, Search, Check, UploadCloud, FileText } from 'lucide-react';
 
 /**
  * Reusable Framer Motion modal dialog with Esc handling, backdrop blur,
@@ -93,6 +93,7 @@ export const AnimatedModal = ({
  */
 export const AnimatedNumber = ({
     value,
+    loading = false,
     format = 'integer',
     duration = 550,
     suffix = '',
@@ -102,6 +103,7 @@ export const AnimatedNumber = ({
     const [displayVal, setDisplayVal] = useState(target);
 
     useEffect(() => {
+        if (loading) return undefined;
         const prefersReduced =
             typeof window !== 'undefined' &&
             window.matchMedia &&
@@ -129,7 +131,17 @@ export const AnimatedNumber = ({
 
         rafId = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(rafId);
-    }, [target, duration]);
+    }, [target, duration, loading]);
+
+    if (loading) {
+        return (
+            <span
+                className="inline-block shimmer-skeleton h-[0.95em] w-20 rounded-lg align-middle"
+                aria-busy="true"
+                aria-label="Loading metric"
+            />
+        );
+    }
 
     const rounded = Math.round(displayVal);
     let formatted;
@@ -353,3 +365,295 @@ export const EmptyState = ({ icon: IconComponent, title, description, action }) 
         {action && <div className="mt-4">{action}</div>}
     </Motion.div>
 );
+
+/**
+ * Animated radial SVG ProgressRing for workflow completion and milestone metrics.
+ */
+export const ProgressRing = ({
+    value = 0,
+    size = 42,
+    strokeWidth = 4,
+    color = '#0ea5e9',
+    trackColor = '#e2e8f0',
+    showLabel = true,
+    className = ''
+}) => {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (pct / 100) * circumference;
+
+    return (
+        <div
+            className={`relative inline-flex items-center justify-center shrink-0 group transition-transform duration-200 hover:scale-105 ${className}`}
+            style={{ width: size, height: size }}
+            aria-label={`${pct}% progress`}
+        >
+            <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90 overflow-visible">
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="transparent"
+                    stroke={trackColor}
+                    strokeWidth={strokeWidth}
+                />
+                <Motion.circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="transparent"
+                    stroke={color}
+                    strokeWidth={strokeWidth}
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    initial={{ strokeDashoffset: circumference }}
+                    animate={{ strokeDashoffset: offset }}
+                    transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ filter: `drop-shadow(0 0 4px ${color}40)` }}
+                />
+            </svg>
+            {showLabel && (
+                <span className="absolute text-[9px] font-black text-slate-700 tabular-nums select-none">
+                    {pct}%
+                </span>
+            )}
+        </div>
+    );
+};
+
+/**
+ * Branded dark glassmorphic tooltip with smooth spring reveal.
+ */
+export const AnimatedTooltip = ({ content, children, placement = 'top' }) => {
+    const [open, setOpen] = useState(false);
+
+    if (!content) return children;
+
+    const posClass = placement === 'bottom'
+        ? 'top-full left-1/2 -translate-x-1/2 mt-2'
+        : 'bottom-full left-1/2 -translate-x-1/2 mb-2';
+
+    return (
+        <span
+            className="relative inline-flex"
+            onMouseEnter={() => setOpen(true)}
+            onMouseLeave={() => setOpen(false)}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+        >
+            {children}
+            <AnimatePresence>
+                {open && (
+                    <Motion.span
+                        role="tooltip"
+                        initial={{ opacity: 0, y: placement === 'bottom' ? -4 : 4, scale: 0.95 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: placement === 'bottom' ? -2 : 2, scale: 0.96 }}
+                        transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                        className={`hidden md:inline-flex pointer-events-none fixed-none absolute ${posClass} z-[80] px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[10px] font-bold tracking-wide shadow-xl border border-slate-700/80 backdrop-blur-md whitespace-nowrap`}
+                    >
+                        {content}
+                    </Motion.span>
+                )}
+            </AnimatePresence>
+        </span>
+    );
+};
+
+/**
+ * Searchable dropdown with inline filter input, keyboard Esc close, and validation error state.
+ */
+export const SearchableSelect = ({
+    options = [],
+    value,
+    onChange,
+    placeholder = 'Select an option...',
+    searchPlaceholder = 'Type to search...',
+    disabled = false,
+    error = '',
+    className = ''
+}) => {
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const rootRef = useRef(null);
+    const inputRef = useRef(null);
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const handleOutside = (e) => {
+            if (rootRef.current && !rootRef.current.contains(e.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+    }, [open]);
+
+    useEffect(() => {
+        if (open) {
+            setQuery('');
+            setTimeout(() => inputRef.current?.focus(), 30);
+        }
+    }, [open]);
+
+    const selected = useMemo(
+        () => options.find((opt) => String(opt.value) === String(value)),
+        [options, value]
+    );
+
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        if (!q) return options;
+        return options.filter((opt) =>
+            String(opt.label || '').toLowerCase().includes(q) ||
+            String(opt.sublabel || '').toLowerCase().includes(q)
+        );
+    }, [options, query]);
+
+    return (
+        <div className={`relative ${className}`} ref={rootRef}>
+            <button
+                type="button"
+                disabled={disabled}
+                onClick={() => setOpen((p) => !p)}
+                className={`input-field flex items-center justify-between gap-2 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                    error ? 'input-field-error' : ''
+                }`}
+            >
+                <span className={`truncate ${selected ? 'text-slate-900 font-medium' : 'text-slate-400'}`}>
+                    {selected ? selected.label : placeholder}
+                </span>
+                <ChevronDown size={15} className={`text-slate-400 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+            </button>
+
+            <AnimatePresence>
+                {open && (
+                    <Motion.div
+                        initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                        transition={{ duration: 0.14 }}
+                        className="absolute left-0 right-0 mt-1.5 z-[85] bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden"
+                    >
+                        <div className="p-2 border-b border-slate-100 flex items-center gap-2 bg-slate-50/70">
+                            <Search size={13} className="text-slate-400 shrink-0" />
+                            <input
+                                ref={inputRef}
+                                type="text"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}
+                                placeholder={searchPlaceholder}
+                                className="w-full bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
+                            />
+                        </div>
+                        <div className="max-h-56 overflow-y-auto divide-y divide-slate-50 p-1">
+                            {filtered.length === 0 ? (
+                                <div className="py-5 text-center text-xs text-slate-400">No matches found</div>
+                            ) : (
+                                filtered.map((opt) => {
+                                    const isSel = String(opt.value) === String(value);
+                                    return (
+                                        <button
+                                            key={opt.value}
+                                            type="button"
+                                            onClick={() => {
+                                                onChange(opt.value, opt);
+                                                setOpen(false);
+                                            }}
+                                            className={`w-full px-3 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                                isSel ? 'bg-primary-50 text-primary-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="truncate">{opt.label}</div>
+                                                {opt.sublabel && <div className="text-[10px] text-slate-400 truncate">{opt.sublabel}</div>}
+                                            </div>
+                                            {isSel && <Check size={14} className="text-primary-600 shrink-0" />}
+                                        </button>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </Motion.div>
+                )}
+            </AnimatePresence>
+            {error && <span className="error-msg">{error}</span>}
+        </div>
+    );
+};
+
+/**
+ * Reusable File Upload control with live thumbnail / PDF preview & remove button.
+ */
+export const FileUploadPreview = ({
+    accept = '.pdf,image/*',
+    fileName = '',
+    previewUrl = '',
+    uploading = false,
+    onFileSelect,
+    onClear,
+    label = 'Upload Proof / Document',
+    hint = 'PDF, JPG or PNG',
+    error = ''
+}) => {
+    const isImage = Boolean(previewUrl) && /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(previewUrl + fileName);
+
+    return (
+        <div className="space-y-2">
+            <label className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-4 text-center cursor-pointer transition-colors ${
+                error ? 'border-rose-300 bg-rose-50/40' : 'border-slate-300 bg-slate-50/60 hover:border-primary-400 hover:bg-primary-50/40'
+            }`}>
+                <UploadCloud size={20} className="text-primary-600" />
+                <span className="text-xs font-bold text-slate-700">
+                    {uploading ? 'Uploading file...' : (fileName ? `Replace: ${fileName}` : label)}
+                </span>
+                <span className="text-[10px] text-slate-400">{hint}</span>
+                <input
+                    type="file"
+                    accept={accept}
+                    disabled={uploading}
+                    onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file && onFileSelect) onFileSelect(file);
+                    }}
+                    className="sr-only"
+                />
+            </label>
+
+            {(fileName || previewUrl) && (
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        {isImage ? (
+                            <img src={previewUrl} alt={fileName || 'Preview'} className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                        ) : (
+                            <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                                <FileText size={18} />
+                            </div>
+                        )}
+                        <div className="min-w-0">
+                            <p className="font-bold text-slate-800 truncate">{fileName || 'Uploaded attachment'}</p>
+                            {previewUrl && (
+                                <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-semibold text-primary-600 hover:underline">
+                                    Preview Attachment
+                                </a>
+                            )}
+                        </div>
+                    </div>
+                    {onClear && (
+                        <button
+                            type="button"
+                            onClick={onClear}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                            aria-label="Remove uploaded file"
+                        >
+                            <X size={14} />
+                        </button>
+                    )}
+                </div>
+            )}
+            {error && <span className="error-msg">{error}</span>}
+        </div>
+    );
+};

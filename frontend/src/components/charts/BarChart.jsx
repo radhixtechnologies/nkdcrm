@@ -24,12 +24,23 @@ const BarChart = ({ data = [], height = 240, labelKey = 'label', valueKey = 'val
 
     const values = data.map(d => Number(d[valueKey]) || 0);
     const maxVal = Math.max(...values, 5);
+    const totalBarSum = values.reduce((s, v) => s + v, 0);
 
     const barGroupWidth = graphWidth / data.length;
     const barWidth = Math.min(Math.max(barGroupWidth * 0.55, 14), 42);
 
     return (
-        <div className="relative w-full overflow-hidden select-none">
+        <div className="relative w-full overflow-hidden select-none space-y-2">
+            {/* Interactive Chart Legend Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
+                <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: barColor }} />
+                    <span>Assigned Headcount ({data.length} Sites)</span>
+                </div>
+                <div className="font-mono tabular-nums">
+                    Total: <strong className="text-slate-800">{totalBarSum}</strong>
+                </div>
+            </div>
             <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
                 <defs>
                     <linearGradient id={barGradId} x1="0" y1="0" x2="0" y2="1">

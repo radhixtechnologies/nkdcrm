@@ -215,6 +215,9 @@
   .input-field {
     @apply w-full min-w-0 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none transition-all duration-200 focus:border-primary-500 focus:ring-3 focus:ring-primary-100 focus:shadow-[0_0_0_3px_rgba(14,165,233,0.12)] bg-white hover:border-slate-400;
   }
+  .input-field-error {
+    @apply border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-100;
+  }
   .error-msg {
     @apply text-xs text-rose-500 font-medium mt-1 block;
   }
@@ -777,6 +780,184 @@ main::-webkit-scrollbar-thumb:hover {
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(226, 232, 240, 0.9);
 }
 
+/* ============================================================ */
+/* Advanced Executive Micro-Interactions, Scroll Bar & 3D Tilt  */
+/* ============================================================ */
+@media screen {
+  @keyframes toastSlideIn {
+    from {
+      opacity: 0;
+      transform: translate3d(18px, -6px, 0) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .crm-toast {
+    animation: toastSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .crm-shell main table thead {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+  .workspace-scroll-bar {
+    position: relative;
+    height: 2px;
+    width: 100%;
+    background: transparent;
+    overflow: hidden;
+    flex-shrink: 0;
+    z-index: 29;
+  }
+
+  .workspace-scroll-bar::after {
+    content: '';
+    display: block;
+    height: 100%;
+    width: var(--scroll-progress, 0%);
+    background: linear-gradient(90deg, #0ea5e9 0%, #6366f1 50%, #10b981 100%);
+    box-shadow: 0 0 8px rgba(14, 165, 233, 0.55);
+    transition: width 0.08s linear;
+  }
+
+  .crm-header.header-scrolled {
+    box-shadow: 0 10px 30px -16px rgba(15, 23, 42, 0.16), 0 1px 0 rgba(203, 213, 225, 0.85) !important;
+  }
+
+  @keyframes routeSweep {
+    0% {
+      opacity: 0.95;
+      transform: translateX(-60%) scaleX(0.35);
+    }
+    55% {
+      opacity: 1;
+      transform: translateX(0%) scaleX(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(65%) scaleX(0.35);
+    }
+  }
+
+  .route-accent {
+    animation: routeSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .celebration-burst {
+    position: fixed;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .celebration-particle {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 9999px;
+    transform: translate(-50%, -50%);
+    animation: celebrationBurst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  @keyframes celebrationBurst {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(0.4);
+    }
+    65% {
+      opacity: 0.95;
+      transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.15);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(calc(-50% + var(--dx, 0px) * 1.15), calc(-50% + var(--dy, 0px) + 12px)) scale(0.2);
+    }
+  }
+
+  [data-theme="dark"] .shimmer-skeleton {
+    background: linear-gradient(90deg, #162a3d 25%, #23405c 50%, #162a3d 75%);
+    background-size: 200% 100%;
+  }
+
+  [data-theme="dark"] [role="tablist"] {
+    background: rgba(14, 27, 43, 0.92) !important;
+    border-color: #2a4054 !important;
+  }
+
+  [data-theme="dark"] [role="tablist"] [role="tab"] > span:first-child:not(.relative) {
+    background: #1b3650 !important;
+    border-color: #365978 !important;
+  }
+
+  [data-theme="dark"] .crm-header.header-scrolled {
+    box-shadow: 0 12px 32px -12px rgba(2, 6, 23, 0.72) !important;
+  }
+}
+
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) :is(.metric-card, .pulse-card, .card-glow-border):not([data-no-tilt]) {
+    transform-style: preserve-3d;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.24s ease;
+  }
+
+  :root:not([data-motion="off"]) :is(.metric-card, .pulse-card, .card-glow-border):not([data-no-tilt]):hover {
+    transform: perspective(1050px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-3px);
+  }
+
+  :root:not([data-motion="off"]) .table-row-luxury td:last-child :is(button, a) {
+    opacity: 0.78;
+    transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease;
+  }
+
+  :root:not([data-motion="off"]) .table-row-luxury:hover td:last-child :is(button, a),
+  :root:not([data-motion="off"]) .table-row-luxury:focus-within td:last-child :is(button, a) {
+    opacity: 1;
+  }
+
+  :root:not([data-motion="off"]) .table-row-luxury:hover td:last-child :is(button, a):hover {
+    transform: translateY(-1px) scale(1.07);
+  }
+
+  /* Frosted Dark Tooltip for any element carrying data-tip */
+  [data-tip] {
+    position: relative;
+  }
+
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 7px);
+    transform: translate(-50%, 4px) scale(0.95);
+    padding: 4px 9px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.95);
+    color: #f8fafc;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow: 0 10px 22px -6px rgba(2, 6, 23, 0.45);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    z-index: 90;
+    transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-slide-up,
@@ -796,7 +977,9 @@ main::-webkit-scrollbar-thumb:hover {
   .sidebar-click-ripple,
   .sidebar-click-sheen,
   .sidebar-clicked,
-  .sidebar-clicked .sidebar-icon-box {
+  .sidebar-clicked .sidebar-icon-box,
+  .celebration-particle,
+  .route-accent {
     animation: none !important;
   }
 

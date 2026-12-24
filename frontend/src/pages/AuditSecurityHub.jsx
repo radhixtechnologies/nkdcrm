@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { motion as Motion } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
 import {
     ShieldCheck, RotateCcw, Trash2, Search, Filter, RefreshCw,
@@ -13,6 +14,8 @@ import { useAuth } from '../context/AuthContext';
 import { getDeviceDataFromLog } from '../utils/deviceHelper';
 import ModalPortal from '../components/common/ModalPortal';
 import DatabaseBackupModal from '../components/ui/DatabaseBackupModal';
+import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const ACTION_COLORS = {
     CREATE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -90,6 +93,7 @@ const AuditSecurityHub = () => {
     const [selectedAction, setSelectedAction] = useState('ALL');
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedPayloadLog, setSelectedPayloadLog] = useState(null);
+    const auditReqSeqRef = useRef(0);
 
     // Recycle Bin State
     const [binItems, setBinItems] = useState([]);
@@ -104,6 +108,7 @@ const AuditSecurityHub = () => {
 
     // Load Audit Logs
     const loadAuditLogs = useCallback(async () => {
+        const reqId = ++auditReqSeqRef.current;
         setAuditLoading(true);
         try {
             const res = await auditRecycleService.getAuditLogs({
@@ -113,14 +118,18 @@ const AuditSecurityHub = () => {
                 action: selectedAction,
                 search: searchTerm
             });
+            if (reqId !== auditReqSeqRef.current) return;
             if (res.data?.success) {
                 setAuditLogs(res.data.data || []);
                 setAuditPagination(res.data.pagination || { total: 0, totalPages: 1 });
             }
         } catch (err) {
+            if (reqId !== auditReqSeqRef.current) return;
             toast.error(extractApiError(err, 'Failed to load audit logs'));
         } finally {
-            setAuditLoading(false);
+            if (reqId === auditReqSeqRef.current) {
+                setAuditLoading(false);
+            }
         }
     }, [auditPage, selectedModule, selectedAction, searchTerm]);
 
@@ -181,9 +190,16 @@ const AuditSecurityHub = () => {
         }
     }, [activeTab, loadRecycleBin, loadBinStats]);
 
+    const confirm = useConfirm();
     // 1-Click Restore Action
     const handleRestoreItem = async (item) => {
-        if (!window.confirm(`Restore "${item.record_title}" back to active status?`)) return;
+        const ok = await confirm({
+            title: 'Restore Deleted Record?',
+            message: `Restore "${item.record_title}" back to active status?`,
+            confirmText: 'Restore Record',
+            tone: 'primary'
+        });
+        if (!ok) return;
         setActionInProgress(prev => ({ ...prev, [item.bin_id]: true }));
         try {
             const res = await auditRecycleService.restoreItem(item.bin_id);
@@ -203,7 +219,13 @@ const AuditSecurityHub = () => {
 
     // Permanent Delete Action (Super Admin Only)
     const handlePermanentDelete = async (item) => {
-        if (!window.confirm(`⚠️ WARNING: Permanently delete "${item.record_title}"? This CANNOT be undone!`)) return;
+        const ok = await confirm({
+            title: 'Permanently Erase Record?',
+            message: `Permanently delete "${item.record_title}"? This action cannot be undone.`,
+            confirmText: 'Erase Permanently',
+            tone: 'danger'
+        });
+        if (!ok) return;
         setActionInProgress(prev => ({ ...prev, [item.bin_id]: true }));
         try {
             const res = await auditRecycleService.permanentDeleteItem(item.bin_id);
@@ -245,11 +267,11 @@ const AuditSecurityHub = () => {
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
                         <div className="grid grid-cols-2 sm:flex items-center gap-3">
                             <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
-                                <div className="text-xl sm:text-2xl font-black text-white tabular-nums">{auditStats.todayCount ?? 0}</div>
+                                <div className="text-xl sm:text-2xl font-black text-white tabular-nums"><AnimatedNumber value={auditStats.todayCount ?? 0} loading={auditLoading} /></div>
                                 <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">Today&apos;s Actions</div>
                             </div>
                             <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15 text-center sm:min-w-[120px]">
-                                <div className="text-xl sm:text-2xl font-black text-rose-400 tabular-nums">{binStats.activeTrashCount ?? 0}</div>
+                                <div className="text-xl sm:text-2xl font-black text-rose-400 tabular-nums"><AnimatedNumber value={binStats.activeTrashCount ?? 0} loading={binLoading} /></div>
                                 <div className="text-[11px] font-medium text-slate-300 uppercase tracking-wider">In Recycle Bin</div>
                             </div>
                         </div>
@@ -266,46 +288,43 @@ const AuditSecurityHub = () => {
                     </div>
                 </div>
 
-                {/* Navigation Tabs */}
+                {/* Navigation Tabs with Spring Active Pill */}
                 <div className="relative z-10 flex items-center gap-2 mt-6 pt-4 border-t border-white/10 flex-wrap">
-                    <button
-                        onClick={() => setActiveTab('audit')}
-                        className={`action-btn-pop inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            activeTab === 'audit'
-                                ? 'bg-white text-slate-900 shadow-md'
-                                : 'text-slate-300 hover:bg-white/10'
-                        }`}
-                    >
-                        <Activity size={15} />
-                        <span>Live Activity Trail (Audit Logs)</span>
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('recycle')}
-                        className={`action-btn-pop inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            activeTab === 'recycle'
-                                ? 'bg-white text-slate-900 shadow-md'
-                                : 'text-slate-300 hover:bg-white/10'
-                        }`}
-                    >
-                        <RotateCcw size={15} />
-                        <span>Recycle Bin &amp; 1-Click Restore</span>
-                        {(binStats.activeTrashCount > 0) && (
-                            <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-black tabular-nums">
-                                {binStats.activeTrashCount}
-                            </span>
-                        )}
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('policies')}
-                        className={`action-btn-pop inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            activeTab === 'policies'
-                                ? 'bg-white text-slate-900 shadow-md'
-                                : 'text-slate-300 hover:bg-white/10'
-                        }`}
-                    >
-                        <Lock size={15} />
-                        <span>Governance &amp; Security Checklist</span>
-                    </button>
+                    {[
+                        { id: 'audit', label: 'Live Activity Trail (Audit Logs)', icon: Activity },
+                        { id: 'recycle', label: 'Recycle Bin & 1-Click Restore', icon: RotateCcw, badge: binStats.activeTrashCount > 0 ? binStats.activeTrashCount : null },
+                        { id: 'policies', label: 'Governance & Security Checklist', icon: Lock }
+                    ].map((tab) => {
+                        const isActive = activeTab === tab.id;
+                        const TabIcon = tab.icon;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`relative action-btn-pop inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                    isActive ? 'text-slate-900' : 'text-slate-300 hover:text-white hover:bg-white/10'
+                                }`}
+                            >
+                                {isActive && (
+                                    <Motion.span
+                                        layoutId="audit-hero-tab"
+                                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                                        className="absolute inset-0 rounded-xl bg-white shadow-md"
+                                    />
+                                )}
+                                <span className="relative z-10 inline-flex items-center gap-2">
+                                    <TabIcon size={15} />
+                                    <span>{tab.label}</span>
+                                    {tab.badge && (
+                                        <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-black tabular-nums">
+                                            {tab.badge}
+                                        </span>
+                                    )}
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
 
@@ -321,7 +340,7 @@ const AuditSecurityHub = () => {
                                     type="text"
                                     placeholder="Search by user, email, record title, or code..."
                                     value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    onChange={(e) => { setSearchTerm(e.target.value); setAuditPage(1); }}
                                     className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-primary-500 focus:outline-none"
                                 />
                             </div>
@@ -362,15 +381,15 @@ const AuditSecurityHub = () => {
                     <div className="enterprise-card overflow-hidden">
                         <div className="block md:hidden divide-y divide-slate-100">
                             {auditLoading ? (
-                                <div className="py-10 text-center text-slate-400 text-xs">Loading audit trail...</div>
+                                <div className="p-3 space-y-3"><SkeletonCardGrid count={4} /></div>
                             ) : auditLogs.length === 0 ? (
                                 <div className="py-10 text-center text-slate-400 text-xs">No activity records found matching filters.</div>
                             ) : (
-                                auditLogs.map((log) => {
+                                auditLogs.map((log, idx) => {
                                     const actionClass = ACTION_COLORS[log.action] || ACTION_COLORS.DEFAULT;
                                     const dev = getDeviceDataFromLog(log);
                                     return (
-                                        <div key={log.log_id} className="p-4 space-y-2 text-xs">
+                                        <div key={log.log_id} style={{ '--row-index': idx }} className="p-4 space-y-2 text-xs row-enter">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
                                                     <div className="font-bold text-slate-900 truncate">{log.user_name || 'System'}</div>
@@ -411,12 +430,7 @@ const AuditSecurityHub = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {auditLoading ? (
-                                        <tr>
-                                            <td colSpan="7" className="py-12 text-center text-slate-400">
-                                                <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-primary-500" />
-                                                Loading audit trail...
-                                            </td>
-                                        </tr>
+                                        <SkeletonTableRows rows={6} columns={7} />
                                     ) : auditLogs.length === 0 ? (
                                         <tr>
                                             <td colSpan="7" className="py-12 text-center text-slate-400">
@@ -425,10 +439,10 @@ const AuditSecurityHub = () => {
                                             </td>
                                         </tr>
                                     ) : (
-                                        auditLogs.map((log) => {
+                                        auditLogs.map((log, idx) => {
                                             const actionClass = ACTION_COLORS[log.action] || ACTION_COLORS.DEFAULT;
                                             return (
-                                                <tr key={log.log_id} className="table-row-luxury">
+                                                <tr key={log.log_id} style={{ '--row-index': idx }} className="table-row-luxury row-enter">
                                                     <td className="py-3 px-4">
                                                         <div className="flex items-center gap-2.5">
                                                             <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-primary-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
@@ -593,10 +607,7 @@ const AuditSecurityHub = () => {
                     {/* Recycle Bin Grid / Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {binLoading ? (
-                            <div className="col-span-full py-12 text-center text-slate-400">
-                                <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-primary-500" />
-                                Checking recycle bin...
-                            </div>
+                            <SkeletonCardGrid count={4} />
                         ) : binItems.length === 0 ? (
                             <div className="col-span-full py-16 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
                                 <CheckCircle2 size={36} className="mx-auto mb-2 text-emerald-500" />
@@ -604,8 +615,8 @@ const AuditSecurityHub = () => {
                                 <p className="text-xs text-slate-400 mt-0.5">No deleted items are waiting for restoration.</p>
                             </div>
                         ) : (
-                            binItems.map((item) => (
-                                <div key={item.bin_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between">
+                            binItems.map((item, idx) => (
+                                <div key={item.bin_id} style={{ '--row-index': idx }} className="enterprise-card card-glow-border row-enter p-5 flex flex-col justify-between">
                                     <div>
                                         <div className="flex items-center justify-between gap-2 mb-2">
                                             <span className="font-bold text-[10px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wider">

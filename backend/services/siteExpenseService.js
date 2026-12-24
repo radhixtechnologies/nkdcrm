@@ -140,7 +140,7 @@ const normalizeProofs = (raw) => {
 const getMeta = async (user) => {
     await ensureTable();
     const sitesRes = await db.query(
-        `SELECT site_id, site_name, site_code, location FROM sites WHERE is_active = TRUE ORDER BY site_name ASC`
+        `SELECT site_id, site_name, site_code, city, state FROM sites WHERE is_active = TRUE ORDER BY site_name ASC`
     );
     return {
         sites: sitesRes.rows,

@@ -374,7 +374,7 @@ const Reports = () => {
                                                 </thead>
                                                 <tbody className="divide-y divide-slate-100 bg-white text-slate-700">
                                                     {previewRows.map((r, idx) => (
-                                                        <tr key={idx} className="table-row-luxury">
+                                                        <tr key={idx} className="table-row-luxury row-enter" style={{ '--row-index': idx }}>
                                                             {Object.values(r).map((v, cIdx) => (
                                                                 <td key={cIdx} className="px-4 py-2.5 whitespace-nowrap tabular-nums">
                                                                     {v !== null && v !== undefined ? String(v) : '—'}

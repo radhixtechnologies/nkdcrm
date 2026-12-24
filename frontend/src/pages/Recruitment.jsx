@@ -15,6 +15,8 @@ import aiService from '../services/aiService';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import ModalPortal from '../components/common/ModalPortal';
+import { SkeletonTableRows, ProgressRing } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const getIstOffsetDate = (days) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
@@ -68,6 +70,7 @@ const formatIstDateTime = (d) => {
 };
 
 const Recruitment = () => {
+    const confirm = useConfirm();
     const { hasPermission } = useAuth();
     const canCreate = hasPermission('RECRUITMENT', 'can_create');
     const canUpdate = hasPermission('RECRUITMENT', 'can_update');
@@ -380,8 +383,9 @@ const Recruitment = () => {
         e.preventDefault();
         try {
             await recruitmentService.createRequisition(reqForm);
-            toast.success('Job Requisition created successfully!');
+            await loadData();
             setShowReqModal(false);
+            toast.success('Job Requisition created successfully!');
             setReqForm({
                 title: '',
                 department: 'Operations',
@@ -393,18 +397,23 @@ const Recruitment = () => {
                 employment_type: 'FULL_TIME',
                 job_description: ''
             });
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to create requisition'));
         }
     };
 
     const handleDeleteRequisition = async (req) => {
-        if (!window.confirm(`Delete requisition "${req.title}"?`)) return;
+        const ok = await confirm({
+            title: 'Delete Job Requisition?',
+            message: `Delete requisition "${req.title}"?`,
+            confirmText: 'Delete Requisition',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await recruitmentService.deleteRequisition(req.requisition_id);
+            await loadData();
             toast.success('Requisition deleted');
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete requisition'));
         }
@@ -414,8 +423,9 @@ const Recruitment = () => {
         e.preventDefault();
         try {
             await recruitmentService.createCandidate(candForm);
-            toast.success('Candidate profile registered!');
+            await loadData();
             setShowCandModal(false);
+            toast.success('Candidate profile registered!');
             setCandForm({
                 requisition_id: '',
                 full_name: '',
@@ -426,18 +436,23 @@ const Recruitment = () => {
                 experience_years: '2',
                 resume_url: ''
             });
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to register candidate'));
         }
     };
 
     const handleDeleteCandidate = async (cand) => {
-        if (!window.confirm(`Delete candidate "${cand.full_name}" from pipeline?`)) return;
+        const ok = await confirm({
+            title: 'Remove Candidate?',
+            message: `Delete candidate "${cand.full_name}" from the hiring pipeline?`,
+            confirmText: 'Remove Candidate',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await recruitmentService.deleteCandidate(cand.candidate_id);
+            await loadData();
             toast.success('Candidate removed');
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete candidate'));
         }
@@ -448,10 +463,10 @@ const Recruitment = () => {
         if (!selectedCandidate) return;
         try {
             await recruitmentService.updateCandidateStage(selectedCandidate.candidate_id, interviewForm);
-            toast.success('Candidate stage & interview updated!');
+            await loadData();
             setShowScheduleModal(false);
             setSelectedCandidate(null);
-            loadData();
+            toast.success('Candidate stage & interview updated!');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to update candidate status'));
         }
@@ -461,20 +476,26 @@ const Recruitment = () => {
         e.preventDefault();
         try {
             await recruitmentService.createOffer(offerForm);
-            toast.success('Offer Letter generated and candidate notified!');
+            await loadData();
             setShowOfferModal(false);
-            loadData();
+            toast.success('Offer Letter generated and candidate notified!');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to generate offer letter'));
         }
     };
 
     const handleConvertToEmployee = async (cand) => {
-        if (!window.confirm(`Confirm onboarding ${cand.full_name} as an active employee in NKD CRM Employee Master?`)) return;
+        const ok = await confirm({
+            title: 'Convert Candidate to Employee?',
+            message: `Confirm onboarding ${cand.full_name} as an active employee in NKD CRM Employee Master?`,
+            confirmText: 'Confirm Onboarding',
+            tone: 'primary'
+        });
+        if (!ok) return;
         try {
             const res = await recruitmentService.convertToEmployee(cand.candidate_id);
+            await loadData();
             toast.success(`${cand.full_name} onboarded! Assigned Employee Code: ${res.data?.data?.employee_code}`);
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to onboard candidate'));
         }
@@ -793,10 +814,10 @@ const Recruitment = () => {
                                 No candidates found matching your criteria.
                             </div>
                         ) : (
-                            filteredCandidates.map((cand) => {
+                            filteredCandidates.map((cand, idx) => {
                                 const stageObj = stages.find(s => s.key === cand.current_stage) || { label: cand.current_stage, color: 'bg-slate-100 text-slate-600' };
                                 return (
-                                    <div key={cand.candidate_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between group">
+                                    <div key={cand.candidate_id} className="enterprise-card card-glow-border row-enter p-5 flex flex-col justify-between group" style={{ '--row-index': idx }}>
                                         <div>
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
@@ -991,15 +1012,17 @@ const Recruitment = () => {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {requisitions.length === 0 ? (
+                                {loading ? (
+                                    <SkeletonTableRows rows={5} columns={canDelete ? 7 : 6} />
+                                ) : requisitions.length === 0 ? (
                                     <tr>
                                         <td colSpan="7" className="py-8 text-center text-slate-400">
                                             No job requisitions found.
                                         </td>
                                     </tr>
                                 ) : (
-                                    requisitions.map((req) => (
-                                        <tr key={req.requisition_id} className="table-row-luxury">
+                                    requisitions.map((req, idx) => (
+                                        <tr key={req.requisition_id} className="table-row-luxury row-enter" style={{ '--row-index': idx }}>
                                             <td className="px-4 py-3">
                                                 <p className="font-bold text-slate-900">{req.title}</p>
                                                 <p className="text-[11px] text-slate-400 font-mono">{req.requisition_code}</p>
@@ -1111,7 +1134,7 @@ const Recruitment = () => {
                                         </td>
                                     </tr>
                                 ) : (
-                                    offers.map((off) => {
+                                    offers.map((off, idx) => {
                                         const hasDocs = off.aadhaar_number || off.pan_number || off.bank_account_no;
                                         const isSalaryApproved = !!off.salary_approved_by;
                                         const isDirectorApproved = !!off.management_approved_by;
@@ -1121,21 +1144,29 @@ const Recruitment = () => {
                                         const stepInfo = getOfferStep(off);
 
                                         return (
-                                            <tr key={off.offer_id} className="table-row-luxury">
+                                            <tr key={off.offer_id} className="table-row-luxury row-enter" style={{ '--row-index': idx }}>
                                                 <td className="px-3 py-3">
                                                     <p className="font-bold text-slate-900">{off.candidate_name}</p>
                                                     <p className="text-[11px] font-mono text-primary-700 font-semibold">{off.offer_code}</p>
                                                     <p className="text-[11px] text-slate-400">{off.candidate_email}</p>
 
-                                                    <div className="mt-2 min-w-[155px] max-w-[195px] p-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
-                                                        <div className="flex items-center justify-between text-[10px] mb-1">
-                                                            <span className="font-bold text-slate-700">Step {stepInfo.step}/10</span>
-                                                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${stepInfo.badgeColor}`}>
-                                                                {stepInfo.label}
-                                                            </span>
-                                                        </div>
-                                                        <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
-                                                            <div className={`h-full rounded-full transition-all duration-500 ${stepInfo.color}`} style={{ width: `${stepInfo.pct}%` }} />
+                                                    <div className="mt-2 min-w-[165px] max-w-[215px] p-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center gap-2.5">
+                                                        <ProgressRing
+                                                            value={stepInfo.pct}
+                                                            size={36}
+                                                            strokeWidth={3.5}
+                                                            color={isJoined ? '#10b981' : isAccepted ? '#0ea5e9' : '#6366f1'}
+                                                        />
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center justify-between gap-1 text-[10px] mb-1">
+                                                                <span className="font-bold text-slate-700">Step {stepInfo.step}/10</span>
+                                                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border truncate ${stepInfo.badgeColor}`}>
+                                                                    {stepInfo.label}
+                                                                </span>
+                                                            </div>
+                                                            <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
+                                                                <div className={`h-full rounded-full transition-all duration-500 ${stepInfo.color}`} style={{ width: `${stepInfo.pct}%` }} />
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </td>

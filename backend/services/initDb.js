@@ -107,9 +107,21 @@ const ensureCoreSchema = async () => {
             role_id INTEGER,
             is_active BOOLEAN NOT NULL DEFAULT TRUE,
             is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+            registration_status VARCHAR(30) DEFAULT 'APPROVED',
+            email_verified BOOLEAN DEFAULT FALSE,
+            mobile_verified BOOLEAN DEFAULT FALSE,
+            approved_by INTEGER,
+            approved_at TIMESTAMP,
+            rejection_reason TEXT,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        ALTER TABLE employees ADD COLUMN IF NOT EXISTS registration_status VARCHAR(30) DEFAULT 'APPROVED';
+        ALTER TABLE employees ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE;
+        ALTER TABLE employees ADD COLUMN IF NOT EXISTS mobile_verified BOOLEAN DEFAULT FALSE;
+        ALTER TABLE employees ADD COLUMN IF NOT EXISTS approved_by INTEGER;
+        ALTER TABLE employees ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP;
+        ALTER TABLE employees ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
         ALTER TABLE employees ADD COLUMN IF NOT EXISTS full_name VARCHAR(220);
         ALTER TABLE employees ADD COLUMN IF NOT EXISTS incentive_allowance NUMERIC(15, 2) DEFAULT 0;
         ALTER TABLE employees ADD COLUMN IF NOT EXISTS gratuity_amount NUMERIC(15, 2) DEFAULT 0;
@@ -550,6 +562,31 @@ const runAuthMigration = async () => {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile VARCHAR(30);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(30) DEFAULT 'APPROVED';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS verified_email BOOLEAN DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS verified_mobile BOOLEAN DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_by INTEGER;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS must_set_password BOOLEAN DEFAULT FALSE;
+
+        CREATE TABLE IF NOT EXISTS auth_otps (
+            otp_id SERIAL PRIMARY KEY,
+            channel VARCHAR(20) NOT NULL,
+            target VARCHAR(255) NOT NULL,
+            purpose VARCHAR(40) NOT NULL,
+            otp_hash VARCHAR(255) NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            max_attempts INTEGER NOT NULL DEFAULT 5,
+            verified BOOLEAN NOT NULL DEFAULT FALSE,
+            verification_token VARCHAR(255),
+            expires_at TIMESTAMP NOT NULL,
+            used_at TIMESTAMP,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_auth_otps_lookup ON auth_otps(channel, target, purpose, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_auth_otps_token ON auth_otps(verification_token);
     `);
 
     await ensureRolesAndModules(pool);

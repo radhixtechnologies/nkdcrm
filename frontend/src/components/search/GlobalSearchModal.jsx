@@ -35,6 +35,10 @@ import {
     HardHat
 } from 'lucide-react';
 import { downloadApk } from '../../services/downloadApk';
+import employeeService from '../../services/employeeService';
+import vendorService from '../../services/vendorService';
+import invoiceService from '../../services/invoiceService';
+import siteService from '../../services/siteService';
 
 const GlobalSearchModal = ({ isOpen, onClose }) => {
     const navigate = useNavigate();
@@ -45,6 +49,101 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('ALL');
     const [selectedIndex, setSelectedIndex] = useState(0);
+    const [liveRecords, setLiveRecords] = useState([]);
+    const [recordsLoaded, setRecordsLoaded] = useState(false);
+    const [recordsLoading, setRecordsLoading] = useState(false);
+
+    useEffect(() => {
+        if (!isOpen || recordsLoaded || recordsLoading) return undefined;
+        let cancelled = false;
+        setRecordsLoading(true);
+
+        Promise.allSettled([
+            employeeService.getEmployees().catch(() => ({ data: { data: [] } })),
+            vendorService.getVendors().catch(() => ({ data: { data: [] } })),
+            invoiceService.getInvoices().catch(() => ({ data: { data: [] } })),
+            siteService.getAllSites().catch(() => ({ data: { data: [] } }))
+        ]).then(([empRes, venRes, invRes, siteRes]) => {
+            if (cancelled) return;
+            const records = [];
+
+            const emps = empRes.status === 'fulfilled' ? (empRes.value?.data?.data || []) : [];
+            if (Array.isArray(emps)) {
+                emps.forEach((emp) => {
+                    const name = `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || emp.full_name || emp.email;
+                    if (!name) return;
+                    records.push({
+                        id: `rec-emp-${emp.employee_id || emp.employee_code}`,
+                        title: name,
+                        subtitle: `${emp.employee_code || 'Staff'} • ${emp.designation || emp.department || 'Employee'}`,
+                        category: 'RECORDS',
+                        path: emp.employee_id ? `/employees/${emp.employee_id}` : '/employees',
+                        icon: <Users className="text-indigo-600" size={18} />,
+                        badge: 'Employee',
+                        keywords: [emp.employee_code, emp.email, emp.mobile, emp.phone, emp.department, emp.designation, emp.site_name].filter(Boolean)
+                    });
+                });
+            }
+
+            const vens = venRes.status === 'fulfilled' ? (venRes.value?.data?.data || []) : [];
+            if (Array.isArray(vens)) {
+                vens.forEach((v) => {
+                    if (!v.vendor_name) return;
+                    records.push({
+                        id: `rec-ven-${v.vendor_id || v.vendor_code}`,
+                        title: v.vendor_name,
+                        subtitle: `${v.vendor_code || 'Vendor'} • ${v.category || v.city || 'Supplier'}`,
+                        category: 'RECORDS',
+                        path: '/vendors',
+                        icon: <Truck className="text-amber-600" size={18} />,
+                        badge: 'Vendor',
+                        keywords: [v.vendor_code, v.gstin, v.city, v.state, v.contact_person, v.phone].filter(Boolean)
+                    });
+                });
+            }
+
+            const invs = invRes.status === 'fulfilled' ? (invRes.value?.data?.data || []) : [];
+            if (Array.isArray(invs)) {
+                invs.forEach((inv) => {
+                    if (!inv.invoice_number) return;
+                    const amt = Number(inv.total_amount || 0).toLocaleString('en-IN');
+                    records.push({
+                        id: `rec-inv-${inv.invoice_id || inv.invoice_number}`,
+                        title: `Invoice ${inv.invoice_number}`,
+                        subtitle: `${inv.client_name || inv.company_name || 'Client Bill'} • ₹${amt} (${inv.status || 'PENDING'})`,
+                        category: 'RECORDS',
+                        path: '/invoices',
+                        icon: <Receipt className="text-purple-600" size={18} />,
+                        badge: 'Invoice',
+                        keywords: [inv.invoice_number, inv.po_number, inv.client_name, inv.company_name, inv.status].filter(Boolean)
+                    });
+                });
+            }
+
+            const siteList = siteRes.status === 'fulfilled' ? (siteRes.value?.data?.data || []) : [];
+            if (Array.isArray(siteList)) {
+                siteList.forEach((s) => {
+                    if (!s.site_name) return;
+                    records.push({
+                        id: `rec-site-${s.site_id}`,
+                        title: s.site_name,
+                        subtitle: `${s.site_code || 'Site'} • ${[s.city, s.state].filter(Boolean).join(', ') || 'Project Site'}`,
+                        category: 'RECORDS',
+                        path: '/sites',
+                        icon: <Building className="text-blue-600" size={18} />,
+                        badge: 'Site',
+                        keywords: [s.site_code, s.city, s.state, s.address].filter(Boolean)
+                    });
+                });
+            }
+
+            setLiveRecords(records);
+            setRecordsLoaded(true);
+            setRecordsLoading(false);
+        });
+
+        return () => { cancelled = true; };
+    }, [isOpen, recordsLoaded, recordsLoading]);
 
 
 
@@ -332,6 +431,7 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
     // Categories
     const CATEGORIES = [
         { id: 'ALL', label: 'All Items' },
+        { id: 'RECORDS', label: `Live Records (${liveRecords.length})` },
         { id: 'MODULES', label: 'Modules & Pages' },
         { id: 'ACTIONS', label: 'Quick Actions' },
         { id: 'TOOLS', label: 'Excel & Tools' },
@@ -342,12 +442,18 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
     const filteredItems = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
 
+        // Only surface live database records when searching or viewing RECORDS tab so default view stays crisp
+        const pool = query || selectedCategory === 'RECORDS'
+            ? [...SEARCH_ITEMS, ...liveRecords]
+            : SEARCH_ITEMS;
+
         const rank = item => {
             if (query && item.title.toLowerCase().startsWith(query)) return -2;
+            if (item.category === 'RECORDS') return 500;
             const index = [...pins,...recent].indexOf(item.path);
             return index < 0 ? 1000 : index;
         };
-        return SEARCH_ITEMS.filter((item) => {
+        return pool.filter((item) => {
             // Category filter
             if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
                 return false;
@@ -358,13 +464,13 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
 
             const inTitle = item.title.toLowerCase().includes(query);
             const inSubtitle = item.subtitle.toLowerCase().includes(query);
-            const inKeywords = (item.keywords || []).some(k => k.toLowerCase().includes(query));
+            const inKeywords = (item.keywords || []).some(k => String(k).toLowerCase().includes(query));
             const inCategory = item.category.toLowerCase().includes(query);
             const inPath = (item.path || '').toLowerCase().includes(query);
 
             return inTitle || inSubtitle || inKeywords || inCategory || inPath;
-        }).sort((a,b)=>rank(a)-rank(b));
-    }, [SEARCH_ITEMS, searchQuery, selectedCategory, recent, pins]);
+        }).sort((a,b)=>rank(a)-rank(b)).slice(0, 50);
+    }, [SEARCH_ITEMS, liveRecords, searchQuery, selectedCategory, recent, pins]);
 
     // Reset selected index when query or category changes
     useEffect(() => {
@@ -463,7 +569,7 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search any module, feature, action (e.g. DPR, Excel, Payroll, Restore, Helmet, Invoice)..."
+                                placeholder="Search modules, employees, vendors, invoices, sites..."
                                 className="flex-1 min-w-0 bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none font-medium"
                             />
                             <VoiceInput onText={text=>setSearchQuery(text.replace(/^(open|go to|show)\s+/i,'').replace(/[.?!]$/,''))}/>
@@ -561,6 +667,8 @@ const GlobalSearchModal = ({ isOpen, onClose }) => {
                                                     <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 ${
                                                         item.category === 'SECURITY'
                                                             ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                                                            : item.category === 'RECORDS'
+                                                            ? 'bg-sky-100 text-sky-700 border border-sky-200'
                                                             : item.category === 'ACTIONS'
                                                             ? 'bg-indigo-100 text-indigo-700 border border-indigo-200'
                                                             : item.category === 'TOOLS'

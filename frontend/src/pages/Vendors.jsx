@@ -17,6 +17,8 @@ import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
 import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
+import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid, SegmentedTabs, EmptyState } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const getIstToday = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -125,6 +127,7 @@ const defaultAgreementForm = (vendorId = '') => ({
 });
 
 const Vendors = () => {
+    const confirm = useConfirm();
     const { hasPermission } = useAuth();
     const canCreate = hasPermission('VENDORS', 'can_create');
     const canUpdate = hasPermission('VENDORS', 'can_update');
@@ -234,15 +237,14 @@ const Vendors = () => {
             const payload = { ...vendorForm, category: trimmedCategory };
             if (editingVendor) {
                 await vendorService.updateVendor(editingVendor.vendor_id, payload);
-                toast.success('Vendor updated successfully');
             } else {
                 await vendorService.createVendor(payload);
-                toast.success('Vendor added successfully');
             }
+            await fetchData();
             setShowVendorModal(false);
             setEditingVendor(null);
             setIsCustomCategory(false);
-            fetchData();
+            toast.success(editingVendor ? 'Vendor updated successfully' : 'Vendor added successfully');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to save vendor'));
         }
@@ -326,10 +328,10 @@ const Vendors = () => {
                 attachment_name: quickInvoiceForm.attachment_name || null,
                 attachment_url: quickInvoiceForm.attachment_url || null
             });
+            await fetchData();
             toast.success(`Invoice #${quickInvoiceForm.invoice_number.trim()} added for ${resolvedVendorName}!`);
             setShowVendorInvoiceModal(false);
             setInvoiceTargetVendor(null);
-            fetchData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to add vendor invoice'));
         } finally {
@@ -338,11 +340,17 @@ const Vendors = () => {
     };
 
     const handleDeleteVendor = async (id, name) => {
-        if (!window.confirm(`Are you sure you want to delete vendor "${name}"?`)) return;
+        const ok = await confirm({
+            title: 'Delete Vendor?',
+            message: `Are you sure you want to delete vendor "${name}"?`,
+            confirmText: 'Delete Vendor',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await vendorService.deleteVendor(id);
+            await fetchData();
             toast.success('Vendor deleted');
-            fetchData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete vendor'));
         }
@@ -372,7 +380,13 @@ const Vendors = () => {
     };
 
     const handleDeleteAgreement = async (id) => {
-        if (!window.confirm('Delete this vendor agreement?')) return;
+        const ok = await confirm({
+            title: 'Delete Vendor Agreement?',
+            message: 'Are you sure you want to delete this vendor SLA / agreement?',
+            confirmText: 'Delete Agreement',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await vendorService.deleteAgreement(id);
             toast.success('Agreement deleted');
@@ -541,7 +555,7 @@ const Vendors = () => {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                 <div className="enterprise-card card-glow-border animate-stagger-1 p-4 sm:p-5">
                     <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Vendors</div>
-                    <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tabular-nums">{stats.total_vendors || 0}</div>
+                    <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 tabular-nums"><AnimatedNumber value={stats.total_vendors || 0} loading={loading} /></div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Approved contractors</div>
                 </div>
 
@@ -550,7 +564,7 @@ const Vendors = () => {
                         <CheckCircle size={14} />
                         Compliant
                     </div>
-                    <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1.5 tabular-nums">{stats.compliant_count || 0}</div>
+                    <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1.5 tabular-nums"><AnimatedNumber value={stats.compliant_count || 0} loading={loading} /></div>
                     <div className="text-[11px] text-emerald-600 mt-0.5">PF &amp; ESIC verified</div>
                 </div>
 
@@ -559,7 +573,7 @@ const Vendors = () => {
                         <AlertTriangle size={14} />
                         Non-Compliant
                     </div>
-                    <div className="text-2xl sm:text-3xl font-black text-rose-700 mt-1.5 tabular-nums">{stats.non_compliant_count || 0}</div>
+                    <div className="text-2xl sm:text-3xl font-black text-rose-700 mt-1.5 tabular-nums"><AnimatedNumber value={stats.non_compliant_count || 0} loading={loading} /></div>
                     <div className="text-[11px] text-rose-600 mt-0.5">Audit action needed</div>
                 </div>
 
@@ -578,29 +592,15 @@ const Vendors = () => {
             </div>
 
             {/* Tabs */}
-            <div className="border-b border-slate-200 overflow-x-auto no-scrollbar">
-                <nav className="flex space-x-8 min-w-max">
-                    <button
-                        onClick={() => setActiveTab('vendors')}
-                        className={`pb-3 px-1 border-b-2 font-medium text-sm whitespace-nowrap shrink-0 transition-colors ${
-                            activeTab === 'vendors'
-                                ? 'border-primary-600 text-primary-600'
-                                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                        }`}
-                    >
-                        Vendors Directory ({vendors.length})
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('agreements')}
-                        className={`pb-3 px-1 border-b-2 font-medium text-sm whitespace-nowrap shrink-0 transition-colors ${
-                            activeTab === 'agreements'
-                                ? 'border-primary-600 text-primary-600'
-                                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                        }`}
-                    >
-                        Vendor Agreements & SLAs ({agreements.length})
-                    </button>
-                </nav>
+            <div className="mb-1">
+                <SegmentedTabs
+                    activeTab={activeTab}
+                    onChange={setActiveTab}
+                    tabs={[
+                        { id: 'vendors', label: 'Vendors Directory', icon: Briefcase, count: vendors.length },
+                        { id: 'agreements', label: 'Vendor Agreements & SLAs', icon: Calendar, count: agreements.length }
+                    ]}
+                />
             </div>
 
             {/* TAB 1: Vendors Directory */}
@@ -659,18 +659,34 @@ const Vendors = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {loading ? (
-                                        <tr>
-                                            <td colSpan="7" className="text-center py-8 text-slate-400">Loading vendors...</td>
-                                        </tr>
+                                        <SkeletonTableRows rows={6} columns={canCreate || canUpdate || canDelete ? 7 : 6} />
                                     ) : filteredVendors.length === 0 ? (
                                         <tr>
-                                            <td colSpan="7" className="text-center py-10 text-slate-400">
-                                                No vendors found.
+                                            <td colSpan="7" className="p-4">
+                                                <EmptyState
+                                                    icon={Briefcase}
+                                                    title="No Vendors Found"
+                                                    description="Register contractors, equipment suppliers, or service vendors to start tracking POs and compliance."
+                                                    action={canCreate ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setEditingVendor(null);
+                                                                setIsCustomCategory(false);
+                                                                setVendorForm(emptyVendorForm());
+                                                                setShowVendorModal(true);
+                                                            }}
+                                                            className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                                                        >
+                                                            <Plus size={14} /> Add Vendor
+                                                        </button>
+                                                    ) : null}
+                                                />
                                             </td>
                                         </tr>
                                     ) : (
-                                        filteredVendors.map((v) => (
-                                            <tr key={v.vendor_id} className="table-row-luxury">
+                                        filteredVendors.map((v, idx) => (
+                                            <tr key={v.vendor_id} className="table-row-luxury row-enter" style={{ '--row-index': idx }}>
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900">{v.vendor_name}</div>
                                                     <div className="text-xs text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
@@ -787,12 +803,12 @@ const Vendors = () => {
                     {/* Mobile Cards */}
                     <div className="block md:hidden space-y-3">
                         {loading ? (
-                            <div className="text-center py-8 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">Loading vendors...</div>
+                            <SkeletonCardGrid count={4} />
                         ) : filteredVendors.length === 0 ? (
                             <div className="text-center py-8 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">No vendors found.</div>
                         ) : (
-                            filteredVendors.map((v) => (
-                                <div key={v.vendor_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
+                            filteredVendors.map((v, idx) => (
+                                <div key={v.vendor_id} className="enterprise-card card-glow-border row-enter p-4 space-y-2.5 text-xs" style={{ '--row-index': idx }}>
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="font-bold text-slate-900 text-sm">{v.vendor_name}</div>
@@ -878,8 +894,8 @@ const Vendors = () => {
                                             </td>
                                         </tr>
                                     ) : (
-                                        agreements.map((a) => (
-                                            <tr key={a.agreement_id} className="table-row-luxury">
+                                        agreements.map((a, idx) => (
+                                            <tr key={a.agreement_id} className="table-row-luxury row-enter" style={{ '--row-index': idx }}>
                                                 <td className="py-3 px-4 font-mono font-medium text-xs text-slate-800">{a.agreement_code}</td>
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900">{a.vendor_name}</div>

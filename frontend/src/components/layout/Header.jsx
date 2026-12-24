@@ -13,11 +13,18 @@ import {
     Clock,
     Maximize2,
     Minimize2,
-    ChevronRight
+    ChevronRight,
+    Sun,
+    Moon
 } from 'lucide-react';
 import { apkUrl, downloadApk } from '../../services/downloadApk';
 import { getFileUrl } from '../../services/api';
 import NotificationBell from './NotificationBell';
+import {
+    readAppearancePreferences,
+    resolveDarkMode,
+    saveAndApplyAppearance
+} from '../../utils/appearance';
 
 const ROUTE_META = {
     '/dashboard': { section: 'Operations & Sites', title: 'Executive Dashboard' },
@@ -54,7 +61,7 @@ const resolveRouteMeta = (pathname) => {
     return { section: 'NKD Power Solutions', title: 'Operations Portal' };
 };
 
-const Header = ({ toggleMobileSidebar, onOpenSearch, onOpenAI, aiOpen }) => {
+const Header = ({ toggleMobileSidebar, onOpenSearch, onOpenAI, aiOpen, scrolled = false }) => {
     const { user, logout, getRoleCode } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -63,6 +70,26 @@ const Header = ({ toggleMobileSidebar, onOpenSearch, onOpenAI, aiOpen }) => {
     const dropdownRef = useRef(null);
     const [currentTime, setCurrentTime] = useState('');
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [isDarkTheme, setIsDarkTheme] = useState(() => resolveDarkMode());
+
+    useEffect(() => {
+        const syncTheme = () => setIsDarkTheme(resolveDarkMode());
+        const media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        window.addEventListener('nkd-appearance-change', syncTheme);
+        window.addEventListener('storage', syncTheme);
+        if (media) media.addEventListener('change', syncTheme);
+        return () => {
+            window.removeEventListener('nkd-appearance-change', syncTheme);
+            window.removeEventListener('storage', syncTheme);
+            if (media) media.removeEventListener('change', syncTheme);
+        };
+    }, []);
+
+    const handleQuickThemeToggle = () => {
+        const current = readAppearancePreferences();
+        const nextTheme = resolveDarkMode(current) ? 'light' : 'dark';
+        saveAndApplyAppearance({ ...current, theme: nextTheme });
+    };
 
     const roleCode = (user?.roleCode || user?.role?.roleCode || (typeof user?.role === 'string' ? user.role : '') || getRoleCode() || '').toUpperCase();
     const isAdminOrSuperAdmin = roleCode === 'SUPER_ADMIN' || roleCode === 'ADMIN' || roleCode === 'ADMINISTRATOR';
@@ -127,7 +154,7 @@ const Header = ({ toggleMobileSidebar, onOpenSearch, onOpenAI, aiOpen }) => {
     }, []);
 
     return (
-        <header className="crm-header shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white/88 backdrop-blur-xl border-b border-slate-200/85 px-3 sm:px-5 md:px-7 lg:px-8 shadow-[0_1px_12px_-6px_rgba(15,23,42,0.06)] transition-all duration-200">
+        <header className={`crm-header ${scrolled ? 'header-scrolled' : ''} shrink-0 z-30 flex h-16 w-full items-center justify-between bg-white/88 backdrop-blur-xl border-b border-slate-200/85 px-3 sm:px-5 md:px-7 lg:px-8 shadow-[0_1px_12px_-6px_rgba(15,23,42,0.06)] transition-all duration-200`}>
             {/* Left Side: Mobile Hamburger, Logo & Dynamic Route Breadcrumb */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
@@ -247,6 +274,25 @@ const Header = ({ toggleMobileSidebar, onOpenSearch, onOpenAI, aiOpen }) => {
                     <Smartphone size={14} className="text-primary-600 group-hover:-rotate-6 group-hover:scale-110 transition-transform" />
                     <span>Download APK</span>
                 </a>
+
+                {/* Quick Light / Executive Dark Theme Toggle */}
+                <button
+                    type="button"
+                    onClick={handleQuickThemeToggle}
+                    data-tip={isDarkTheme ? 'Switch to Light Mode' : 'Switch to Executive Dark'}
+                    aria-label={isDarkTheme ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                    className="group inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white hover:bg-primary-50/80 text-slate-600 hover:text-primary-700 border border-slate-200/80 hover:border-primary-300 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer shrink-0"
+                >
+                    <Motion.span
+                        key={isDarkTheme ? 'sun' : 'moon'}
+                        initial={{ rotate: -45, scale: 0.7, opacity: 0 }}
+                        animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        className="inline-flex"
+                    >
+                        {isDarkTheme ? <Sun size={16} className="text-amber-500" /> : <Moon size={16} className="text-slate-600 group-hover:text-primary-600" />}
+                    </Motion.span>
+                </button>
 
                 {/* Live Notification Bell Center */}
                 <NotificationBell />

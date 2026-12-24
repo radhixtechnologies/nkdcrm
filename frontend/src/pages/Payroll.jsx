@@ -2,16 +2,18 @@ import WorkTable from '../components/common/WorkTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     DollarSign, CheckCircle, FileText,
-    Download, CheckSquare, Square, RefreshCw, GitBranch, Search, X
+    Download, CheckSquare, Square, RefreshCw, GitBranch, Search, X, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import payrollService from '../services/payrollService';
+import employeeService from '../services/employeeService';
 import siteService from '../services/siteService';
 import { extractApiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import ModalPortal from '../components/common/ModalPortal';
-import { AnimatedNumber, SkeletonTable, SkeletonCardGrid } from '../components/ui/SaaSPrimitives';
+import { AnimatedNumber, SkeletonTable, SkeletonCardGrid, EmptyState } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const numVal = (v) => {
     const n = parseFloat(v);
@@ -21,6 +23,7 @@ const numVal = (v) => {
 const fmtINR = (v) => numVal(v).toLocaleString('en-IN');
 
 const Payroll = () => {
+    const confirm = useConfirm();
     const { getRoleCode, hasPermission } = useAuth();
     const isEmployee = getRoleCode() === 'EMPLOYEE';
     const canGenerate = hasPermission('PAYROLL', 'can_create');
@@ -29,11 +32,12 @@ const Payroll = () => {
 
     // Shared State
     const [year, setYear] = useState(new Date().getFullYear());
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     // Admin State
     const [month, setMonth] = useState(new Date().getMonth()); // 0-indexed for UI logic
     const [payrollList, setPayrollList] = useState([]);
+    const [activeEmployees, setActiveEmployees] = useState([]);
     const [selectedRows, setSelectedRows] = useState([]);
     const [sites, setSites] = useState([]);
     const [selectedSite, setSelectedSite] = useState('');
@@ -85,8 +89,12 @@ const Payroll = () => {
                 const res = await payrollService.getMyPayrollHistory(year);
                 setMyHistory(res.data?.data || []);
             } else {
-                const res = await payrollService.getPayrollList(month + 1, year, selectedSite || null);
+                const [res, empRes] = await Promise.all([
+                    payrollService.getPayrollList(month + 1, year, selectedSite || null),
+                    employeeService.getEmployees().catch(() => ({ data: { data: [] } }))
+                ]);
                 setPayrollList(res.data?.data || []);
+                setActiveEmployees((empRes.data?.data || []).filter((e) => e.employment_status !== 'TERMINATED'));
                 setSelectedRows([]);
             }
         } catch (err) {
@@ -103,11 +111,19 @@ const Payroll = () => {
 
     // Admin Actions
     const handleGenerate = async () => {
+        const ok = await confirm({
+            title: 'Generate Monthly Payroll?',
+            message: `Calculate salaries, PF/ESI deductions, and net payables for ${months[month]} ${year}?`,
+            confirmText: 'Generate Payroll',
+            tone: 'primary'
+        });
+        if (!ok) return;
+
         const toastId = toast.loading("Calculating Payroll...");
         try {
             await payrollService.generatePayroll(month + 1, year);
+            await loadData();
             toast.success("Payroll Generated Successfully", { id: toastId });
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, "Generation Failed"), { id: toastId });
         }
@@ -115,13 +131,20 @@ const Payroll = () => {
 
     const handleFinalize = async () => {
         if (selectedRows.length === 0) return toast.error("Select rows to finalize");
-        if (!window.confirm(`Finalize ${selectedRows.length} employees? This cannot be undone.`)) return;
+        const ok = await confirm({
+            title: 'Finalize & Lock Payroll?',
+            message: `Finalize ${selectedRows.length} selected employee payslip${selectedRows.length === 1 ? '' : 's'} for ${months[month]} ${year}?`,
+            details: 'Once finalized, salary rows are locked and ready for bank NEFT disbursal.',
+            confirmText: `Finalize ${selectedRows.length} Records`,
+            tone: 'warning'
+        });
+        if (!ok) return;
 
         const toastId = toast.loading("Finalizing...");
         try {
             await payrollService.finalizePayroll(selectedRows);
+            await loadData();
             toast.success("Payroll Finalized", { id: toastId });
-            loadData();
         } catch (err) {
             console.error(err);
             toast.error(extractApiError(err, "Finalization Failed"), { id: toastId });
@@ -302,6 +325,14 @@ const Payroll = () => {
     const totalPF = payrollList.reduce((sum, p) => sum + numVal(p.pf_employee) + numVal(p.pf_employer), 0);
     const totalESI = payrollList.reduce((sum, p) => sum + numVal(p.esi_employee) + numVal(p.esi_employer), 0);
     const totalAdvance = payrollList.reduce((sum, p) => sum + numVal(p.advance_deduction), 0);
+    const empDeductions = Math.max(0, totalGross - totalPayout - totalAdvance);
+
+    const payrollEmpIdSet = new Set(payrollList.map((p) => Number(p.employee_id)));
+    const employeesWithoutSalary = activeEmployees.filter((emp) => {
+        if (selectedSite && String(emp.site_id || '') !== String(selectedSite)) return false;
+        const baseSal = numVal(emp.basic_salary);
+        return baseSal <= 0 || (payrollList.length > 0 && !payrollEmpIdSet.has(Number(emp.employee_id)));
+    });
 
     return (
         <div className="space-y-6 max-w-7xl mx-auto pb-20 pt-1 animate-fade-in">
@@ -404,28 +435,30 @@ const Payroll = () => {
                 <div className="enterprise-card card-glow-border animate-stagger-1 p-5 group">
                     <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Total Gross Earnings</div>
                     <div className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums group-hover:text-primary-700 transition-colors">
-                        <AnimatedNumber value={totalGross} format="currency" />
+                        <AnimatedNumber value={totalGross} loading={loading} format="currency" />
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Earned Basic + Allowances + OT</div>
                 </div>
                 <div className="enterprise-card card-glow-border animate-stagger-2 p-5 group">
-                    <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Statutory Pool (PF + ESI)</div>
+                    <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Employee Deductions &amp; Statutory</div>
                     <div className="text-2xl font-black text-indigo-700 mt-1.5 tabular-nums">
-                        <AnimatedNumber value={totalPF + totalESI} format="currency" />
+                        <AnimatedNumber value={empDeductions} loading={loading} format="currency" />
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">PF ₹{totalPF.toLocaleString('en-IN')} | ESI ₹{totalESI.toLocaleString('en-IN')}</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                        Gross − Net − Adv | Total PF+ESI Pool: ₹{(totalPF + totalESI).toLocaleString('en-IN')}
+                    </div>
                 </div>
                 <div className="enterprise-card card-glow-border animate-stagger-3 p-5 group">
                     <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Site Advances Deducted</div>
                     <div className="text-2xl font-black text-amber-600 mt-1.5 tabular-nums">
-                        <AnimatedNumber value={totalAdvance} format="currency" />
+                        <AnimatedNumber value={totalAdvance} loading={loading} format="currency" />
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Cash / mid-month site advances</div>
                 </div>
                 <div className="enterprise-card card-glow-border animate-stagger-4 p-5 group">
                     <div className="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Final Bank Disbursal</div>
                     <div className="text-2xl font-black text-emerald-600 mt-1.5 tabular-nums">
-                        <AnimatedNumber value={totalPayout} format="currency" />
+                        <AnimatedNumber value={totalPayout} loading={loading} format="currency" />
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Net transferable to bank accounts</div>
                 </div>
@@ -485,6 +518,25 @@ const Payroll = () => {
                 </div>
             </div>
 
+            {/* Warning Banner for Active Employees Missing Salary or Missing Payroll Entry */}
+            {!loading && employeesWithoutSalary.length > 0 && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 flex items-start gap-3 text-xs text-amber-900">
+                    <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                    <div className="min-w-0 flex-1">
+                        <span className="font-extrabold">
+                            {employeesWithoutSalary.length} active employee{employeesWithoutSalary.length === 1 ? '' : 's'} with ₹0 base salary or not included in {months[month]} {year} payroll:
+                        </span>{' '}
+                        <span className="text-amber-800">
+                            {employeesWithoutSalary
+                                .slice(0, 8)
+                                .map((e) => `${e.first_name || ''} ${e.last_name || ''}`.trim() + ` (${e.employee_code}${numVal(e.basic_salary) <= 0 ? ' • Salary ₹0' : ''})`)
+                                .join(', ')}
+                            {employeesWithoutSalary.length > 8 ? ` +${employeesWithoutSalary.length - 8} more` : ''}
+                        </span>
+                    </div>
+                </div>
+            )}
+
             {/* Payroll List / Table */}
             <div className="enterprise-card overflow-hidden">
                 {loading ? (
@@ -497,9 +549,20 @@ const Payroll = () => {
                         </div>
                     </div>
                 ) : filteredPayrollList.length === 0 ? (
-                    <div className="p-10 text-center text-slate-400 text-sm">
-                        No payroll records found for {months[month]} {year}.
-                    </div>
+                    <EmptyState
+                        icon={DollarSign}
+                        title={`No payroll records for ${months[month]} ${year}`}
+                        description="Generate the monthly payroll run to compute gross wages, PF/ESI deductions, and net bank transfers."
+                        action={canGenerate ? (
+                            <button
+                                type="button"
+                                onClick={handleGenerate}
+                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                            >
+                                <RefreshCw size={14} /> Generate {months[month]} Payroll
+                            </button>
+                        ) : null}
+                    />
                 ) : (
                     <>
                         {/* Mobile Cards View */}

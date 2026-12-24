@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import ModalPortal from '../components/common/ModalPortal';
 import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid, EmptyState } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const formatDateSafe = (val) => {
     if (!val) return '—';
@@ -326,6 +327,7 @@ const LeaveBalances = ({ employeeCode }) => {
 
 // --- Main Page ---
 const Leaves = () => {
+    const confirm = useConfirm();
     const { user, hasPermission } = useAuth();
     const isHR = hasPermission('LEAVES', 'can_approve');
     const canCreate = hasPermission('LEAVES', 'can_create');
@@ -389,7 +391,13 @@ const Leaves = () => {
     };
 
     const handleCancel = async (id) => {
-        if (!window.confirm('Cancel this pending leave application?')) return;
+        const ok = await confirm({
+            title: 'Cancel Leave Application?',
+            message: 'Withdraw this pending leave request? Your leave balance will remain untouched.',
+            confirmText: 'Cancel Application',
+            tone: 'warning'
+        });
+        if (!ok) return;
         try {
             await leaveService.cancelLeave(id);
             toast.success('Leave application cancelled');

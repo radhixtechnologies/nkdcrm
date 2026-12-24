@@ -14,6 +14,7 @@ import { extractApiError, getFileUrl } from '../services/api';
 import SiteExpenseSubmitModal from '../components/expenses/SiteExpenseSubmitModal';
 import { AnimatedModal, AnimatedNumber, SegmentedTabs, EmptyState, SkeletonTableRows, SkeletonCardGrid } from '../components/ui/SaaSPrimitives';
 import { CashflowSplitDiagram, PipelineFunnelDiagram } from '../components/charts/OperationalDiagrams';
+import { useConfirm } from '../context/ConfirmContext';
 
 const formatINR = (val) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(val) || 0);
@@ -42,6 +43,7 @@ const PAYMENT_SOURCE_META = {
 };
 
 const SiteExpenses = () => {
+    const confirm = useConfirm();
     const { user, hasPermission } = useAuth();
     const canCreate = hasPermission('SITE_EXPENSES', 'can_create') || hasPermission('BENEFITS', 'can_create');
     const canApprove = hasPermission('SITE_EXPENSES', 'can_approve');
@@ -144,8 +146,8 @@ const SiteExpenses = () => {
             });
             setSelectedExpense(res.data?.data);
             setReplyText('');
+            await loadAll();
             toast.success('Reply posted to thread');
-            loadAll();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to send reply'));
         } finally {
@@ -183,8 +185,8 @@ const SiteExpenses = () => {
         try {
             const res = await siteExpenseService.financeAction(selectedExpense.expense_id, financeForm);
             setSelectedExpense(res.data?.data);
+            await loadAll();
             toast.success('Finance reply, timeline & status updated');
-            loadAll();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to update finance decision'));
         } finally {
@@ -193,14 +195,20 @@ const SiteExpenses = () => {
     };
 
     const handleDelete = async (expense) => {
-        if (!window.confirm(`Delete request ${expense.request_code}?`)) return;
+        const ok = await confirm({
+            title: 'Delete Expense Request?',
+            message: `Delete expense request ${expense.request_code}?`,
+            confirmText: 'Delete Request',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await siteExpenseService.remove(expense.expense_id);
-            toast.success('Expense request deleted');
             if (selectedExpense?.expense_id === expense.expense_id) {
                 setSelectedExpense(null);
             }
-            loadAll();
+            await loadAll();
+            toast.success('Expense request deleted');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete request'));
         }
@@ -303,7 +311,7 @@ const SiteExpenses = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Submitted</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-slate-900 tabular-nums truncate">
-                                <AnimatedNumber value={stats.total_amount || 0} format="currency" />
+                                <AnimatedNumber value={stats.total_amount || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="p-2.5 rounded-xl bg-sky-50 text-sky-600 group-hover:scale-110 transition-transform">
@@ -311,7 +319,7 @@ const SiteExpenses = () => {
                         </div>
                     </div>
                     <p className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] font-semibold text-slate-500">
-                        {stats.total_requests || 0} bills / expense proofs logged
+                        {loading ? 'Loading metrics...' : `${stats.total_requests || 0} bills / expense proofs logged`}
                     </p>
                 </div>
 
@@ -320,7 +328,7 @@ const SiteExpenses = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Paid via Site Fund</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-emerald-700 tabular-nums truncate">
-                                <AnimatedNumber value={stats.site_fund_amount || 0} format="currency" />
+                                <AnimatedNumber value={stats.site_fund_amount || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-110 transition-transform">
@@ -328,7 +336,7 @@ const SiteExpenses = () => {
                         </div>
                     </div>
                     <p className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] font-semibold text-slate-500">
-                        {stats.site_fund_count || 0} imprest / cash bills recorded
+                        {loading ? 'Loading metrics...' : `${stats.site_fund_count || 0} imprest / cash bills recorded`}
                     </p>
                 </div>
 
@@ -337,7 +345,7 @@ const SiteExpenses = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Finance Requests</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-indigo-700 tabular-nums truncate">
-                                <AnimatedNumber value={stats.finance_request_amount || 0} format="currency" />
+                                <AnimatedNumber value={stats.finance_request_amount || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform">
@@ -345,7 +353,7 @@ const SiteExpenses = () => {
                         </div>
                     </div>
                     <p className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] font-semibold text-slate-500">
-                        {stats.pending_count || 0} awaiting action • {stats.scheduled_count || 0} scheduled
+                        {loading ? 'Loading metrics...' : `${stats.pending_count || 0} awaiting action • ${stats.scheduled_count || 0} scheduled`}
                     </p>
                 </div>
 
@@ -354,7 +362,7 @@ const SiteExpenses = () => {
                         <div className="min-w-0">
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Confirmed &amp; Settled</p>
                             <p className="mt-1 text-xl sm:text-2xl font-black text-teal-700 tabular-nums truncate">
-                                <AnimatedNumber value={stats.settled_amount || 0} format="currency" />
+                                <AnimatedNumber value={stats.settled_amount || 0} loading={loading} format="currency" />
                             </p>
                         </div>
                         <div className="p-2.5 rounded-xl bg-teal-50 text-teal-600 group-hover:scale-110 transition-transform">
@@ -362,7 +370,7 @@ const SiteExpenses = () => {
                         </div>
                     </div>
                     <p className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] font-semibold text-slate-500">
-                        {stats.settled_count || 0} bills confirmed by Finance
+                        {loading ? 'Loading metrics...' : `${stats.settled_count || 0} bills confirmed by Finance`}
                     </p>
                 </div>
             </div>

@@ -176,27 +176,98 @@ class ReportsService {
     }
 
     async getAttendanceSummary(month, year) {
+        const m = parseInt(month, 10);
+        const y = parseInt(year, 10);
+        const startDate = `${y}-${String(m).padStart(2, '0')}-01`;
+        const lastDay = new Date(y, m, 0).getDate();
+        const endDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+        // Prefer real daily logs from attendance_daily; fall back to manually uploaded (non-AutoSync) monthly sheets
         const query = `
+            WITH daily_agg AS (
+                SELECT
+                    a.employee_id,
+                    $5::int AS total_days,
+                    COUNT(*) FILTER (WHERE UPPER(a.status) = 'P')::int AS present_days,
+                    COUNT(*) FILTER (WHERE UPPER(a.status) = 'A')::int AS absent_days,
+                    COUNT(*) FILTER (WHERE UPPER(a.status) = 'WO')::int AS weekly_off_days,
+                    COUNT(*) FILTER (WHERE UPPER(a.status) = 'L')::int AS leave_days,
+                    COUNT(*) FILTER (WHERE UPPER(a.status) IN ('H', 'HD'))::int AS half_days,
+                    ROUND(COALESCE(SUM(
+                        CASE
+                            WHEN a.check_in IS NOT NULL AND a.check_out IS NOT NULL THEN
+                                GREATEST(0,
+                                    (
+                                        (CASE WHEN a.check_out >= a.check_in
+                                            THEN EXTRACT(EPOCH FROM (a.check_out - a.check_in))
+                                            ELSE EXTRACT(EPOCH FROM (a.check_out - a.check_in)) + 86400
+                                        END) / 3600.0
+                                    )
+                                    - (COALESCE(a.break_taken_minutes, s.break_minutes, 60) / 60.0)
+                                    - COALESCE(
+                                        CASE WHEN s.start_time IS NOT NULL AND s.end_time IS NOT NULL THEN
+                                            GREATEST(1.0,
+                                                ((CASE WHEN s.end_time >= s.start_time
+                                                    THEN EXTRACT(EPOCH FROM (s.end_time - s.start_time))
+                                                    ELSE EXTRACT(EPOCH FROM (s.end_time - s.start_time)) + 86400
+                                                END) / 3600.0) - (COALESCE(s.break_minutes, 60) / 60.0)
+                                            )
+                                        ELSE 8.0
+                                        END,
+                                        8.0
+                                    )
+                                )
+                            ELSE 0
+                        END
+                    ), 0)::numeric, 2) AS overtime_hours
+                FROM attendance_daily a
+                JOIN employees emp ON emp.employee_id = a.employee_id
+                LEFT JOIN shifts s ON s.shift_id = emp.shift_id
+                WHERE a.date >= $3 AND a.date <= $4
+                GROUP BY a.employee_id
+            ),
+            manual_monthly AS (
+                SELECT
+                    a.employee_id,
+                    a.total_days,
+                    a.present_days,
+                    a.absent_days,
+                    a.weekly_off_days,
+                    a.leave_days,
+                    a.half_days,
+                    a.overtime_hours
+                FROM attendance a
+                WHERE a.month = $1 AND a.year = $2
+                  AND COALESCE(a.uploaded_by, '') != 'AutoSync'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM attendance_daily ad
+                      WHERE ad.employee_id = a.employee_id AND ad.date >= $3 AND ad.date <= $4
+                  )
+            ),
+            combined AS (
+                SELECT * FROM daily_agg
+                UNION ALL
+                SELECT * FROM manual_monthly
+            )
             SELECT
                 e.employee_code,
                 e.full_name,
                 e.designation,
                 e.department,
-                a.total_days,
-                a.present_days,
-                a.absent_days,
-                a.weekly_off_days,
-                a.leave_days,
-                a.half_days,
-                a.overtime_hours,
-                COALESCE(ROUND((a.present_days::numeric / NULLIF(a.total_days::numeric, 0)) * 100, 2), 0) AS attendance_percentage
-            FROM attendance a
-            JOIN employees e ON a.employee_id = e.employee_id
-            WHERE a.month = $1 AND a.year = $2
+                c.total_days,
+                c.present_days,
+                c.absent_days,
+                c.weekly_off_days,
+                c.leave_days,
+                c.half_days,
+                c.overtime_hours,
+                COALESCE(ROUND((c.present_days::numeric / NULLIF(c.total_days::numeric, 0)) * 100, 2), 0) AS attendance_percentage
+            FROM combined c
+            JOIN employees e ON c.employee_id = e.employee_id
             ORDER BY e.employee_code ASC
         `;
 
-        const result = await db.query(query, [month, year]);
+        const result = await db.query(query, [m, y, startDate, endDate, lastDay]);
 
         const totals = {
             total_employees: result.rows.length,
@@ -219,12 +290,14 @@ class ReportsService {
             totals.avg_attendance += parseFloat(row.attendance_percentage || 0) || 0;
         });
 
+        totals.total_overtime = Math.round(totals.total_overtime * 100) / 100;
+
         if (result.rows.length > 0) {
             totals.avg_attendance = Math.round((totals.avg_attendance / result.rows.length) * 100) / 100;
         }
 
         return {
-            period: { month, year },
+            period: { month: m, year: y },
             employees: result.rows,
             totals
         };
@@ -270,22 +343,83 @@ class ReportsService {
     }
 
     async getOvertimeReport(month, year) {
+        const m = parseInt(month, 10);
+        const y = parseInt(year, 10);
+        const startDate = `${y}-${String(m).padStart(2, '0')}-01`;
+        const lastDay = new Date(y, m, 0).getDate();
+        const endDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
         const query = `
+            WITH daily_ot AS (
+                SELECT
+                    a.employee_id,
+                    COUNT(*) FILTER (WHERE UPPER(a.status) = 'P')::int AS present_days,
+                    ROUND(COALESCE(SUM(
+                        CASE
+                            WHEN a.check_in IS NOT NULL AND a.check_out IS NOT NULL THEN
+                                GREATEST(0,
+                                    (
+                                        (CASE WHEN a.check_out >= a.check_in
+                                            THEN EXTRACT(EPOCH FROM (a.check_out - a.check_in))
+                                            ELSE EXTRACT(EPOCH FROM (a.check_out - a.check_in)) + 86400
+                                        END) / 3600.0
+                                    )
+                                    - (COALESCE(a.break_taken_minutes, s.break_minutes, 60) / 60.0)
+                                    - COALESCE(
+                                        CASE WHEN s.start_time IS NOT NULL AND s.end_time IS NOT NULL THEN
+                                            GREATEST(1.0,
+                                                ((CASE WHEN s.end_time >= s.start_time
+                                                    THEN EXTRACT(EPOCH FROM (s.end_time - s.start_time))
+                                                    ELSE EXTRACT(EPOCH FROM (s.end_time - s.start_time)) + 86400
+                                                END) / 3600.0) - (COALESCE(s.break_minutes, 60) / 60.0)
+                                            )
+                                        ELSE 8.0
+                                        END,
+                                        8.0
+                                    )
+                                )
+                            ELSE 0
+                        END
+                    ), 0)::numeric, 2) AS overtime_hours
+                FROM attendance_daily a
+                JOIN employees emp ON emp.employee_id = a.employee_id
+                LEFT JOIN shifts s ON s.shift_id = emp.shift_id
+                WHERE a.date >= $3 AND a.date <= $4
+                GROUP BY a.employee_id
+            ),
+            manual_ot AS (
+                SELECT
+                    a.employee_id,
+                    a.present_days,
+                    a.overtime_hours
+                FROM attendance a
+                WHERE a.month = $1 AND a.year = $2
+                  AND COALESCE(a.uploaded_by, '') != 'AutoSync'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM attendance_daily ad
+                      WHERE ad.employee_id = a.employee_id AND ad.date >= $3 AND ad.date <= $4
+                  )
+            ),
+            combined_ot AS (
+                SELECT * FROM daily_ot
+                UNION ALL
+                SELECT * FROM manual_ot
+            )
             SELECT
                 e.employee_code,
                 e.full_name,
                 e.department,
-                a.total_days,
-                a.present_days,
-                a.overtime_hours,
+                $5::int AS total_days,
+                c.present_days,
+                c.overtime_hours,
                 COALESCE(p.overtime_amount, 0) AS overtime_amount
-            FROM attendance a
-            JOIN employees e ON a.employee_id = e.employee_id
-            LEFT JOIN payroll p ON p.employee_id = e.employee_id AND p.month = a.month AND p.year = a.year
-            WHERE a.month = $1 AND a.year = $2 AND a.overtime_hours > 0
-            ORDER BY a.overtime_hours DESC
+            FROM combined_ot c
+            JOIN employees e ON c.employee_id = e.employee_id
+            LEFT JOIN payroll p ON p.employee_id = e.employee_id AND p.month = $1 AND p.year = $2
+            WHERE c.overtime_hours > 0
+            ORDER BY c.overtime_hours DESC
         `;
-        const result = await db.query(query, [month, year]);
+        const result = await db.query(query, [m, y, startDate, endDate, lastDay]);
         const totals = {
             total_employees: result.rows.length,
             total_overtime_hours: 0,
@@ -295,8 +429,9 @@ class ReportsService {
             totals.total_overtime_hours += parseFloat(r.overtime_hours || 0) || 0;
             totals.total_overtime_amount += parseFloat(r.overtime_amount || 0) || 0;
         });
+        totals.total_overtime_hours = Math.round(totals.total_overtime_hours * 100) / 100;
         return {
-            period: { month, year },
+            period: { month: m, year: y },
             employees: result.rows,
             totals
         };

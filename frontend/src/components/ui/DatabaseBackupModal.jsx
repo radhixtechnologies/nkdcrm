@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import auditRecycleService from '../../services/auditRecycleService';
 import { extractApiError } from '../../services/api';
 import { AnimatedModal } from './SaaSPrimitives';
+import { triggerMicroCelebration } from '../../utils/celebration';
 
 const DatabaseBackupModal = ({ isOpen, onClose }) => {
     const [loadingSummary, setLoadingSummary] = useState(false);
@@ -54,6 +55,7 @@ const DatabaseBackupModal = ({ isOpen, onClose }) => {
             setTimeout(() => URL.revokeObjectURL(url), 10000);
 
             toast.success(`Downloaded ${filename}`, { id: toastId });
+            triggerMicroCelebration();
         } catch (err) {
             toast.error(extractApiError(err, `Failed to export ${format.toUpperCase()} backup`), { id: toastId });
         } finally {

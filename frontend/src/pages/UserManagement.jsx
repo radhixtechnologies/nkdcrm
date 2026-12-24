@@ -1,8 +1,9 @@
 import WorkTable from '../components/common/WorkTable';
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
     Users, Shield, Search, UserPlus, CheckCircle2, XCircle,
-    Clock, Mail, X, RefreshCw, KeyRound, SlidersHorizontal, Layers, Eye, EyeOff, Database
+    Clock, Mail, X, RefreshCw, KeyRound, SlidersHorizontal, Layers, Eye, EyeOff, Database, UserCheck, Copy
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { extractApiError } from '../services/api';
@@ -11,7 +12,9 @@ import ModalPortal from '../components/common/ModalPortal';
 import ResetPasswordModal from '../components/employees/ResetPasswordModal';
 import ModulePermissionsModal from '../components/users/ModulePermissionsModal';
 import RolePermissionsMatrix from '../components/users/RolePermissionsMatrix';
+import RegistrationApprovalsTab from '../components/users/RegistrationApprovalsTab';
 import DatabaseBackupModal from '../components/ui/DatabaseBackupModal';
+import { useConfirm } from '../context/ConfirmContext';
 
 const formatLastLoginIST = (val) => {
     if (!val) return 'Never';
@@ -29,19 +32,25 @@ const formatLastLoginIST = (val) => {
 };
 
 const UserManagement = () => {
+    const confirm = useConfirm();
     const { user, hasPermission, refreshSession } = useAuth();
+    const [searchParams, setSearchParams] = useSearchParams();
     const roleCode = String(user?.roleCode || user?.role?.roleCode || '').toUpperCase();
     const isSuperAdmin = roleCode === 'SUPER_ADMIN';
     const canCreate = hasPermission('USERS', 'can_create');
     const canUpdate = hasPermission('USERS', 'can_update');
 
-    const [activeTab, setActiveTab] = useState('users'); // 'users' | 'roles'
+    const initialTabParam = searchParams.get('tab');
+    const [activeTab, setActiveTab] = useState(
+        initialTabParam === 'roles' ? 'roles' : initialTabParam === 'registrations' ? 'registrations' : 'users'
+    );
     const [employees, setEmployees] = useState([]);
     const [users, setUsers] = useState([]);
     const [roles, setRoles] = useState([]);
     const [allModules, setAllModules] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'INACTIVE'
 
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [resetTargetUser, setResetTargetUser] = useState(null);
@@ -53,6 +62,8 @@ const UserManagement = () => {
     const [useCustomModules, setUseCustomModules] = useState(false);
     const [initialModuleMap, setInitialModuleMap] = useState({});
     const [showCreatePwd, setShowCreatePwd] = useState(false);
+    const [sendPasswordInvite, setSendPasswordInvite] = useState(true);
+    const [generatedInviteLink, setGeneratedInviteLink] = useState('');
 
     const [formData, setFormData] = useState({
         email: '',
@@ -71,7 +82,7 @@ const UserManagement = () => {
         try {
             setLoading(true);
             const [employeesRes, usersRes, rolesRes, modRes] = await Promise.all([
-                api.get('/employees').catch(() => ({ data: { data: [] } })),
+                api.get('/employees?includeTerminated=true').catch(() => api.get('/employees').catch(() => ({ data: { data: [] } }))),
                 api.get('/users'),
                 api.get('/users/roles'),
                 api.get('/users/modules').catch(() => ({ data: { data: [] } }))
@@ -102,6 +113,8 @@ const UserManagement = () => {
             employeeId: employee?.employee_id || null
         });
         setUseCustomModules(false);
+        setSendPasswordInvite(true);
+        setGeneratedInviteLink('');
         const blankMap = {};
         allModules.forEach((m) => {
             blankMap[m.module_id] = { can_view: false, can_write: false };
@@ -144,7 +157,7 @@ const UserManagement = () => {
             toast.error('Login email is required');
             return;
         }
-        if (!formData.password || formData.password.length < 8) {
+        if (!sendPasswordInvite && (!formData.password || formData.password.length < 8)) {
             toast.error('Password must be at least 8 characters');
             return;
         }
@@ -170,17 +183,24 @@ const UserManagement = () => {
 
         setSubmitting(true);
         try {
-            await api.post('/auth/register', {
+            const createRes = await api.post('/auth/register', {
                 email: formData.email.trim(),
-                password: formData.password,
+                password: sendPasswordInvite ? undefined : formData.password,
+                sendPasswordInvite,
                 roleId: parseInt(formData.roleId, 10),
                 employeeId: formData.employeeId || null,
                 customPermissions
             });
 
-            toast.success('Portal login access created successfully!');
-            setShowCreateModal(false);
-            fetchData();
+            await fetchData();
+            const inviteUrl = createRes.data?.data?.inviteLink;
+            if (sendPasswordInvite && inviteUrl) {
+                setGeneratedInviteLink(inviteUrl);
+                toast.success('Portal account created! Share the password setup link with the employee.');
+            } else {
+                toast.success('Portal login access created successfully!');
+                setShowCreateModal(false);
+            }
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to create user'));
         } finally {
@@ -189,6 +209,19 @@ const UserManagement = () => {
     };
 
     const handleRoleChange = async (userId, newRoleId) => {
+        const targetUser = users.find((u) => u.user_id === userId);
+        const nextRole = roles.find((r) => String(r.role_id) === String(newRoleId));
+        if (!nextRole || String(targetUser?.role_id) === String(newRoleId)) return;
+
+        const ok = await confirm({
+            title: 'Change User Role?',
+            message: `Update portal access role for ${targetUser?.email || 'this user'} to "${nextRole.role_name}"?`,
+            details: `Current Role: ${targetUser?.role_name || 'Unknown'}  ➔  New Role: ${nextRole.role_name}`,
+            confirmText: 'Update Role',
+            tone: 'warning'
+        });
+        if (!ok) return;
+
         try {
             await api.put(`/users/${userId}/role`, {
                 roleId: parseInt(newRoleId, 10)
@@ -202,12 +235,24 @@ const UserManagement = () => {
     };
 
     const toggleUserStatus = async (userId, currentStatus) => {
+        const targetUser = users.find((u) => u.user_id === userId);
+        const nextActive = !currentStatus;
+        const ok = await confirm({
+            title: nextActive ? 'Enable Portal Login?' : 'Disable Portal Login?',
+            message: nextActive
+                ? `Re-enable portal sign-in access for ${targetUser?.email || 'this user'}?`
+                : `Immediately revoke portal sign-in access for ${targetUser?.email || 'this user'}?`,
+            confirmText: nextActive ? 'Enable Access' : 'Disable Access',
+            tone: nextActive ? 'primary' : 'danger'
+        });
+        if (!ok) return;
+
         try {
             await api.put(`/users/${userId}/status`, {
-                isActive: !currentStatus
+                isActive: nextActive
             });
-            toast.success(`Login access ${!currentStatus ? 'enabled' : 'disabled'} successfully`);
-            fetchData();
+            await fetchData();
+            toast.success(`Login access ${nextActive ? 'enabled' : 'disabled'} successfully`);
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to update status'));
         }
@@ -215,18 +260,22 @@ const UserManagement = () => {
 
     const q = searchTerm.trim().toLowerCase();
 
-    const filteredUsers = users.filter((u) => {
-        if (!q) return true;
-        const emp = employees.find(e => e.employee_id === u.employee_id);
-        const empName = emp ? `${emp.first_name} ${emp.last_name}`.toLowerCase() : '';
-        const roleName = String(u.role_name || u.role_code || '').toLowerCase();
-        return (
-            empName.includes(q) ||
-            String(u.email || '').toLowerCase().includes(q) ||
-            roleName.includes(q) ||
-            String(emp?.employee_code || '').toLowerCase().includes(q)
-        );
-    });
+    const filteredUsers = users
+        .filter((u) => {
+            if (statusFilter === 'ACTIVE' && !u.is_active) return false;
+            if (statusFilter === 'INACTIVE' && u.is_active) return false;
+            if (!q) return true;
+            const emp = employees.find(e => e.employee_id === u.employee_id);
+            const empName = emp ? `${emp.first_name} ${emp.last_name}`.toLowerCase() : '';
+            const roleName = String(u.role_name || u.role_code || '').toLowerCase();
+            return (
+                empName.includes(q) ||
+                String(u.email || '').toLowerCase().includes(q) ||
+                roleName.includes(q) ||
+                String(emp?.employee_code || '').toLowerCase().includes(q)
+            );
+        })
+        .sort((a, b) => Number(b.is_active) - Number(a.is_active));
 
     const employeesWithoutAccounts = employees
         .filter(emp => !users.some(u => u.employee_id === emp.employee_id))
@@ -243,6 +292,12 @@ const UserManagement = () => {
         });
 
     const customizedUsersCount = users.filter((u) => Number(u.custom_permission_count || 0) > 0).length;
+    const pendingRegistrationsCount = users.filter((u) => u.approval_status === 'PENDING_APPROVAL').length;
+
+    const switchMainTab = (tabKey) => {
+        setActiveTab(tabKey);
+        setSearchParams(tabKey === 'users' ? {} : { tab: tabKey }, { replace: true });
+    };
 
     if (loading) {
         return (
@@ -305,7 +360,7 @@ const UserManagement = () => {
                         <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs gap-1">
                             <button
                                 type="button"
-                                onClick={() => setActiveTab('users')}
+                                onClick={() => switchMainTab('users')}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                                     activeTab === 'users'
                                         ? 'bg-white text-slate-900 shadow-xs'
@@ -317,7 +372,24 @@ const UserManagement = () => {
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setActiveTab('roles')}
+                                onClick={() => switchMainTab('registrations')}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    activeTab === 'registrations'
+                                        ? 'bg-white text-slate-900 shadow-xs'
+                                        : 'text-slate-200 hover:text-white'
+                                }`}
+                            >
+                                <UserCheck size={13} />
+                                <span>Registration Approvals</span>
+                                {pendingRegistrationsCount > 0 && (
+                                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
+                                        {pendingRegistrationsCount}
+                                    </span>
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => switchMainTab('roles')}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                                     activeTab === 'roles'
                                         ? 'bg-white text-slate-900 shadow-xs'
@@ -342,7 +414,13 @@ const UserManagement = () => {
                 </div>
             </div>
 
-            {activeTab === 'roles' ? (
+            {activeTab === 'registrations' ? (
+                <RegistrationApprovalsTab
+                    roles={roles}
+                    employees={employees}
+                    onRefreshParent={fetchData}
+                />
+            ) : activeTab === 'roles' ? (
                 <RolePermissionsMatrix
                     roles={roles}
                     onPermissionsUpdated={() => {
@@ -375,9 +453,27 @@ const UserManagement = () => {
                             )}
                         </div>
                         <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 flex-wrap">
-                            <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {users.filter(u => u.is_active).length} Active Accounts
-                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setStatusFilter('ALL')}
+                                className={`px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${statusFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                            >
+                                All ({users.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStatusFilter('ACTIVE')}
+                                className={`px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${statusFilter === 'ACTIVE' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}`}
+                            >
+                                {users.filter(u => u.is_active).length} Active
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStatusFilter('INACTIVE')}
+                                className={`px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${statusFilter === 'INACTIVE' ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'}`}
+                            >
+                                {users.filter(u => !u.is_active).length} Inactive
+                            </button>
                             <span className="px-2.5 py-1 rounded-full bg-primary-50 text-primary-700 border border-primary-200">
                                 {customizedUsersCount} Custom Permission(s)
                             </span>
@@ -426,10 +522,12 @@ const UserManagement = () => {
                                                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                                             u.is_active
                                                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                                : isSuper
+                                                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
                                                                 : 'bg-rose-50 text-rose-700 border border-rose-200'
                                                         }`}>
                                                             {u.is_active ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
-                                                            {u.is_active ? 'Active' : 'Inactive'}
+                                                            {u.is_active ? 'Active' : isSuper ? 'Inactive Super Admin' : 'Inactive'}
                                                         </span>
                                                         {customCount > 0 && (
                                                             <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
@@ -509,13 +607,13 @@ const UserManagement = () => {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100">
-                                            {filteredUsers.map(u => {
+                                            {filteredUsers.map((u, idx) => {
                                                 const emp = employees.find(e => e.employee_id === u.employee_id);
                                                 const isSuper = String(u.role_code || '').toUpperCase() === 'SUPER_ADMIN';
                                                 const customCount = Number(u.custom_permission_count || 0);
                                                 const displayName = emp ? `${emp.first_name} ${emp.last_name}` : (u.full_name || 'Portal / Client User');
                                                 return (
-                                                    <tr key={u.user_id} className="table-row-luxury group">
+                                                    <tr key={u.user_id} className="table-row-luxury row-enter group" style={{ '--row-index': idx }}>
                                                         <td className="px-3.5 lg:px-4 py-3.5">
                                                             <div className="font-bold text-slate-900">{displayName}</div>
                                                             <div className="text-[11px] text-slate-600 truncate max-w-[230px]">{u.email}</div>
@@ -542,9 +640,11 @@ const UserManagement = () => {
                                                                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
                                                                     u.is_active
                                                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                        : isSuper
+                                                                        ? 'bg-rose-100 text-rose-800 border border-rose-300'
                                                                         : 'bg-rose-50 text-rose-700 border-rose-200'
                                                                 }`}>
-                                                                    {u.is_active ? 'Active' : 'Inactive'}
+                                                                    {u.is_active ? 'Active' : isSuper ? 'Inactive Super Admin' : 'Inactive'}
                                                                 </span>
                                                                 {isSuper ? (
                                                                     <span className="text-[10px] font-bold text-slate-500">Full Unrestricted</span>
@@ -719,7 +819,46 @@ const UserManagement = () => {
                                     </div>
                                 )}
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {generatedInviteLink ? (
+                                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-3">
+                                        <p className="text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
+                                            <CheckCircle2 size={15} className="text-emerald-600" />
+                                            Account Ready! Share Self-Set Password Link
+                                        </p>
+                                        <p className="text-[11px] text-emerald-800">
+                                            Employee will set their own private password (Admins cannot view it). Valid for 48 hours:
+                                        </p>
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="text"
+                                                readOnly
+                                                value={generatedInviteLink}
+                                                className="input-field font-mono text-xs bg-white"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    navigator.clipboard.writeText(generatedInviteLink);
+                                                    toast.success('Invite link copied!');
+                                                }}
+                                                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                                            >
+                                                <Copy size={13} /> Copy
+                                            </button>
+                                        </div>
+                                        <div className="flex justify-end pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowCreateModal(false)}
+                                                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                                            >
+                                                Done
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                <>
+                                <div className="space-y-3">
                                     <div>
                                         <label className="input-label">Login Email *</label>
                                         <input
@@ -732,27 +871,52 @@ const UserManagement = () => {
                                         />
                                     </div>
 
-                                    <div>
-                                        <label className="input-label">Temporary Password *</label>
-                                        <div className="relative">
-                                            <input
-                                                type={showCreatePwd ? 'text' : 'password'}
-                                                value={formData.password}
-                                                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                                required
-                                                minLength={8}
-                                                className="input-field pr-9"
-                                                placeholder="Min 8 chars"
-                                            />
+                                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+                                        <label className="text-xs font-bold text-slate-800 block">Password Setup Method</label>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             <button
                                                 type="button"
-                                                onClick={() => setShowCreatePwd((p) => !p)}
-                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                                                aria-label="Toggle temporary password visibility"
+                                                onClick={() => setSendPasswordInvite(true)}
+                                                className={`p-2 rounded-lg border text-left text-[11px] font-bold cursor-pointer transition-all ${
+                                                    sendPasswordInvite ? 'bg-primary-50 border-primary-500 text-primary-900' : 'bg-white border-slate-200 text-slate-600'
+                                                }`}
                                             >
-                                                {showCreatePwd ? <EyeOff size={15} /> : <Eye size={15} />}
+                                                Employee Sets Own Password
+                                                <span className="block font-normal text-[10px] text-slate-500 mt-0.5">Generates private 48h setup link</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSendPasswordInvite(false)}
+                                                className={`p-2 rounded-lg border text-left text-[11px] font-bold cursor-pointer transition-all ${
+                                                    !sendPasswordInvite ? 'bg-primary-50 border-primary-500 text-primary-900' : 'bg-white border-slate-200 text-slate-600'
+                                                }`}
+                                            >
+                                                Set Temporary Password
+                                                <span className="block font-normal text-[10px] text-slate-500 mt-0.5">Admin enters initial password</span>
                                             </button>
                                         </div>
+
+                                        {!sendPasswordInvite && (
+                                            <div className="relative pt-1">
+                                                <input
+                                                    type={showCreatePwd ? 'text' : 'password'}
+                                                    value={formData.password}
+                                                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                                    required={!sendPasswordInvite}
+                                                    minLength={8}
+                                                    className="input-field pr-9 bg-white"
+                                                    placeholder="Temporary password (Min 8 chars)"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowCreatePwd((p) => !p)}
+                                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                                                    aria-label="Toggle temporary password visibility"
+                                                >
+                                                    {showCreatePwd ? <EyeOff size={15} /> : <Eye size={15} />}
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
 
@@ -860,9 +1024,11 @@ const UserManagement = () => {
                                         disabled={submitting}
                                         className="btn-enterprise-primary btn-shimmer px-5 py-2 text-xs sm:text-sm font-bold text-white rounded-xl shadow-xs disabled:opacity-60 cursor-pointer"
                                     >
-                                        {submitting ? 'Creating...' : 'Create Account'}
+                                        {submitting ? 'Creating...' : sendPasswordInvite ? 'Create & Generate Setup Link' : 'Create Account'}
                                     </button>
                                 </div>
+                                </>
+                                )}
                             </form>
                         </div>
                     </div>

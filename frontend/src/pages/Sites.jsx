@@ -18,6 +18,8 @@ import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
 import GeofenceMapBoard from '../components/map/GeofenceMapBoard';
 import SuperAdminGeofenceControl from '../components/sites/SuperAdminGeofenceControl';
+import { SkeletonCardGrid, EmptyState } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const formatDateInput = (val) => {
     if (!val) return '';
@@ -74,12 +76,11 @@ const SiteFormModal = ({ onClose, onSuccess, initialData = null }) => {
                 };
                 if (isEdit) {
                     await siteService.updateSite(initialData.site_id, payload);
-                    toast.success('Site updated successfully');
                 } else {
                     await siteService.createSite(payload);
-                    toast.success('Site created successfully');
                 }
-                onSuccess();
+                if (onSuccess) await onSuccess();
+                toast.success(isEdit ? 'Site updated successfully' : 'Site created successfully');
                 onClose();
             } catch (err) {
                 console.error(err);
@@ -306,6 +307,7 @@ const inferSiteVoltage = (site) => {
 
 const Sites = () => {
     const { user, hasPermission } = useAuth();
+    const confirm = useConfirm();
     const isSuperAdmin = String(user?.roleCode || user?.role?.roleCode || '').toUpperCase() === 'SUPER_ADMIN';
     const canCreate = hasPermission('SITES', 'can_create');
     const canUpdate = hasPermission('SITES', 'can_update');
@@ -376,11 +378,17 @@ const Sites = () => {
     }, [fetchSites]);
 
     const handleDelete = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this site?")) return;
+        const ok = await confirm({
+            title: 'Delete Project Site?',
+            message: 'Are you sure you want to delete this site? Linked attendance and reports remain protected.',
+            confirmText: 'Delete Site',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await siteService.deleteSite(id);
+            await fetchSites();
             toast.success("Site deleted");
-            fetchSites();
         } catch (err) {
             toast.error(extractApiError(err, "Delete failed"));
         }
@@ -565,17 +573,34 @@ const Sites = () => {
 
             {/* Sites Display (Cards View or Table View) */}
             {loading ? (
-                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400">
-                    <Activity size={28} className="animate-spin mx-auto mb-2 text-primary-500" />
-                    Loading turnkey power sites...
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                    <SkeletonCardGrid count={6} />
                 </div>
             ) : filteredSites.length === 0 ? (
-                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center">
-                    <MapPin size={48} className="mx-auto text-slate-300 mb-3" />
-                    <h3 className="text-base font-bold text-slate-800">No Power Sites Found</h3>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-                        No sites matched your search or filter criteria. Create a new site or clear filters.
-                    </p>
+                <div className="bg-white rounded-2xl border border-slate-200">
+                    <EmptyState
+                        icon={MapPin}
+                        title="No Power Sites Found"
+                        description="No sites matched your search or filter criteria. Create a new project site or import from Excel."
+                        action={canCreate ? (
+                            <div className="flex items-center gap-2 flex-wrap justify-center">
+                                <button
+                                    type="button"
+                                    onClick={() => { setEditingSite(null); setShowForm(true); }}
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                                >
+                                    <Plus size={14} /> Add Site
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowImportSites(true)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                                >
+                                    <Upload size={14} /> Import Excel
+                                </button>
+                            </div>
+                        ) : null}
+                    />
                 </div>
             ) : viewMode === 'map' ? (
                 <GeofenceMapBoard
@@ -705,10 +730,10 @@ const Sites = () => {
                 /* Detailed Compliance Table View + Mobile Cards */
                 <div className="space-y-4">
                     <div className="grid grid-cols-1 gap-3 md:hidden">
-                        {filteredSites.map((site) => {
+                        {filteredSites.map((site, idx) => {
                             const volt = inferSiteVoltage(site);
                             return (
-                                <div key={site.site_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
+                                <div key={site.site_id} style={{ '--row-index': idx }} className="enterprise-card card-glow-border row-enter p-4 space-y-2.5 text-xs">
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="text-[11px] font-mono text-slate-400 font-bold">{site.site_code}</div>
@@ -761,10 +786,10 @@ const Sites = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {filteredSites.map(site => {
+                                    {filteredSites.map((site, idx) => {
                                         const volt = inferSiteVoltage(site);
                                         return (
-                                            <tr key={site.site_id} className="table-row-luxury">
+                                            <tr key={site.site_id} style={{ '--row-index': idx }} className="table-row-luxury row-enter">
                                                 <td className="py-3 px-4 font-mono font-bold text-slate-800">{site.site_code}</td>
                                                 <td className="py-3 px-4">
                                                     <div className="font-bold text-slate-900">{canUpdate ? <InlineName site={site} refresh={fetchSites}/> : site.site_name}</div>

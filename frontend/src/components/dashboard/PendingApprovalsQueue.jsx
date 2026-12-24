@@ -51,9 +51,13 @@ const PendingApprovalsQueue = () => {
                             <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
                                 Instant Approvals &amp; Finance Queue
                             </h3>
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black tabular-nums">
-                                {items.length} Actionable
-                            </span>
+                            {loading ? (
+                                <span className="shimmer-skeleton h-5 w-20 rounded-full inline-block" />
+                            ) : (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black tabular-nums">
+                                    {items.length} Actionable
+                                </span>
+                            )}
                         </div>
                         <p className="text-xs text-slate-500">
                             1-Click approve Leaves or reply/schedule Site Expenses directly from your command dashboard

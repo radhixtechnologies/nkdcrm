@@ -105,11 +105,13 @@ export const AuthProvider = ({ children }) => {
         };
     }, [refreshSession, resetSessionState]);
 
-    const login = async (email, password) => {
+    const login = async (identifier, password) => {
         try {
             const deviceInfo = await collectClientDeviceInfo();
+            const cleanId = String(identifier || '').trim();
             const response = await api.post('/auth/login', {
-                email,
+                identifier: cleanId,
+                email: cleanId,
                 password,
                 deviceInfo
             });
@@ -143,6 +145,50 @@ export const AuthProvider = ({ children }) => {
             return {
                 success: false,
                 message: error.response?.data?.message || 'Login failed. Please try again.'
+            };
+        }
+    };
+
+    const loginWithOtp = async (identifier, { otp = '', verificationToken = '' } = {}) => {
+        try {
+            const deviceInfo = await collectClientDeviceInfo();
+            const cleanId = String(identifier || '').trim();
+            const response = await api.post('/auth/login-otp', {
+                identifier: cleanId,
+                otp,
+                verificationToken,
+                deviceInfo
+            });
+
+            if (response.data && response.data.success) {
+                const { token: newToken, user: newUser, permissions: newPermissions, device: newDevice } = response.data.data;
+
+                setToken(newToken);
+                setUser(newUser);
+                setPermissions(newPermissions || []);
+                if (newDevice) {
+                    setCurrentDevice(newDevice);
+                    localStorage.setItem('nkd_current_device', JSON.stringify(newDevice));
+                }
+
+                localStorage.setItem('token', newToken);
+                localStorage.setItem('user', JSON.stringify(newUser));
+                localStorage.setItem('permissions', JSON.stringify(newPermissions || []));
+
+                api.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
+
+                return { success: true };
+            }
+
+            return {
+                success: false,
+                message: response.data?.message || 'OTP login failed.'
+            };
+        } catch (error) {
+            console.error('OTP login error:', error);
+            return {
+                success: false,
+                message: error.response?.data?.message || 'OTP sign-in failed. Please try again.'
             };
         }
     };
@@ -188,6 +234,7 @@ export const AuthProvider = ({ children }) => {
         currentDevice,
         loading,
         login,
+        loginWithOtp,
         logout,
         refreshSession,
         hasPermission,

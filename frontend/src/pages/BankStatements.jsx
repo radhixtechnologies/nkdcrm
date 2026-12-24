@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import { AnimatedModal, AnimatedNumber, SegmentedTabs, EmptyState, SkeletonTableRows, SkeletonCardGrid } from '../components/ui/SaaSPrimitives';
 import { HorizontalBarChart } from '../components/charts/OperationalDiagrams';
+import { useConfirm } from '../context/ConfirmContext';
 
 const BANKS = [
     {
@@ -71,6 +72,7 @@ const formatBytes = (bytes) => {
 };
 
 const BankStatements = () => {
+    const confirm = useConfirm();
     const { hasPermission } = useAuth();
     const canCreate = hasPermission('BANK_STATEMENTS', 'can_create');
     const canDelete = hasPermission('BANK_STATEMENTS', 'can_delete');
@@ -174,7 +176,7 @@ const BankStatements = () => {
         setUploading(true);
         try {
             await bankStatementService.upload(fd);
-            toast.success('Bank statement stored securely in vault');
+            await loadStatements();
             setShowUploadModal(false);
             setSelectedFile(null);
             setUploadForm((p) => ({
@@ -190,7 +192,7 @@ const BankStatements = () => {
                 total_debits: '',
                 remarks: ''
             }));
-            loadStatements();
+            toast.success('Bank statement stored securely in vault');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to upload bank statement'));
         } finally {
@@ -199,11 +201,17 @@ const BankStatements = () => {
     };
 
     const handleDelete = async (stmt) => {
-        if (!window.confirm(`Delete ${stmt.bank_name} statement "${stmt.file_name}"?`)) return;
+        const ok = await confirm({
+            title: 'Delete Bank Statement?',
+            message: `Delete ${stmt.bank_name} statement "${stmt.file_name}"?`,
+            confirmText: 'Delete Statement',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await bankStatementService.remove(stmt.statement_id);
+            await loadStatements();
             toast.success('Bank statement deleted');
-            loadStatements();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete statement'));
         }
@@ -311,15 +319,19 @@ const BankStatements = () => {
                                     </div>
                                 </div>
                                 <span className="text-2xl font-black text-slate-900 tabular-nums">
-                                    <AnimatedNumber value={bank.total_statements} />
+                                    <AnimatedNumber value={bank.total_statements} loading={loading} />
                                 </span>
                             </div>
 
                             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                                 <span className="text-slate-500 font-semibold">Latest Closing Balance</span>
-                                <span className="font-mono font-black text-slate-900 tabular-nums">
-                                    {bank.latest_closing_balance !== null ? formatINR(bank.latest_closing_balance) : '—'}
-                                </span>
+                                {loading ? (
+                                    <span className="shimmer-skeleton h-4 w-20 rounded inline-block" />
+                                ) : (
+                                    <span className="font-mono font-black text-slate-900 tabular-nums">
+                                        {bank.latest_closing_balance !== null ? formatINR(bank.latest_closing_balance) : '—'}
+                                    </span>
+                                )}
                             </div>
                         </Motion.button>
                     );
@@ -409,7 +421,7 @@ const BankStatements = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {loading ? (
+                            {loading && statements.length === 0 ? (
                                 <SkeletonTableRows rows={6} columns={7} />
                             ) : statements.length === 0 ? (
                                 <tr>

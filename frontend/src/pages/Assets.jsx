@@ -12,6 +12,8 @@ import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
+import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid, SegmentedTabs } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const getIstToday = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -48,6 +50,7 @@ const CONDITIONS = [
 ];
 
 const Assets = () => {
+    const confirm = useConfirm();
     const { hasPermission } = useAuth();
     const canCreate = hasPermission('ASSETS', 'can_create');
     const canUpdate = hasPermission('ASSETS', 'can_update');
@@ -86,7 +89,7 @@ const Assets = () => {
         category: 'UNIFORM',
         brand_model: '',
         serial_number: '',
-        quantity_total: 10,
+        quantity_total: 1,
         cost: 0,
         condition: 'NEW',
         site_id: '',
@@ -153,25 +156,30 @@ const Assets = () => {
         try {
             if (editingAsset) {
                 await assetService.updateAsset(editingAsset.asset_id, assetForm);
-                toast.success('Asset updated');
             } else {
                 await assetService.createAsset(assetForm);
-                toast.success('Asset created');
             }
+            await fetchData();
             setShowAssetModal(false);
             setEditingAsset(null);
-            fetchData();
+            toast.success(editingAsset ? 'Asset updated' : 'Asset created');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to save asset'));
         }
     };
 
     const handleDeleteAsset = async (id, name) => {
-        if (!window.confirm(`Delete asset "${name}"?`)) return;
+        const ok = await confirm({
+            title: 'Delete Asset Record?',
+            message: `Delete asset "${name}" from inventory?`,
+            confirmText: 'Delete Asset',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await assetService.deleteAsset(id);
+            await fetchData();
             toast.success('Asset deleted');
-            fetchData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete asset'));
         }
@@ -186,9 +194,9 @@ const Assets = () => {
                 issued_date: allocateForm.issued_date && String(allocateForm.issued_date).trim() !== '' ? String(allocateForm.issued_date).trim() : getIstToday()
             };
             await assetService.allocateAsset(payload);
-            toast.success('Asset allocated to employee');
+            await fetchData();
             setShowAllocateModal(false);
-            fetchData();
+            toast.success('Asset allocated to employee');
         } catch (err) {
             toast.error(extractApiError(err, 'Allocation failed'));
         }
@@ -203,10 +211,10 @@ const Assets = () => {
                 returned_date: returnForm.returned_date && String(returnForm.returned_date).trim() !== '' ? String(returnForm.returned_date).trim() : getIstToday()
             };
             await assetService.returnAsset(selectedAllocation.allocation_id, payload);
-            toast.success('Asset marked as returned to inventory');
+            await fetchData();
             setShowReturnModal(false);
             setSelectedAllocation(null);
-            fetchData();
+            toast.success('Asset marked as returned to inventory');
         } catch (err) {
             toast.error(extractApiError(err, 'Return failed'));
         }
@@ -317,7 +325,7 @@ const Assets = () => {
                                         category: 'UNIFORM',
                                         brand_model: '',
                                         serial_number: '',
-                                        quantity_total: 10,
+                                        quantity_total: 1,
                                         cost: 0,
                                         condition: 'NEW',
                                         site_id: '',
@@ -339,62 +347,46 @@ const Assets = () => {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
                 <div className="enterprise-card card-glow-border animate-stagger-1 p-4">
                     <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Units</div>
-                    <div className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums">{stats.total_units || 0}</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1.5 tabular-nums"><AnimatedNumber value={stats.total_units || 0} loading={loading} /></div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Purchased items</div>
                 </div>
 
                 <div className="enterprise-card card-glow-border animate-stagger-2 p-4">
                     <div className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Allocated</div>
-                    <div className="text-2xl font-black text-indigo-700 mt-1.5 tabular-nums">{stats.allocated_units || 0}</div>
+                    <div className="text-2xl font-black text-indigo-700 mt-1.5 tabular-nums"><AnimatedNumber value={stats.allocated_units || 0} loading={loading} /></div>
                     <div className="text-[11px] text-indigo-600 mt-0.5">In use by staff</div>
                 </div>
 
                 <div className="enterprise-card card-glow-border animate-stagger-3 p-4">
                     <div className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">In Stock</div>
-                    <div className="text-2xl font-black text-emerald-700 mt-1.5 tabular-nums">{stats.available_stock || 0}</div>
+                    <div className="text-2xl font-black text-emerald-700 mt-1.5 tabular-nums"><AnimatedNumber value={stats.available_stock || 0} loading={loading} /></div>
                     <div className="text-[11px] text-emerald-600 mt-0.5">Ready for issuance</div>
                 </div>
 
                 <div className="enterprise-card card-glow-border animate-stagger-4 p-4">
                     <div className="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Damaged / Repair</div>
-                    <div className="text-2xl font-black text-rose-700 mt-1.5 tabular-nums">{stats.damaged_count || 0}</div>
+                    <div className="text-2xl font-black text-rose-700 mt-1.5 tabular-nums"><AnimatedNumber value={stats.damaged_count || 0} loading={loading} /></div>
                     <div className="text-[11px] text-rose-600 mt-0.5">Reconciliation needed</div>
                 </div>
 
                 <div className="enterprise-card card-glow-border animate-stagger-1 p-4 col-span-2 sm:col-span-2 lg:col-span-1">
                     <div className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Inventory Value</div>
                     <div className="text-xl font-black text-amber-700 mt-1.5 truncate tabular-nums">
-                        ₹{parseFloat(stats.total_inventory_value || 0).toLocaleString('en-IN')}
+                        <AnimatedNumber value={parseFloat(stats.total_inventory_value || 0)} loading={loading} format="currency" />
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">Total asset capital</div>
                 </div>
             </div>
 
             {/* Tabs */}
-            <div className="border-b border-slate-200 overflow-x-auto no-scrollbar">
-                <nav className="flex space-x-8 min-w-max">
-                    <button
-                        onClick={() => setActiveTab('inventory')}
-                        className={`pb-3 px-1 border-b-2 font-medium text-sm whitespace-nowrap shrink-0 transition-colors ${
-                            activeTab === 'inventory'
-                                ? 'border-primary-600 text-primary-600'
-                                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                        }`}
-                    >
-                        Assets Inventory ({assets.length})
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('allocations')}
-                        className={`pb-3 px-1 border-b-2 font-medium text-sm whitespace-nowrap shrink-0 transition-colors ${
-                            activeTab === 'allocations'
-                                ? 'border-primary-600 text-primary-600'
-                                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                        }`}
-                    >
-                        Employee Allocations & Returns ({allocations.length})
-                    </button>
-                </nav>
-            </div>
+            <SegmentedTabs
+                activeTab={activeTab}
+                onChange={setActiveTab}
+                tabs={[
+                    { id: 'inventory', label: 'Assets Inventory', icon: Laptop, count: assets.length },
+                    { id: 'allocations', label: 'Employee Allocations & Returns', icon: UserCheck, count: allocations.length }
+                ]}
+            />
 
             {/* TAB 1: Inventory */}
             {activeTab === 'inventory' && (
@@ -454,12 +446,12 @@ const Assets = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {loading ? (
-                                        <tr><td colSpan="9" className="text-center py-8 text-slate-400">Loading assets...</td></tr>
+                                        <SkeletonTableRows rows={6} columns={9} />
                                     ) : filteredAssets.length === 0 ? (
                                         <tr><td colSpan="9" className="text-center py-10 text-slate-400">No assets found.</td></tr>
                                     ) : (
-                                        filteredAssets.map((a) => (
-                                            <tr key={a.asset_id} className="table-row-luxury">
+                                        filteredAssets.map((a, idx) => (
+                                            <tr key={a.asset_id} style={{ '--row-index': idx }} className="table-row-luxury row-enter">
                                                 <td className="py-3 px-4">
                                                     <div className="font-semibold text-slate-900 flex items-center gap-2">
                                                         {getCategoryIcon(a.category)}
@@ -542,12 +534,12 @@ const Assets = () => {
                     {/* Mobile Inventory Cards */}
                     <div className="block md:hidden space-y-3">
                         {loading ? (
-                            <div className="text-center py-8 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">Loading assets...</div>
+                            <SkeletonCardGrid count={4} />
                         ) : filteredAssets.length === 0 ? (
                             <div className="text-center py-8 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200">No assets found.</div>
                         ) : (
-                            filteredAssets.map((a) => (
-                                <div key={a.asset_id} className="enterprise-card card-glow-border p-4 space-y-2.5 text-xs">
+                            filteredAssets.map((a, idx) => (
+                                <div key={a.asset_id} style={{ '--row-index': idx }} className="enterprise-card card-glow-border row-enter p-4 space-y-2.5 text-xs">
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
                                             <div className="font-bold text-slate-900 flex items-center gap-1.5 text-sm">

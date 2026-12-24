@@ -144,8 +144,8 @@ const SiteShift = () => {
         setSavingKey(key);
         try {
             await shiftService.assignShift(empCode, shiftId ? Number(shiftId) : null);
-            toast.success(shiftId ? `Shift assigned to ${empCode}` : `Shift cleared for ${empCode}`);
             await fetchAdminData();
+            toast.success(shiftId ? `Shift assigned to ${empCode}` : `Shift cleared for ${empCode}`);
         } catch (error) {
             toast.error(extractApiError(error, 'Failed to assign shift'));
         } finally {
@@ -158,8 +158,8 @@ const SiteShift = () => {
         setSavingKey(key);
         try {
             await employeeService.updateEmployee(empCode, { site_id: siteId ? Number(siteId) : null });
-            toast.success(siteId ? `Work location updated for ${empCode}` : `Site cleared for ${empCode}`);
             await fetchAdminData();
+            toast.success(siteId ? `Work location updated for ${empCode}` : `Site cleared for ${empCode}`);
         } catch (error) {
             toast.error(extractApiError(error, 'Failed to update site'));
         } finally {
@@ -193,10 +193,11 @@ const SiteShift = () => {
             await Promise.all(
                 selectedCodes.map((code) => shiftService.assignShift(code, Number(bulkShiftId)))
             );
-            toast.success(`Shift assigned to ${selectedCodes.length} employee(s)!`);
+            const assignedCount = selectedCodes.length;
             setSelectedCodes([]);
             setBulkShiftId('');
             await fetchAdminData();
+            toast.success(`Shift assigned to ${assignedCount} employee(s)!`);
         } catch (error) {
             toast.error(extractApiError(error, 'Bulk shift assignment failed'));
         } finally {

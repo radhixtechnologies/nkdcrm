@@ -219,27 +219,44 @@ class AttendanceService {
         const lastDay = new Date(y, m, 0).getDate();
         const endDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
-        // Aggregate daily statuses and extra hours above 8h directly from attendance_daily
+        // Aggregate daily statuses and extra hours above expected net shift hours (after break)
         const dailyQuery = `
             SELECT
-                employee_id,
-                UPPER(status) AS status,
+                a.employee_id,
+                UPPER(a.status) AS status,
                 COUNT(*)::int AS count,
                 COALESCE(SUM(
                     CASE
-                        WHEN check_in IS NOT NULL AND check_out IS NOT NULL THEN
-                            GREATEST(0, (
-                                (CASE WHEN check_out >= check_in
-                                    THEN EXTRACT(EPOCH FROM (check_out - check_in))
-                                    ELSE EXTRACT(EPOCH FROM (check_out - check_in)) + 86400
-                                END) / 3600.0
-                            ) - 8.0)
+                        WHEN a.check_in IS NOT NULL AND a.check_out IS NOT NULL THEN
+                            GREATEST(0,
+                                (
+                                    (CASE WHEN a.check_out >= a.check_in
+                                        THEN EXTRACT(EPOCH FROM (a.check_out - a.check_in))
+                                        ELSE EXTRACT(EPOCH FROM (a.check_out - a.check_in)) + 86400
+                                    END) / 3600.0
+                                )
+                                - (COALESCE(a.break_taken_minutes, s.break_minutes, 60) / 60.0)
+                                - COALESCE(
+                                    CASE WHEN s.start_time IS NOT NULL AND s.end_time IS NOT NULL THEN
+                                        GREATEST(1.0,
+                                            ((CASE WHEN s.end_time >= s.start_time
+                                                THEN EXTRACT(EPOCH FROM (s.end_time - s.start_time))
+                                                ELSE EXTRACT(EPOCH FROM (s.end_time - s.start_time)) + 86400
+                                            END) / 3600.0) - (COALESCE(s.break_minutes, 60) / 60.0)
+                                        )
+                                    ELSE 8.0
+                                    END,
+                                    8.0
+                                )
+                            )
                         ELSE 0
                     END
                 ), 0) AS calc_ot_hours
-            FROM attendance_daily
-            WHERE date >= $1 AND date <= $2
-            GROUP BY employee_id, UPPER(status)
+            FROM attendance_daily a
+            JOIN employees e ON e.employee_id = a.employee_id
+            LEFT JOIN shifts s ON s.shift_id = e.shift_id
+            WHERE a.date >= $1 AND a.date <= $2
+            GROUP BY a.employee_id, UPPER(a.status)
         `;
 
         const dailyResult = await db.query(dailyQuery, [startDate, endDate]);
@@ -286,7 +303,7 @@ class AttendanceService {
                     weekly_off_days = EXCLUDED.weekly_off_days,
                     leave_days = EXCLUDED.leave_days,
                     half_days = EXCLUDED.half_days,
-                    overtime_hours = GREATEST(attendance.overtime_hours, EXCLUDED.overtime_hours),
+                    overtime_hours = EXCLUDED.overtime_hours,
                     updated_at = CURRENT_TIMESTAMP
             `, [
                 empId, m, y, lastDay,

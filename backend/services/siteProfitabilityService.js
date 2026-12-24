@@ -6,7 +6,7 @@ const toNum = (v) => {
 };
 
 const getSiteProfitability = async () => {
-    const [sitesRes, invRes, expRes, payRes, venRes] = await Promise.all([
+    const [sitesRes, invRes, expRes, payRes, venRes, latestPeriodRes] = await Promise.all([
         db.query(`
             SELECT site_id, site_code, site_name, city, state, is_active
             FROM sites
@@ -30,10 +30,21 @@ const getSiteProfitability = async () => {
             GROUP BY site_id
         `).catch(() => ({ rows: [] })),
         db.query(`
+            WITH latest_period AS (
+                SELECT month, year
+                FROM payroll
+                GROUP BY month, year
+                ORDER BY year DESC, month DESC
+                LIMIT 1
+            )
             SELECT e.site_id,
-                   COALESCE(SUM(p.gross_earnings), 0)::numeric AS total_payroll_cost,
-                   COUNT(DISTINCT e.employee_id)::int AS staff_count
+                   COALESCE(SUM(p.net_salary), 0)::numeric AS total_payroll_cost,
+                   COALESCE(SUM(p.gross_earnings), 0)::numeric AS total_payroll_gross,
+                   COUNT(DISTINCT e.employee_id)::int AS staff_count,
+                   MAX(p.month)::int AS period_month,
+                   MAX(p.year)::int AS period_year
             FROM payroll p
+            JOIN latest_period lp ON p.month = lp.month AND p.year = lp.year
             JOIN employees e ON p.employee_id = e.employee_id
             WHERE e.site_id IS NOT NULL
             GROUP BY e.site_id
@@ -45,6 +56,15 @@ const getSiteProfitability = async () => {
             FROM vendor_invoices
             WHERE site_id IS NOT NULL
             GROUP BY site_id
+        `).catch(() => ({ rows: [] })),
+        db.query(`
+            SELECT month, year,
+                   COALESCE(SUM(net_salary), 0)::numeric AS total_net,
+                   COALESCE(SUM(gross_earnings), 0)::numeric AS total_gross
+            FROM payroll
+            GROUP BY month, year
+            ORDER BY year DESC, month DESC
+            LIMIT 1
         `).catch(() => ({ rows: [] }))
     ]);
 
@@ -126,10 +146,21 @@ const getSiteProfitability = async () => {
         }
     );
 
+    const latestPeriod = latestPeriodRes.rows[0] || null;
+    const siteAssignedPayroll = siteRows.reduce((acc, r) => acc + r.payroll_cost, 0);
+    const totalCompanyPayrollNet = latestPeriod ? toNum(latestPeriod.total_net) : siteAssignedPayroll;
+    const unassignedPayrollCost = Math.max(0, totalCompanyPayrollNet - siteAssignedPayroll);
+
     summary.net_margin = summary.total_billed - summary.total_cost;
     summary.avg_margin_pct = summary.total_billed > 0
         ? Math.round((summary.net_margin / summary.total_billed) * 100)
         : 0;
+    summary.latest_payroll_total = totalCompanyPayrollNet;
+    summary.site_assigned_payroll = siteAssignedPayroll;
+    summary.unassigned_payroll_cost = unassignedPayrollCost;
+    summary.latest_payroll_period = latestPeriod
+        ? { month: Number(latestPeriod.month), year: Number(latestPeriod.year) }
+        : null;
 
     return {
         summary,

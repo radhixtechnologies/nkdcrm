@@ -47,9 +47,25 @@ const DonutChart = ({ data = [], size = 200, title = 'Total', subtitle = '' }) =
     }, { offset: 0, items: [] }).items;
 
     return (
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-6 p-2">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-6 p-2 relative">
             {/* Donut SVG */}
             <div className="relative shrink-0" style={{ width: size, height: size }}>
+                <AnimatePresence>
+                    {hoveredIdx !== null && slices[hoveredIdx] && (
+                        <Motion.div
+                            key={`tip-${hoveredIdx}`}
+                            initial={{ opacity: 0, y: 6, scale: 0.94 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 4, scale: 0.94 }}
+                            transition={{ duration: 0.14 }}
+                            className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-xl bg-slate-900/95 text-white text-[11px] font-bold shadow-xl border border-slate-700/80 whitespace-nowrap flex items-center gap-2"
+                        >
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: slices[hoveredIdx].color }} />
+                            <span>{slices[hoveredIdx].label}:</span>
+                            <span className="font-mono text-sky-300 tabular-nums">{slices[hoveredIdx].val} ({slices[hoveredIdx].percentage}%)</span>
+                        </Motion.div>
+                    )}
+                </AnimatePresence>
                 <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90 overflow-visible">
                     {/* Background Ring */}
                     <circle
@@ -65,24 +81,31 @@ const DonutChart = ({ data = [], size = 200, title = 'Total', subtitle = '' }) =
                     {slices.map((slice, idx) => {
                         const isHovered = hoveredIdx === idx;
                         const isDimmed = hoveredIdx !== null && !isHovered;
+                        const initialOffset = slice.strokeDashoffset - circumference * 0.25;
                         return (
                             <Motion.circle
                                 key={idx}
                                 cx={center}
                                 cy={center}
-                                r={radius}
+                                r={isHovered ? radius + 2.5 : radius}
                                 fill="transparent"
                                 stroke={slice.color}
                                 strokeWidth={isHovered ? strokeWidth + 6 : strokeWidth}
                                 strokeDasharray={slice.strokeDasharray}
-                                strokeDashoffset={slice.strokeDashoffset}
                                 strokeLinecap="butt"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: isDimmed ? 0.35 : 1 }}
-                                transition={{ duration: 0.28, delay: hoveredIdx === null ? idx * 0.05 : 0 }}
-                                className="transition-[stroke-width] duration-200 cursor-pointer"
+                                initial={{ opacity: 0, strokeDashoffset: initialOffset }}
+                                animate={{
+                                    opacity: isDimmed ? 0.35 : 1,
+                                    strokeDashoffset: slice.strokeDashoffset
+                                }}
+                                transition={{
+                                    duration: 0.65,
+                                    delay: hoveredIdx === null ? idx * 0.06 : 0,
+                                    ease: [0.16, 1, 0.3, 1]
+                                }}
+                                className="transition-[stroke-width,r] duration-200 cursor-pointer"
                                 style={{
-                                    filter: isHovered ? `drop-shadow(0 0 8px ${slice.color}66)` : 'none'
+                                    filter: isHovered ? `drop-shadow(0 0 10px ${slice.color}70)` : 'none'
                                 }}
                                 onMouseEnter={() => setHoveredIdx(idx)}
                                 onMouseLeave={() => setHoveredIdx(null)}

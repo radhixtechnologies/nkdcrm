@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import employeeService from '../services/employeeService';
-import { getFileUrl, extractApiError } from '../services/api';
+import api, { getFileUrl, extractApiError } from '../services/api';
 import { User, Mail, Phone, MapPin, Lock, Save, Loader, Edit2, ShieldCheck, Smartphone, Laptop, CheckCircle2, LogOut, Shield, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { parseDeviceClientFallback } from '../utils/deviceHelper';
@@ -16,6 +16,7 @@ const Profile = () => {
     const [avatarFailed, setAvatarFailed] = useState(false);
     const [showSalary, setShowSalary] = useState(false);
     const [showPw, setShowPw] = useState({ current: false, next: false, confirm: false });
+    const [verifyModal, setVerifyModal] = useState(null); // { channel: 'EMAIL'|'MOBILE', target, otp, sending, previewOtp }
 
     const [formData, setFormData] = useState({
         mobile: '',
@@ -275,9 +276,31 @@ const Profile = () => {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                 <div>
-                                    <label className="input-label flex items-center gap-1.5">
-                                        <Phone size={13} className="text-slate-400" /> Mobile
-                                    </label>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <label className="input-label flex items-center gap-1.5">
+                                            <Phone size={13} className="text-slate-400" /> Mobile
+                                        </label>
+                                        {employeeData.mobile_verified || user?.verifiedMobile ? (
+                                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">OTP Verified ✓</span>
+                                        ) : formData.mobile && (
+                                            <button
+                                                type="button"
+                                                onClick={async () => {
+                                                    try {
+                                                        const res = await api.post('/auth/otp/send', { channel: 'MOBILE', target: formData.mobile, purpose: 'CONTACT_VERIFY' });
+                                                        const d = res.data?.data || {};
+                                                        setVerifyModal({ channel: 'MOBILE', target: formData.mobile, otp: '', previewOtp: d.previewOtp || '' });
+                                                        toast.success(d.previewOtp ? `OTP: ${d.previewOtp}` : `OTP sent to ${d.maskedTarget}`);
+                                                    } catch (err) {
+                                                        toast.error(extractApiError(err, 'Failed to send mobile OTP'));
+                                                    }
+                                                }}
+                                                className="text-[10px] font-bold text-primary-600 hover:underline cursor-pointer"
+                                            >
+                                                Verify via OTP
+                                            </button>
+                                        )}
+                                    </div>
                                     <input
                                         type="text"
                                         value={formData.mobile}
@@ -288,9 +311,31 @@ const Profile = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="input-label flex items-center gap-1.5">
-                                        <Mail size={13} className="text-slate-400" /> Personal Email
-                                    </label>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <label className="input-label flex items-center gap-1.5">
+                                            <Mail size={13} className="text-slate-400" /> Personal Email
+                                        </label>
+                                        {(employeeData.email_verified || user?.verifiedEmail) ? (
+                                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">Work Email Verified ✓</span>
+                                        ) : user?.email && (
+                                            <button
+                                                type="button"
+                                                onClick={async () => {
+                                                    try {
+                                                        const res = await api.post('/auth/otp/send', { channel: 'EMAIL', target: user.email, purpose: 'CONTACT_VERIFY' });
+                                                        const d = res.data?.data || {};
+                                                        setVerifyModal({ channel: 'EMAIL', target: user.email, otp: '', previewOtp: d.previewOtp || '' });
+                                                        toast.success(d.previewOtp ? `OTP: ${d.previewOtp}` : `OTP sent to ${d.maskedTarget}`);
+                                                    } catch (err) {
+                                                        toast.error(extractApiError(err, 'Failed to send email OTP'));
+                                                    }
+                                                }}
+                                                className="text-[10px] font-bold text-primary-600 hover:underline cursor-pointer"
+                                            >
+                                                Verify Work Email
+                                            </button>
+                                        )}
+                                    </div>
                                     <input
                                         type="email"
                                         value={formData.personal_email}
@@ -583,6 +628,55 @@ const Profile = () => {
                             </button>
                         </div>
                     </form>
+
+                    {verifyModal && (
+                        <div className="enterprise-card p-5 border-primary-200 bg-primary-50/40 space-y-3">
+                            <div className="flex items-center justify-between">
+                                <p className="text-xs font-extrabold text-slate-900">
+                                    Verify {verifyModal.channel === 'EMAIL' ? 'Email' : 'Mobile'}: {verifyModal.target}
+                                </p>
+                                <button type="button" onClick={() => setVerifyModal(null)} className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer">
+                                    Cancel
+                                </button>
+                            </div>
+                            {verifyModal.previewOtp && (
+                                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 font-mono">
+                                    Preview OTP: <strong>{verifyModal.previewOtp}</strong>
+                                </p>
+                            )}
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={6}
+                                    value={verifyModal.otp}
+                                    onChange={(e) => setVerifyModal((v) => ({ ...v, otp: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                                    className="input-field font-mono text-center tracking-widest max-w-[160px]"
+                                    placeholder="6-digit OTP"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            await api.post('/auth/contact/verify', {
+                                                channel: verifyModal.channel,
+                                                target: verifyModal.target,
+                                                otp: verifyModal.otp
+                                            });
+                                            toast.success('Contact verified via OTP!');
+                                            setVerifyModal(null);
+                                            await Promise.all([fetchProfile(), refreshSession()]);
+                                        } catch (err) {
+                                            toast.error(extractApiError(err, 'Invalid OTP'));
+                                        }
+                                    }}
+                                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                                >
+                                    Confirm OTP
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

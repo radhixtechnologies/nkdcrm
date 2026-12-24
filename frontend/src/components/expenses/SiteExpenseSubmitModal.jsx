@@ -6,7 +6,7 @@ import {
 import toast from 'react-hot-toast';
 import siteExpenseService from '../../services/siteExpenseService';
 import { extractApiError, getFileUrl } from '../../services/api';
-import { AnimatedModal } from '../ui/SaaSPrimitives';
+import { AnimatedModal, SearchableSelect } from '../ui/SaaSPrimitives';
 
 const getIstToday = () =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -33,6 +33,7 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
     const [uploading, setUploading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [proofs, setProofs] = useState([]);
+    const [fieldErrors, setFieldErrors] = useState({});
 
     const [form, setForm] = useState({
         site_id: initialSiteId || '',
@@ -87,16 +88,16 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        const nextErrors = {};
         if (!form.amount || Number(form.amount) <= 0) {
-            toast.error('Please enter a valid expense amount');
-            return;
+            nextErrors.amount = 'Enter a valid expense amount greater than ₹0';
         }
         if (!form.description.trim()) {
-            toast.error('Please enter item / expense details');
-            return;
+            nextErrors.description = 'Please enter material or expense description';
         }
-        if (proofs.length === 0) {
-            toast.error('Please upload an invoice, material bill, or expense proof first');
+        setFieldErrors(nextErrors);
+        if (Object.keys(nextErrors).length > 0) {
+            toast.error(Object.values(nextErrors)[0]);
             return;
         }
 
@@ -109,6 +110,7 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
                 proof_documents: proofs
             });
             const created = res.data?.data;
+            if (onSuccess) await onSuccess(created);
             toast.success(`${created?.request_code || 'Expense'} submitted to Finance Team!`);
             setProofs([]);
             setForm({
@@ -122,7 +124,6 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
                 vendor_or_party: '',
                 description: ''
             });
-            if (onSuccess) onSuccess(created);
             onClose();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to submit site expense'));
@@ -220,18 +221,20 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
                         <label className="input-label flex items-center gap-1">
                             <Building2 size={12} className="text-slate-400" /> Project Site
                         </label>
-                        <select
+                        <SearchableSelect
                             value={form.site_id}
-                            onChange={(e) => setForm((p) => ({ ...p, site_id: e.target.value }))}
-                            className="input-field"
-                        >
-                            <option value="">General / Head Office / Unassigned</option>
-                            {sites.map((s) => (
-                                <option key={s.site_id} value={s.site_id}>
-                                    {s.site_name} {s.site_code ? `(${s.site_code})` : ''}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(val) => setForm((p) => ({ ...p, site_id: val }))}
+                            placeholder="General / Head Office / Unassigned"
+                            searchPlaceholder="Search power site..."
+                            options={[
+                                { value: '', label: 'General / Head Office / Unassigned' },
+                                ...sites.map((s) => ({
+                                    value: String(s.site_id),
+                                    label: s.site_name,
+                                    sublabel: s.site_code || s.city || ''
+                                }))
+                            ]}
+                        />
                     </div>
 
                     <div>
@@ -255,12 +258,15 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
                             type="number"
                             step="0.01"
                             min="1"
-                            required
                             placeholder="e.g. 4850"
                             value={form.amount}
-                            onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
-                            className="input-field font-mono font-bold"
+                            onChange={(e) => {
+                                setForm((p) => ({ ...p, amount: e.target.value }));
+                                if (fieldErrors.amount) setFieldErrors((fe) => ({ ...fe, amount: '' }));
+                            }}
+                            className={`input-field font-mono font-bold ${fieldErrors.amount ? 'input-field-error' : ''}`}
                         />
+                        {fieldErrors.amount && <span className="error-msg">{fieldErrors.amount}</span>}
                     </div>
 
                     <div>
@@ -301,12 +307,15 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
                     <label className="input-label">Work Scope / Material Description *</label>
                     <textarea
                         rows={2}
-                        required
                         placeholder="Describe material items purchased, trench/panel location, or reason for site payment..."
                         value={form.description}
-                        onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                        className="input-field"
+                        onChange={(e) => {
+                            setForm((p) => ({ ...p, description: e.target.value }));
+                            if (fieldErrors.description) setFieldErrors((fe) => ({ ...fe, description: '' }));
+                        }}
+                        className={`input-field ${fieldErrors.description ? 'input-field-error' : ''}`}
                     />
+                    {fieldErrors.description && <span className="error-msg">{fieldErrors.description}</span>}
                 </div>
 
                 {/* Persistent Upload Dropzone (Images + PDFs + Camera Capture on Mobile) */}
@@ -315,10 +324,10 @@ const SiteExpenseSubmitModal = ({ isOpen, onClose, onSuccess, initialSiteId = ''
                         <div>
                             <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                                 <Paperclip size={14} className="text-primary-600" />
-                                Attach Bills, Tax Invoices or Photo Proofs *
+                                Attach Bills, Tax Invoices or Photo Proofs <span className="text-[11px] font-medium text-slate-500">(Optional)</span>
                             </p>
                             <p className="text-[10px] text-slate-500">
-                                Supports JPG, PNG, WEBP, PDF, Excel (saved permanently in cloud database)
+                                Supports JPG, PNG, WEBP, PDF, Excel (attach now if available or reply later in thread)
                             </p>
                         </div>
                         <div className="flex items-center gap-2">

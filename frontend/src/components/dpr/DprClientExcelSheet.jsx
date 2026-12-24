@@ -2,11 +2,13 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
     FileSpreadsheet, Download, Save, Upload, Plus, Trash2, Eye,
     CheckCircle2, Clock, Calendar, Building2, RefreshCw, Sparkles,
-    Image as ImageIcon, X, ExternalLink
+    Image as ImageIcon, X, ExternalLink, SlidersHorizontal
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import dprService from '../../services/dprService';
 import { getFileUrl, extractApiError } from '../../services/api';
+import DprPhotoAdjustModal, { AdjustedDprPhoto } from './DprPhotoAdjustModal';
+import { DEFAULT_PHOTO_ADJUST, normalizePhotoAdjust } from '../../utils/dprPhotoAdjust';
 
 const DEFAULT_TRADES = [
     { trade: 'EHS Officer', required: 1, available: 1 },
@@ -101,14 +103,15 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
     // Photos (Slots 1 to 7)
     // index 0 -> Photo 1, index 1 -> Photo 2, ..., index 6 -> Photo 7
     const [photos, setPhotos] = useState([
-        { slot: 1, label: 'Photo 1', tag: 'PHOTO : 1', url: '', caption: '' },
-        { slot: 2, label: 'Photo 2', tag: 'PHOTO:2', url: '', caption: '' },
-        { slot: 3, label: 'Photo 3', tag: 'PHOTO:3', url: '', caption: '' },
-        { slot: 4, label: 'Photo 4', tag: 'PHOTO:4', url: '', caption: '' },
-        { slot: 5, label: 'Photo 5', tag: 'PHOTO:5', url: '', caption: '' },
-        { slot: 6, label: 'Photo 6', tag: 'PHOTO:6', url: '', caption: '' },
-        { slot: 7, label: 'Photo 7', tag: 'PHOTO:7', url: '', caption: '' }
+        { slot: 1, label: 'Photo 1', tag: 'PHOTO : 1', url: '', caption: '', ...DEFAULT_PHOTO_ADJUST },
+        { slot: 2, label: 'Photo 2', tag: 'PHOTO:2', url: '', caption: '', ...DEFAULT_PHOTO_ADJUST },
+        { slot: 3, label: 'Photo 3', tag: 'PHOTO:3', url: '', caption: '', ...DEFAULT_PHOTO_ADJUST },
+        { slot: 4, label: 'Photo 4', tag: 'PHOTO:4', url: '', caption: '', ...DEFAULT_PHOTO_ADJUST },
+        { slot: 5, label: 'Photo 5', tag: 'PHOTO:5', url: '', caption: '', ...DEFAULT_PHOTO_ADJUST },
+        { slot: 6, label: 'Photo 6', tag: 'PHOTO:6', url: '', caption: '', ...DEFAULT_PHOTO_ADJUST },
+        { slot: 7, label: 'Photo 7', tag: 'PHOTO:7', url: '', caption: '', ...DEFAULT_PHOTO_ADJUST }
     ]);
+    const [adjustSlotIdx, setAdjustSlotIdx] = useState(null);
 
     // Live auto-calculated available total
     const totalAvailable = useMemo(() => {
@@ -180,7 +183,9 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
                     setPhotos((prev) =>
                         prev.map((slotObj, idx) => {
                             const found = latest.photos[idx];
-                            return found ? { ...slotObj, url: found.url || '', caption: found.caption || '' } : slotObj;
+                            return found
+                                ? { ...slotObj, url: found.url || '', caption: found.caption || '', ...normalizePhotoAdjust(found) }
+                                : slotObj;
                         })
                     );
                 }
@@ -262,7 +267,12 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
                 next_day_activities: nextDayActivities.filter((a) => a.description.trim() !== ''),
                 show_stoppers: showStoppers.filter((s) => s.concern_area.trim() !== ''),
                 manpower_data: manpower,
-                photos: photos.filter((p) => p.url).map((p) => ({ photo_ref: p.label, caption: p.caption || p.label, url: p.url }))
+                photos: photos.filter((p) => p.url).map((p) => ({
+                    photo_ref: p.label,
+                    caption: p.caption || p.label,
+                    url: p.url,
+                    ...normalizePhotoAdjust(p)
+                }))
             };
 
             let savedId = activeDprId;
@@ -294,7 +304,7 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
             const data = res?.data?.data || res?.data;
             if (data?.url) {
                 setPhotos((prev) =>
-                    prev.map((p, idx) => (idx === slotIdx ? { ...p, url: data.url, caption: file.name } : p))
+                    prev.map((p, idx) => (idx === slotIdx ? { ...p, url: data.url, caption: file.name, ...DEFAULT_PHOTO_ADJUST } : p))
                 );
                 setIsDirty(true);
                 toast.success(`Photo ${slotIdx + 1} uploaded!`);
@@ -773,27 +783,38 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
 
                         {/* Photo 1 Right Box (Cols 8-12) */}
                         <div className="col-span-5 p-3 flex flex-col justify-between relative bg-slate-50/40">
-                            <div className="flex-1 flex flex-col items-center justify-center min-h-[180px] border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white p-2">
+                            <div className="flex-1 flex flex-col items-center justify-center min-h-[180px] border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white p-1.5">
                                 {photos[0]?.url ? (
-                                    <div className="relative w-full h-full flex flex-col items-center justify-center">
-                                        <img
+                                    <div className="relative w-full aspect-[402/172] rounded-lg overflow-hidden border border-slate-200">
+                                        <AdjustedDprPhoto
                                             src={getFileUrl(photos[0].url)}
                                             alt="Photo 1"
-                                            className="max-h-[170px] w-auto object-contain rounded-lg shadow-sm"
+                                            photo={photos[0]}
+                                            className="w-full h-full"
                                         />
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                const u = [...photos];
-                                                u[0].url = '';
-                                                setPhotos(u);
-                                                setIsDirty(true);
-                                            }}
-                                            className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full hover:bg-rose-700"
-                                            title="Remove photo"
-                                        >
-                                            <X size={12} />
-                                        </button>
+                                        <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => setAdjustSlotIdx(0)}
+                                                className="inline-flex items-center gap-1 px-2 py-1 bg-slate-900/85 hover:bg-slate-900 text-white rounded-lg text-[10px] font-bold shadow cursor-pointer"
+                                                title="Zoom, crop or rotate photo for PDF"
+                                            >
+                                                <SlidersHorizontal size={11} /> Adjust / Zoom
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const u = [...photos];
+                                                    u[0].url = '';
+                                                    setPhotos(u);
+                                                    setIsDirty(true);
+                                                }}
+                                                className="p-1 bg-rose-600 text-white rounded-full hover:bg-rose-700 cursor-pointer"
+                                                title="Remove photo"
+                                            >
+                                                <X size={12} />
+                                            </button>
+                                        </div>
                                     </div>
                                 ) : (
                                     <label className="flex flex-col items-center justify-center cursor-pointer text-slate-400 hover:text-primary-600 transition-colors">
@@ -839,26 +860,37 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
                             const p = photos[idx];
                             return (
                                 <div key={p.slot} className="p-3 flex flex-col justify-between min-h-[160px] bg-slate-50/30">
-                                    <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white p-2">
+                                    <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white p-1.5">
                                         {p?.url ? (
-                                            <div className="relative w-full h-full flex items-center justify-center">
-                                                <img
+                                            <div className="relative w-full aspect-[260/133] rounded-lg overflow-hidden border border-slate-200">
+                                                <AdjustedDprPhoto
                                                     src={getFileUrl(p.url)}
                                                     alt={p.label}
-                                                    className="max-h-[120px] w-auto object-contain rounded-lg shadow-sm"
+                                                    photo={p}
+                                                    className="w-full h-full"
                                                 />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        const u = [...photos];
-                                                        u[idx].url = '';
-                                                        setPhotos(u);
-                                                        setIsDirty(true);
-                                                    }}
-                                                    className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full hover:bg-rose-700"
-                                                >
-                                                    <X size={12} />
-                                                </button>
+                                                <div className="absolute top-1 right-1 flex items-center gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setAdjustSlotIdx(idx)}
+                                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-900/85 hover:bg-slate-900 text-white rounded-md text-[10px] font-bold shadow cursor-pointer"
+                                                        title="Adjust, zoom or rotate photo"
+                                                    >
+                                                        <SlidersHorizontal size={10} /> Adjust
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const u = [...photos];
+                                                            u[idx].url = '';
+                                                            setPhotos(u);
+                                                            setIsDirty(true);
+                                                        }}
+                                                        className="p-1 bg-rose-600 text-white rounded-full hover:bg-rose-700 cursor-pointer"
+                                                    >
+                                                        <X size={12} />
+                                                    </button>
+                                                </div>
                                             </div>
                                         ) : (
                                             <label className="flex flex-col items-center justify-center cursor-pointer text-slate-400 hover:text-primary-600 transition-colors">
@@ -902,26 +934,37 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
                             const p = photos[idx];
                             return (
                                 <div key={p.slot} className="p-3 flex flex-col justify-between min-h-[160px] bg-slate-50/30">
-                                    <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white p-2">
+                                    <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white p-1.5">
                                         {p?.url ? (
-                                            <div className="relative w-full h-full flex items-center justify-center">
-                                                <img
+                                            <div className="relative w-full aspect-[260/133] rounded-lg overflow-hidden border border-slate-200">
+                                                <AdjustedDprPhoto
                                                     src={getFileUrl(p.url)}
                                                     alt={p.label}
-                                                    className="max-h-[120px] w-auto object-contain rounded-lg shadow-sm"
+                                                    photo={p}
+                                                    className="w-full h-full"
                                                 />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        const u = [...photos];
-                                                        u[idx].url = '';
-                                                        setPhotos(u);
-                                                        setIsDirty(true);
-                                                    }}
-                                                    className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-full hover:bg-rose-700"
-                                                >
-                                                    <X size={12} />
-                                                </button>
+                                                <div className="absolute top-1 right-1 flex items-center gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setAdjustSlotIdx(idx)}
+                                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-900/85 hover:bg-slate-900 text-white rounded-md text-[10px] font-bold shadow cursor-pointer"
+                                                        title="Adjust, zoom or rotate photo"
+                                                    >
+                                                        <SlidersHorizontal size={10} /> Adjust
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const u = [...photos];
+                                                            u[idx].url = '';
+                                                            setPhotos(u);
+                                                            setIsDirty(true);
+                                                        }}
+                                                        className="p-1 bg-rose-600 text-white rounded-full hover:bg-rose-700 cursor-pointer"
+                                                    >
+                                                        <X size={12} />
+                                                    </button>
+                                                </div>
                                             </div>
                                         ) : (
                                             <label className="flex flex-col items-center justify-center cursor-pointer text-slate-400 hover:text-primary-600 transition-colors">
@@ -961,6 +1004,22 @@ const DprClientExcelSheet = ({ sites = [], selectedSiteId = 'ALL', _onSiteChange
 
                 </div>
             </div>
+
+            <DprPhotoAdjustModal
+                isOpen={adjustSlotIdx !== null}
+                onClose={() => setAdjustSlotIdx(null)}
+                photo={adjustSlotIdx !== null ? photos[adjustSlotIdx] : null}
+                src={adjustSlotIdx !== null && photos[adjustSlotIdx]?.url ? getFileUrl(photos[adjustSlotIdx].url) : ''}
+                slotLabel={adjustSlotIdx !== null ? (photos[adjustSlotIdx]?.label || `Photo ${adjustSlotIdx + 1}`) : 'Photo'}
+                aspectRatio={adjustSlotIdx === 0 ? '402 / 172' : '260 / 133'}
+                onApply={(adj) => {
+                    if (adjustSlotIdx === null) return;
+                    setPhotos((prev) =>
+                        prev.map((item, i) => (i === adjustSlotIdx ? { ...item, ...adj } : item))
+                    );
+                    setIsDirty(true);
+                }}
+            />
         </div>
     );
 };

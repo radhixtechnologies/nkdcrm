@@ -599,7 +599,8 @@ class ProcurementService {
                 COUNT(CASE WHEN LOWER(COALESCE(po_status, 'pending')) != 'complete' THEN 1 END)::int AS po_pending,
                 COUNT(CASE WHEN milestone_stage = 'DELIVERED_AT_SITE' OR receipt_actual IS NOT NULL THEN 1 END)::int AS delivered_at_site,
                 COUNT(CASE WHEN COALESCE(remarks, '') ILIKE '%CLIENT%SIDE%' THEN 1 END)::int AS client_free_issue,
-                COUNT(CASE WHEN milestone_stage = 'MANUFACTURING' THEN 1 END)::int AS in_manufacturing,
+                COUNT(CASE WHEN NOT (milestone_stage = 'DELIVERED_AT_SITE' OR receipt_actual IS NOT NULL) AND milestone_stage = 'MANUFACTURING' THEN 1 END)::int AS in_manufacturing,
+                COUNT(CASE WHEN NOT (milestone_stage = 'DELIVERED_AT_SITE' OR receipt_actual IS NOT NULL) AND COALESCE(milestone_stage, '') != 'MANUFACTURING' THEN 1 END)::int AS stage_other,
                 COALESCE(SUM(CASE WHEN LOWER(uom) = 'meter' THEN qty ELSE 0 END), 0)::int AS total_cable_meters
             FROM project_procurement_items
             ${baseWhere}

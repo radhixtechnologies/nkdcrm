@@ -24,6 +24,8 @@ const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey =
     const values = data.map(d => Number(d[valueKey]) || 0);
     const maxVal = Math.max(...values, 5); // At least scale of 5
     const minVal = 0;
+    const avgVal = values.length > 0 ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : 0;
+    const peakVal = values.length > 0 ? Math.max(...values) : 0;
 
     const points = data.map((d, i) => {
         const x = paddingX + (i / Math.max(data.length - 1, 1)) * graphWidth;
@@ -38,7 +40,18 @@ const AreaTrendChart = ({ data = [], height = 240, color = '#6366f1', labelKey =
     const gridLines = [0, 0.25, 0.5, 0.75, 1];
 
     return (
-        <div className="relative w-full overflow-hidden select-none">
+        <div className="relative w-full overflow-hidden select-none space-y-2">
+            {/* Compact Legend & Stats Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
+                <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                    <span className="capitalize">{valueKey.replace(/_/g, ' ')} Trend</span>
+                </div>
+                <div className="flex items-center gap-3 font-mono tabular-nums">
+                    <span>Avg: <strong className="text-slate-800">{avgVal}</strong></span>
+                    <span>Peak: <strong className="text-slate-800">{peakVal}</strong></span>
+                </div>
+            </div>
             <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
                 <defs>
                     <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

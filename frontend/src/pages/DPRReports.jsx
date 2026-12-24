@@ -16,6 +16,7 @@ import DprReviewModal from '../components/dpr/DprReviewModal';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import { useConfirm } from '../context/ConfirmContext';
 
 const getIstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -56,7 +57,7 @@ const createEmptyForm = () => ({
     billing_progress_pct: 0,
     start_date: '',
     completion_date: '',
-    today_activities: [{ id: 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }],
+    today_activities: [{ id: 1, description: '', status: 'in_progress', dependencies: 'NKD', photo_ref: '' }],
     next_day_activities: [{ id: 1, description: '', dependencies: '' }],
     show_stoppers: [],
     manpower_data: DEFAULT_MANPOWER.map((m) => ({ ...m })),
@@ -64,6 +65,7 @@ const createEmptyForm = () => ({
 });
 
 const DPRReports = () => {
+    const confirm = useConfirm();
     const { hasPermission, getRoleCode } = useAuth();
     const roleCode = getRoleCode();
     const canCreate = hasPermission('DPR', 'can_create');
@@ -191,7 +193,7 @@ const DPRReports = () => {
                     dependencies: a.dependencies || 'NKD',
                     photo_ref: a.photo_ref || ''
                 }))
-                : [{ id: 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }],
+                : [{ id: 1, description: '', status: 'in_progress', dependencies: 'NKD', photo_ref: '' }],
             next_day_activities: Array.isArray(dpr.next_day_activities) && dpr.next_day_activities.length > 0
                 ? dpr.next_day_activities.map((a, idx) => ({
                     id: a.id ?? idx + 1,
@@ -231,7 +233,7 @@ const DPRReports = () => {
             ...prev,
             today_activities: [
                 ...prev.today_activities,
-                { id: prev.today_activities.length + 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }
+                { id: prev.today_activities.length + 1, description: '', status: 'in_progress', dependencies: 'NKD', photo_ref: '' }
             ]
         }));
     };
@@ -358,7 +360,13 @@ const DPRReports = () => {
             toast.error(dprItem.lock_reason || 'This old DPR is locked and cannot be deleted.');
             return;
         }
-        if (!window.confirm('Are you sure you want to delete this Daily Progress Report?')) return;
+        const ok = await confirm({
+            title: 'Delete Daily Progress Report?',
+            message: 'Are you sure you want to delete this Daily Progress Report?',
+            confirmText: 'Delete DPR',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await dprService.deleteDpr(id);
             toast.success('DPR deleted successfully');

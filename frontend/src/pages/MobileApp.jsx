@@ -15,6 +15,7 @@ import leaveService from '../services/leaveService';
 import payrollService from '../services/payrollService';
 import siteExpenseService from '../services/siteExpenseService';
 import SiteExpenseSubmitModal from '../components/expenses/SiteExpenseSubmitModal';
+import { triggerMicroCelebration } from '../utils/celebration';
 
 const getIstDateStr = (date = new Date()) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
@@ -226,6 +227,7 @@ const MobileApp = () => {
             const endpoint = punchType === 'IN' ? '/attendance/tracker/check-in' : '/attendance/tracker/check-out';
             await api.post(endpoint, payload);
             toast.success(`Successfully recorded Punch ${punchType === 'IN' ? 'IN' : 'OUT'} (IST)!`);
+            triggerMicroCelebration();
             fetchTodayAttendance();
         } catch (err) {
             toast.error(extractApiError(err, `Punch ${punchType} failed`));
@@ -414,15 +416,17 @@ const MobileApp = () => {
                     <div className="grid grid-cols-2 gap-3">
                         <button
                             onClick={() => handlePunch('IN')}
-                            disabled={fence.blocked || loadingPunch || isCheckedIn}
+                            disabled={fence.blocked || !hasGpsCoords || loadingPunch || isCheckedIn}
                             className={`py-3.5 px-3 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition-all shadow-xs ${
                                 isCheckedIn
                                     ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-not-allowed'
+                                    : (fence.blocked || !hasGpsCoords)
+                                    ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                                     : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 cursor-pointer'
                             }`}
                         >
                             {loadingPunch && !isCheckedIn ? <Loader size={18} className="animate-spin" /> : <CheckCircle size={18} />}
-                            <span>{loadingPunch && !isCheckedIn ? 'Punching IN...' : isCheckedIn ? 'Active Session' : 'Punch IN'}</span>
+                            <span>{loadingPunch && !isCheckedIn ? 'Punching IN...' : isCheckedIn ? 'Active Session' : !hasGpsCoords ? 'GPS Required' : 'Punch IN'}</span>
                             {displayInTime && (
                                 <span className="text-[10px] font-mono opacity-80">{formatTime(displayInTime)}</span>
                             )}
@@ -430,9 +434,9 @@ const MobileApp = () => {
 
                         <button
                             onClick={() => handlePunch('OUT')}
-                            disabled={fence.blocked || loadingPunch || !isCheckedIn}
+                            disabled={fence.blocked || !hasGpsCoords || loadingPunch || !isCheckedIn}
                             className={`py-3.5 px-3 rounded-xl font-bold text-xs flex flex-col items-center justify-center gap-1 transition-all shadow-xs ${
-                                !isCheckedIn
+                                (!isCheckedIn || fence.blocked || !hasGpsCoords)
                                     ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                                     : 'bg-rose-600 hover:bg-rose-700 text-white active:scale-95 cursor-pointer'
                             }`}
@@ -444,6 +448,12 @@ const MobileApp = () => {
                             )}
                         </button>
                     </div>
+                    {!hasGpsCoords && (
+                        <p className="mt-2.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-1.5">
+                            <MapPin size={13} className="shrink-0 text-amber-600" />
+                            <span>GPS coordinates required to punch attendance — enable browser location &amp; tap Refresh GPS above.</span>
+                        </p>
+                    )}
                 </div>
             )}
 

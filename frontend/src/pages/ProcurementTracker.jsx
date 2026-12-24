@@ -15,6 +15,8 @@ import ExcelImportModal from '../components/common/ExcelImportModal';
 import DonutChart from '../components/charts/DonutChart';
 import { PipelineFunnelDiagram, HorizontalBarChart } from '../components/charts/OperationalDiagrams';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
+import { AnimatedNumber, SkeletonCardGrid, SkeletonTableRows, EmptyState } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const getIstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -23,7 +25,7 @@ const createEmptyForm = (slNo = 1, siteId = '') => ({
     sl_no: slNo,
     item_description: '',
     uom: 'Meter',
-    qty: 100,
+    qty: '',
     po_status: 'Pending',
     vendor_name: '',
     po_number: '',
@@ -40,6 +42,7 @@ const createEmptyForm = (slNo = 1, siteId = '') => ({
 });
 
 const ProcurementTracker = () => {
+    const confirm = useConfirm();
     const { hasPermission } = useAuth();
     const canCreate = hasPermission('PROCUREMENT', 'can_create');
     const canUpdate = hasPermission('PROCUREMENT', 'can_update');
@@ -146,13 +149,12 @@ const ProcurementTracker = () => {
             };
             if (editingItem) {
                 await procurementService.updateItem(editingItem.item_id, payload);
-                toast.success('Procurement item updated successfully');
             } else {
                 await procurementService.createItem(payload);
-                toast.success('New procurement item added successfully');
             }
+            await loadData();
             setShowModal(false);
-            loadData();
+            toast.success(editingItem ? 'Procurement item updated successfully' : 'New procurement item added successfully');
         } catch (err) {
             console.error('Failed to save procurement item:', err);
             toast.error(extractApiError(err, 'Failed to save item'));
@@ -163,11 +165,17 @@ const ProcurementTracker = () => {
 
     const handleDelete = async (id) => {
         if (!canDelete) return;
-        if (!window.confirm('Are you sure you want to delete this procurement item?')) return;
+        const ok = await confirm({
+            title: 'Delete Procurement Package?',
+            message: 'Are you sure you want to remove this procurement item from the tracker?',
+            confirmText: 'Delete Package',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await procurementService.deleteItem(id);
+            await loadData();
             toast.success('Item removed');
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete item'));
         }
@@ -230,11 +238,16 @@ const ProcurementTracker = () => {
     const deliveredPct = totalCount > 0 ? Math.round(((stats.delivered_at_site || 0) / totalCount) * 100) : 0;
 
     const procurementCharts = useMemo(() => {
+        const delivered = Number(stats.delivered_at_site) || 0;
+        const mfg = Number(stats.in_manufacturing) || 0;
+        const total = Number(stats.total_items) || 0;
+        const pipelineOther = stats.stage_other !== undefined
+            ? (Number(stats.stage_other) || 0)
+            : Math.max(0, total - delivered - mfg);
         const stageDonut = [
-            { label: 'Delivered at Site', value: Number(stats.delivered_at_site) || 0, color: '#10b981' },
-            { label: 'In Manufacturing', value: Number(stats.in_manufacturing) || 0, color: '#f59e0b' },
-            { label: 'PO Pending / Issued', value: Number(stats.po_pending) || 0, color: '#0ea5e9' },
-            { label: 'Client Free-Issue', value: Number(stats.client_free_issue) || 0, color: '#6366f1' }
+            { label: 'Delivered at Site', value: delivered, color: '#10b981' },
+            { label: 'In Manufacturing', value: mfg, color: '#f59e0b' },
+            { label: 'PO Pending / Issued', value: pipelineOther, color: '#0ea5e9' }
         ].filter((d) => d.value > 0);
 
         const vendorTotals = {};
@@ -375,7 +388,7 @@ const ProcurementTracker = () => {
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                         <Layers size={13} className="text-slate-400 group-hover:text-primary-600 transition-colors" /> Package Items
                     </p>
-                    <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums group-hover:text-primary-700 transition-colors">{totalCount}</p>
+                    <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums group-hover:text-primary-700 transition-colors">{loading ? <span className="shimmer-skeleton h-7 w-16 rounded-lg inline-block" /> : totalCount}</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">Tracked materials</p>
                 </div>
 
@@ -383,7 +396,7 @@ const ProcurementTracker = () => {
                     <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
                         <CheckCircle2 size={13} className="text-emerald-500" /> PO Completed
                     </p>
-                    <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">{stats.po_completed || 0}</p>
+                    <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">{loading ? <span className="shimmer-skeleton h-7 w-16 rounded-lg inline-block" /> : (stats.po_completed || 0)}</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">Orders confirmed</p>
                 </div>
 
@@ -391,15 +404,15 @@ const ProcurementTracker = () => {
                     <p className="text-[11px] font-bold text-sky-600 uppercase tracking-wider flex items-center gap-1">
                         <Truck size={13} className="text-sky-500" /> Delivered at Site
                     </p>
-                    <p className="text-2xl font-black text-sky-700 mt-1 tabular-nums">{stats.delivered_at_site || 0}</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">{deliveredPct}% site handover</p>
+                    <p className="text-2xl font-black text-sky-700 mt-1 tabular-nums"><AnimatedNumber value={stats.delivered_at_site || 0} loading={loading} /></p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">{loading ? 'Loading...' : `${deliveredPct}% site handover`}</p>
                 </div>
 
                 <div className="enterprise-card card-glow-border animate-stagger-4 p-4 group cursor-default">
                     <p className="text-[11px] font-bold text-amber-600 uppercase tracking-wider flex items-center gap-1">
                         <Clock size={13} className="text-amber-500" /> In Manufacturing
                     </p>
-                    <p className="text-2xl font-black text-amber-700 mt-1 tabular-nums">{stats.in_manufacturing || 0}</p>
+                    <p className="text-2xl font-black text-amber-700 mt-1 tabular-nums"><AnimatedNumber value={stats.in_manufacturing || 0} loading={loading} /></p>
                     <p className="text-[10px] text-slate-400 mt-0.5">Active factory orders</p>
                 </div>
 
@@ -407,7 +420,7 @@ const ProcurementTracker = () => {
                     <p className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider flex items-center gap-1">
                         <ShieldCheck size={13} className="text-indigo-500" /> Client Free-Issue
                     </p>
-                    <p className="text-2xl font-black text-indigo-700 mt-1 tabular-nums">{stats.client_free_issue || 0}</p>
+                    <p className="text-2xl font-black text-indigo-700 mt-1 tabular-nums"><AnimatedNumber value={stats.client_free_issue || 0} loading={loading} /></p>
                     <p className="text-[10px] text-slate-500 mt-0.5 font-medium">Client-supplied scope</p>
                 </div>
             </div>
@@ -575,18 +588,27 @@ const ProcurementTracker = () => {
             {/* Responsive Cards below lg (prevents 11-col squeeze on tablets/laptops) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 lg:hidden">
                 {loading ? (
-                    <div className="p-8 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
-                        <div className="inline-block h-6 w-6 animate-spin rounded-full border-3 border-primary-500 border-t-transparent mb-2" />
-                        <p className="text-xs">Loading procurement pipeline...</p>
-                    </div>
+                    <SkeletonCardGrid count={4} />
                 ) : items.length === 0 ? (
-                    <div className="p-8 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
-                        <Truck size={32} className="mx-auto text-slate-300 mb-2" />
-                        <p className="font-semibold text-slate-700 text-sm">No items found</p>
+                    <div className="bg-white rounded-2xl border border-slate-200 sm:col-span-2">
+                        <EmptyState
+                            icon={Truck}
+                            title="No Procurement Packages Found"
+                            description="Add GTPL material packages or import your procurement tracker sheet."
+                            action={canCreate ? (
+                                <button
+                                    type="button"
+                                    onClick={handleOpenCreateModal}
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                                >
+                                    <Plus size={14} /> Add Material Package
+                                </button>
+                            ) : null}
+                        />
                     </div>
                 ) : (
                     items.map((it, idx) => (
-                        <div key={it.item_id || idx} className="enterprise-card card-glow-border p-4 space-y-3">
+                        <div key={it.item_id || idx} className="enterprise-card card-glow-border row-enter p-4 space-y-3" style={{ '--row-index': idx }}>
                             <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                     <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold font-mono">
@@ -686,21 +708,38 @@ const ProcurementTracker = () => {
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                             {loading ? (
-                                <tr>
-                                    <td colSpan={canUpdate || canDelete ? 11 : 10} className="p-12 text-center text-slate-500">
-                                        <div className="inline-block h-6 w-6 animate-spin rounded-full border-3 border-primary-500 border-t-transparent mb-2" />
-                                        <p className="text-xs">Loading procurement records...</p>
-                                    </td>
-                                </tr>
+                                <SkeletonTableRows rows={6} columns={canUpdate || canDelete ? 11 : 10} />
                             ) : items.length === 0 ? (
                                 <tr>
-                                    <td colSpan={canUpdate || canDelete ? 11 : 10} className="p-12 text-center text-slate-400">
-                                        No procurement items found for this filter.
+                                    <td colSpan={canUpdate || canDelete ? 11 : 10} className="p-4">
+                                        <EmptyState
+                                            icon={Truck}
+                                            title="No Procurement Items Found"
+                                            description="Add a new material package or import your GTPL Excel register."
+                                            action={canCreate ? (
+                                                <div className="flex items-center gap-2 flex-wrap justify-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleOpenCreateModal}
+                                                        className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                                                    >
+                                                        <Plus size={14} /> Add Material Package
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowImportProcModal(true)}
+                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                                                    >
+                                                        <Upload size={14} /> Import Excel
+                                                    </button>
+                                                </div>
+                                            ) : null}
+                                        />
                                     </td>
                                 </tr>
                             ) : (
                                 items.map((it, idx) => (
-                                    <tr key={it.item_id || idx} className="table-row-luxury">
+                                    <tr key={it.item_id || idx} className="table-row-luxury row-enter" style={{ '--row-index': idx }}>
                                         <td className="px-4 py-3 text-center text-slate-400 font-mono text-xs">
                                             {it.sl_no}
                                         </td>

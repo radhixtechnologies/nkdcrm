@@ -206,17 +206,18 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
 
                 if (isEdit) {
                     await api.put(`/employees/${initialData.employee_code}`, cleanedValues);
-                    toast.success('Employee updated successfully');
                 } else {
                     await api.post('/employees', cleanedValues);
-                    if (createUserAccount) {
-                        toast.success('Employee and user account created successfully!');
-                    } else {
-                        toast.success('Employee created successfully');
-                    }
                 }
 
-                if (onSuccess) onSuccess();
+                if (onSuccess) await onSuccess();
+                if (isEdit) {
+                    toast.success('Employee updated successfully');
+                } else if (createUserAccount) {
+                    toast.success('Employee and user account created successfully!');
+                } else {
+                    toast.success('Employee created successfully');
+                }
                 onClose();
             } catch (error) {
                 console.error("Submission Error:", error.response?.data || error.message);
@@ -578,13 +579,36 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                         <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">Personal Details</h3>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                                             <div className="space-y-1 min-w-0">
-                                                <label className="input-label">Employee Code {isEdit ? '' : <span className="text-xs text-primary-600 font-medium normal-case">(Auto: NKD-00001 if blank)</span>}</label>
+                                                <label className="input-label">
+                                                    Employee Code {isEdit ? '' : (() => {
+                                                        let maxNum = 0;
+                                                        (managers || []).forEach((m) => {
+                                                            const match = String(m.employee_code || '').toUpperCase().match(/^NKD-(\d+)$/);
+                                                            if (match) {
+                                                                const n = parseInt(match[1], 10);
+                                                                if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+                                                            }
+                                                        });
+                                                        const nextCode = `NKD-${String(maxNum + 1).padStart(5, '0')}`;
+                                                        return <span className="text-xs text-primary-600 font-medium normal-case">(Auto: {nextCode} if blank)</span>;
+                                                    })()}
+                                                </label>
                                                 <input
                                                     type="text"
                                                     {...formik.getFieldProps('employee_code')}
                                                     disabled={viewOnly || isEdit}
                                                     className="input-field font-mono disabled:bg-slate-100 disabled:text-slate-500 placeholder:text-slate-400"
-                                                    placeholder={isEdit ? "" : "e.g. NKD-00001 (Leave blank to auto-generate)"}
+                                                    placeholder={isEdit ? "" : (() => {
+                                                        let maxNum = 0;
+                                                        (managers || []).forEach((m) => {
+                                                            const match = String(m.employee_code || '').toUpperCase().match(/^NKD-(\d+)$/);
+                                                            if (match) {
+                                                                const n = parseInt(match[1], 10);
+                                                                if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+                                                            }
+                                                        });
+                                                        return `e.g. NKD-${String(maxNum + 1).padStart(5, '0')} (Leave blank to auto-generate)`;
+                                                    })()}
                                                 />
                                                 {formik.touched.employee_code && formik.errors.employee_code && <p className="error-msg">{formik.errors.employee_code}</p>}
                                             </div>

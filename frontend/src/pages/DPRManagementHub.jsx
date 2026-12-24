@@ -5,7 +5,7 @@ import {
     Phone, Mail, MapPin, Users, Droplets, Activity, ExternalLink,
     Folder, FolderOpen, Calendar, Image as ImageIcon, FileSpreadsheet,
     ChevronRight, ChevronDown, ChevronUp, Sparkles, UploadCloud, Eye, Lock, Unlock,
-    ShieldCheck, Copy, XCircle, Bell, MessageSquare, LayoutGrid, Table2, FileText, BarChart3
+    ShieldCheck, Copy, XCircle, Bell, MessageSquare, LayoutGrid, Table2, FileText, BarChart3, SlidersHorizontal
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import siteOperationsService from '../services/siteOperationsService';
@@ -19,6 +19,8 @@ import DprLiveSheetHub from '../components/dpr/DprLiveSheetHub';
 import DprLockPolicyModal from '../components/dpr/DprLockPolicyModal';
 import DprNotificationsDrawer from '../components/dpr/DprNotificationsDrawer';
 import DprReviewModal from '../components/dpr/DprReviewModal';
+import DprPhotoAdjustModal, { AdjustedDprPhoto } from '../components/dpr/DprPhotoAdjustModal';
+import { DEFAULT_PHOTO_ADJUST } from '../utils/dprPhotoAdjust';
 import AreaTrendChart from '../components/charts/AreaTrendChart';
 import DonutChart from '../components/charts/DonutChart';
 import { PipelineFunnelDiagram } from '../components/charts/OperationalDiagrams';
@@ -26,6 +28,8 @@ import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError, getFileUrl } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import { triggerMicroCelebration } from '../utils/celebration';
+import { useConfirm } from '../context/ConfirmContext';
 
 const getIstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -120,7 +124,7 @@ const createEmptyDprForm = () => ({
     billing_progress_pct: 0,
     start_date: '',
     completion_date: '',
-    today_activities: [{ id: 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }],
+    today_activities: [{ id: 1, description: '', status: 'in_progress', dependencies: 'NKD', photo_ref: '' }],
     next_day_activities: [{ id: 1, description: '', dependencies: '' }],
     show_stoppers: [],
     manpower_data: DEFAULT_MANPOWER.map((m) => ({ ...m })),
@@ -178,6 +182,7 @@ const createEmptyToolForm = (siteId = '') => ({
 });
 
 const DPRManagementHub = () => {
+    const confirm = useConfirm();
     const { hasPermission, getRoleCode } = useAuth();
     const roleCode = getRoleCode();
     const isSuperAdmin = roleCode === 'SUPER_ADMIN';
@@ -213,6 +218,7 @@ const DPRManagementHub = () => {
     const [loadingNotifications, setLoadingNotifications] = useState(false);
     const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
     const [reviewModalDpr, setReviewModalDpr] = useState(null);
+    const [adjustPhotoIdx, setAdjustPhotoIdx] = useState(null);
 
     // Module 1: DPR State
     const [dprs, setDprs] = useState([]);
@@ -486,8 +492,8 @@ const DPRManagementHub = () => {
         if (!canCreate) return;
         setEditingDpr(null);
         setShowMasterDetails(false);
-        const targetSiteId = customSiteId || (selectedSiteId !== 'ALL' ? selectedSiteId : (sites[0]?.site_id || ''));
-        const s = sites.find((x) => String(x.site_id) === String(targetSiteId)) || sites[0];
+        const targetSiteId = customSiteId || (selectedSiteId !== 'ALL' ? selectedSiteId : '');
+        const s = targetSiteId ? sites.find((x) => String(x.site_id) === String(targetSiteId)) : null;
         let nextForm = createEmptyDprForm();
         if (customDate) nextForm.report_date = customDate;
 
@@ -504,15 +510,6 @@ const DPRManagementHub = () => {
                     nextForm.start_date = tmpl.start_date ? String(tmpl.start_date).slice(0, 10) : '';
                     nextForm.completion_date = tmpl.completion_date ? String(tmpl.completion_date).slice(0, 10) : '';
                     nextForm.report_no = tmpl.nextReportNo || (s.site_code ? `${s.site_code}/${String(dprs.length + 1).padStart(3, '0')}` : '');
-                    if (Array.isArray(tmpl.manpower_data) && tmpl.manpower_data.length > 0) {
-                        nextForm.manpower_data = tmpl.manpower_data.map((m) => ({ ...m }));
-                    }
-                    if (tmpl.excel_grid) {
-                        nextForm.excel_grid = tmpl.excel_grid;
-                    }
-                    if (tmpl.isExistingDprSample) {
-                        toast.success('✨ Master details auto-filled from Site DPR template!', { duration: 3500 });
-                    }
                 }
             } catch {
                 nextForm.client_name = s.principal_employer_name || '';
@@ -526,37 +523,33 @@ const DPRManagementHub = () => {
     const handleSiteChangeInModal = async (newSiteId) => {
         const s = sites.find((x) => String(x.site_id) === String(newSiteId));
         if (!newSiteId || !s) {
-            setDprForm((prev) => ({ ...prev, site_id: '' }));
+            setDprForm((prev) => ({ ...prev, site_id: '', client_name: '' }));
             return;
         }
         try {
             const tmplRes = await dprService.getSiteTemplate(newSiteId);
             const tmpl = tmplRes.data?.data || tmplRes.data;
-            if (tmpl) {
-                setDprForm((prev) => ({
-                    ...prev,
-                    site_id: String(newSiteId),
-                    client_name: tmpl.client_name || s.principal_employer_name || prev.client_name,
-                    po_number: tmpl.po_number || prev.po_number,
-                    po_value: tmpl.po_value !== null ? tmpl.po_value : prev.po_value,
-                    billing_progress_pct: tmpl.billing_progress_pct !== null ? tmpl.billing_progress_pct : prev.billing_progress_pct,
-                    start_date: tmpl.start_date ? String(tmpl.start_date).slice(0, 10) : prev.start_date,
-                    completion_date: tmpl.completion_date ? String(tmpl.completion_date).slice(0, 10) : prev.completion_date,
-                    report_no: !editingDpr ? (tmpl.nextReportNo || `${s.site_code || 'SITE'}/${String(dprs.length + 1).padStart(3, '0')}`) : prev.report_no,
-                    manpower_data: Array.isArray(tmpl.manpower_data) && tmpl.manpower_data.length > 0
-                        ? tmpl.manpower_data.map((m) => ({ ...m }))
-                        : prev.manpower_data
-                }));
-                if (tmpl.isExistingDprSample) {
-                    toast.success('✨ Master details auto-filled from Site DPR template!');
-                }
-            }
+            setDprForm((prev) => ({
+                ...prev,
+                site_id: String(newSiteId),
+                client_name: tmpl?.client_name || s.principal_employer_name || '',
+                po_number: tmpl?.po_number || '',
+                po_value: tmpl?.po_value !== null && tmpl?.po_value !== undefined ? tmpl.po_value : '',
+                billing_progress_pct: tmpl?.billing_progress_pct !== null && tmpl?.billing_progress_pct !== undefined ? tmpl.billing_progress_pct : 0,
+                start_date: tmpl?.start_date ? String(tmpl.start_date).slice(0, 10) : '',
+                completion_date: tmpl?.completion_date ? String(tmpl.completion_date).slice(0, 10) : '',
+                report_no: !editingDpr ? (tmpl?.nextReportNo || `${s.site_code || 'SITE'}/${String(dprs.length + 1).padStart(3, '0')}`) : prev.report_no,
+                manpower_data: !editingDpr ? createEmptyDprForm().manpower_data : prev.manpower_data
+            }));
         } catch {
             setDprForm((prev) => ({
                 ...prev,
                 site_id: String(newSiteId),
-                client_name: s.principal_employer_name || prev.client_name,
-                report_no: !editingDpr && s.site_code ? `${s.site_code}/${String(dprs.length + 1).padStart(3, '0')}` : prev.report_no
+                client_name: s.principal_employer_name || '',
+                po_number: '',
+                po_value: '',
+                report_no: !editingDpr && s.site_code ? `${s.site_code}/${String(dprs.length + 1).padStart(3, '0')}` : prev.report_no,
+                manpower_data: !editingDpr ? createEmptyDprForm().manpower_data : prev.manpower_data
             }));
         }
     };
@@ -574,7 +567,8 @@ const DPRManagementHub = () => {
             const newPhoto = {
                 photo_ref: `Photo ${nextIdx}`,
                 caption: file.name.replace(/\.[^/.]+$/, ''),
-                url: data.url
+                url: data.url,
+                ...DEFAULT_PHOTO_ADJUST
             };
             setDprForm((prev) => ({
                 ...prev,
@@ -735,7 +729,7 @@ const DPRManagementHub = () => {
                     dependencies: a.dependencies || 'NKD',
                     photo_ref: a.photo_ref || ''
                 }))
-                : [{ id: 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }],
+                : [{ id: 1, description: '', status: 'in_progress', dependencies: 'NKD', photo_ref: '' }],
             next_day_activities: Array.isArray(dpr.next_day_activities) && dpr.next_day_activities.length > 0
                 ? dpr.next_day_activities.map((a, idx) => ({
                     id: a.id ?? idx + 1,
@@ -809,6 +803,8 @@ const DPRManagementHub = () => {
                 const res = await dprService.updateDpr(editingDpr.dpr_id, payload);
                 const updated = res.data?.data || res.data;
                 if (updated) setSelectedDprForView(updated);
+                await Promise.all([loadDprs(), loadArchive(), loadSitesAndStats()]);
+                setShowDprModal(false);
                 if (!canApproveDpr && editingDpr.approval_status === 'APPROVED') {
                     toast.success('DPR updated & sent for Admin/Super Admin Re-Approval! It will enter Site Folders once approved.');
                 } else if (!canApproveDpr) {
@@ -817,19 +813,14 @@ const DPRManagementHub = () => {
                     toast.success('DPR Updated Successfully!');
                 }
             } else {
-                const res = await dprService.createDpr(payload);
+                const res = await dprService.createDpr({ ...payload, submit_for_approval: true });
                 const created = res.data?.data || res.data;
                 if (created) setSelectedDprForView(created);
-                if (!canApproveDpr) {
-                    toast.success('DPR submitted for Admin / Super Admin approval!');
-                } else {
-                    toast.success('DPR Approved & Added to Site Folders!');
-                }
+                await Promise.all([loadDprs(), loadArchive(), loadSitesAndStats()]);
+                setShowDprModal(false);
+                toast.success('DPR submitted for approval!');
+                triggerMicroCelebration();
             }
-            setShowDprModal(false);
-            loadDprs();
-            loadArchive();
-            loadSitesAndStats();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to save DPR'));
         } finally {
@@ -891,7 +882,7 @@ const DPRManagementHub = () => {
             completion_date: baseDpr.completion_date ? String(baseDpr.completion_date).slice(0, 10) : '',
             today_activities: carriedActivities.length > 0
                 ? carriedActivities
-                : [{ id: 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }],
+                : [{ id: 1, description: '', status: 'in_progress', dependencies: 'NKD', photo_ref: '' }],
             next_day_activities: [{ id: 1, description: '', dependencies: '' }],
             show_stoppers: [],
             manpower_data: Array.isArray(baseDpr.manpower_data) && baseDpr.manpower_data.length > 0
@@ -912,12 +903,12 @@ const DPRManagementHub = () => {
         try {
             const res = await dprService.approveDpr(dpr.dpr_id, {});
             const updated = res.data?.data || res.data;
-            toast.success(`DPR ${dpr.report_no} Approved & Moved to Official Site Folders!`);
             if (selectedDprForView?.dpr_id === dpr.dpr_id && updated) {
                 setSelectedDprForView(updated);
             }
-            loadDprs();
-            loadArchive();
+            await Promise.all([loadDprs(), loadArchive(), loadSitesAndStats()]);
+            toast.success(`DPR ${dpr.report_no} Approved & Moved to Official Site Folders!`);
+            triggerMicroCelebration();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to approve DPR'));
         } finally {
@@ -934,14 +925,13 @@ const DPRManagementHub = () => {
                 remarks: rejectRemarks.trim() || 'Please revise details and re-submit for approval'
             });
             const updated = res.data?.data || res.data;
-            toast.success(`DPR ${rejectModalDpr.report_no} sent back for changes`);
             if (selectedDprForView?.dpr_id === rejectModalDpr.dpr_id && updated) {
                 setSelectedDprForView(updated);
             }
+            await Promise.all([loadDprs(), loadArchive(), loadSitesAndStats()]);
+            toast.success(`DPR ${rejectModalDpr.report_no} sent back for changes`);
             setRejectModalDpr(null);
             setRejectRemarks('');
-            loadDprs();
-            loadArchive();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to send back DPR'));
         } finally {
@@ -956,14 +946,18 @@ const DPRManagementHub = () => {
             toast.error(dprItem.lock_reason || 'This old DPR is locked and cannot be deleted.');
             return;
         }
-        if (!window.confirm('Are you sure you want to delete this DPR report?')) return;
+        const ok = await confirm({
+            title: 'Delete Daily Progress Report?',
+            message: 'Are you sure you want to delete this DPR report?',
+            confirmText: 'Delete DPR',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await dprService.deleteDpr(id);
-            toast.success('DPR deleted');
             if (selectedDprForView?.dpr_id === id) setSelectedDprForView(null);
-            loadDprs();
-            loadArchive();
-            loadSitesAndStats();
+            await Promise.all([loadDprs(), loadArchive(), loadSitesAndStats()]);
+            toast.success('DPR deleted');
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to delete DPR'));
         }
@@ -1056,7 +1050,13 @@ const DPRManagementHub = () => {
 
     const handleDeleteConcern = async (concernId) => {
         if (!canDelete) return;
-        if (!window.confirm('Delete this site concern?')) return;
+        const ok = await confirm({
+            title: 'Delete Site Concern?',
+            message: 'Delete this site concern from the register?',
+            confirmText: 'Delete Concern',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await siteOperationsService.deleteConcern(concernId);
             toast.success('Concern deleted');
@@ -1130,7 +1130,13 @@ const DPRManagementHub = () => {
             toast.error(m.lock_reason || 'This old M-Book entry is locked.');
             return;
         }
-        if (!window.confirm('Delete this M-Book measurement entry?')) return;
+        const ok = await confirm({
+            title: 'Delete Measurement Entry?',
+            message: 'Delete this M-Book measurement entry?',
+            confirmText: 'Delete Entry',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await siteOperationsService.deleteMeasurement(id);
             toast.success('Measurement deleted');
@@ -1212,7 +1218,13 @@ const DPRManagementHub = () => {
     };
 
     const handleDeleteVendorFromHub = async (v) => {
-        if (!window.confirm(`Move vendor "${v.vendor_name}" to Recycle Bin?`)) return;
+        const ok = await confirm({
+            title: 'Move Vendor to Recycle Bin?',
+            message: `Move vendor "${v.vendor_name}" to Recycle Bin?`,
+            confirmText: 'Move to Recycle Bin',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await vendorService.deleteVendor(v.vendor_id);
             toast.success('Vendor deleted and moved to Recycle Bin');
@@ -1296,7 +1308,13 @@ const DPRManagementHub = () => {
 
     const handleDeleteTool = async (toolId) => {
         if (!canDelete) return;
-        if (!window.confirm('Delete this tool / TPI record?')) return;
+        const ok = await confirm({
+            title: 'Delete Tool / TPI Record?',
+            message: 'Delete this tool & TPI calibration record?',
+            confirmText: 'Delete Record',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await siteOperationsService.deleteTool(toolId);
             toast.success('Tool deleted');
@@ -2568,14 +2586,12 @@ const DPRManagementHub = () => {
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                         {selectedDprForView.photos.map((ph, pIdx) => (
                                                             <div key={pIdx} className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden p-2.5 flex flex-col gap-2">
-                                                                <div className="relative aspect-video w-full bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center">
-                                                                    <img
+                                                                <div className="relative aspect-[260/133] w-full bg-slate-900 rounded-lg overflow-hidden">
+                                                                    <AdjustedDprPhoto
                                                                         src={getFileUrl(ph.url)}
                                                                         alt={ph.caption || ph.photo_ref || 'Site Progress Photo'}
-                                                                        className="w-full h-full object-cover"
-                                                                        onError={(e) => {
-                                                                            e.currentTarget.style.display = 'none';
-                                                                        }}
+                                                                        photo={ph}
+                                                                        className="w-full h-full"
                                                                     />
                                                                     <span className="absolute top-2 left-2 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
                                                                         {ph.photo_ref || `Photo ${pIdx + 1}`}
@@ -3763,7 +3779,7 @@ const DPRManagementHub = () => {
                                             type="button"
                                             onClick={() => setDprForm((p) => ({
                                                 ...p,
-                                                today_activities: [...p.today_activities, { id: p.today_activities.length + 1, description: '', status: 'complete', dependencies: 'NKD', photo_ref: '' }]
+                                                today_activities: [...p.today_activities, { id: p.today_activities.length + 1, description: '', status: 'in_progress', dependencies: 'NKD', photo_ref: '' }]
                                             }))}
                                             className="text-xs font-bold text-primary-600 hover:text-primary-700 cursor-pointer"
                                         >
@@ -4091,12 +4107,12 @@ const DPRManagementHub = () => {
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             {dprForm.photos.map((p, pIdx) => (
                                                 <div key={pIdx} className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex gap-3 items-center">
-                                                    <div className="relative w-20 h-16 bg-slate-900 rounded-lg overflow-hidden shrink-0">
-                                                        <img
+                                                    <div className="relative w-24 aspect-[260/133] bg-slate-900 rounded-lg overflow-hidden shrink-0 border border-slate-200">
+                                                        <AdjustedDprPhoto
                                                             src={getFileUrl(p.url)}
                                                             alt={p.caption || 'Site Photo'}
-                                                            className="w-full h-full object-cover"
-                                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                                            photo={p}
+                                                            className="w-full h-full"
                                                         />
                                                         <span className="absolute bottom-1 left-1 bg-slate-900/90 text-white text-[9px] font-bold px-1 rounded">
                                                             {p.photo_ref || `Photo ${pIdx + 1}`}
@@ -4114,7 +4130,17 @@ const DPRManagementHub = () => {
                                                             placeholder="Caption / description of photo"
                                                             className="w-full text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white font-medium text-slate-800"
                                                         />
-                                                        <span className="text-[10px] text-slate-400 block truncate">Tag in activity as: <strong>{p.photo_ref || `Photo ${pIdx + 1}`}</strong></span>
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="text-[10px] text-slate-400 truncate">Tag: <strong>{p.photo_ref || `Photo ${pIdx + 1}`}</strong></span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setAdjustPhotoIdx(pIdx)}
+                                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-900 hover:bg-primary-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+                                                                title="Adjust, zoom or crop photo for PDF"
+                                                            >
+                                                                <SlidersHorizontal size={10} /> Adjust / Zoom
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                     <button
                                                         type="button"
@@ -4740,6 +4766,30 @@ const DPRManagementHub = () => {
                     </div>
                 </ModalPortal>
             )}
+
+            <DprPhotoAdjustModal
+                isOpen={adjustPhotoIdx !== null}
+                onClose={() => setAdjustPhotoIdx(null)}
+                photo={adjustPhotoIdx !== null && Array.isArray(dprForm.photos) ? dprForm.photos[adjustPhotoIdx] : null}
+                src={
+                    adjustPhotoIdx !== null && dprForm.photos?.[adjustPhotoIdx]?.url
+                        ? getFileUrl(dprForm.photos[adjustPhotoIdx].url)
+                        : ''
+                }
+                slotLabel={
+                    adjustPhotoIdx !== null
+                        ? (dprForm.photos?.[adjustPhotoIdx]?.photo_ref || `Photo ${adjustPhotoIdx + 1}`)
+                        : 'Photo'
+                }
+                aspectRatio={adjustPhotoIdx === 0 ? '402 / 172' : '260 / 133'}
+                onApply={(adj) => {
+                    if (adjustPhotoIdx === null) return;
+                    setDprForm((prev) => ({
+                        ...prev,
+                        photos: (prev.photos || []).map((p, i) => (i === adjustPhotoIdx ? { ...p, ...adj } : p))
+                    }));
+                }}
+            />
         </div>
     );
 };

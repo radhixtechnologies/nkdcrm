@@ -14,6 +14,7 @@ import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { AnimatedNumber } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const formatJoiningDate = (val) => {
     if (!val) return 'N/A';
@@ -57,6 +58,7 @@ const escapeCsvField = (value) => {
 };
 
 const Employees = () => {
+    const confirm = useConfirm();
     const navigate = useNavigate();
     const { hasPermission, getRoleCode } = useAuth();
     const canCreate = hasPermission('EMPLOYEES', 'can_create');
@@ -68,12 +70,14 @@ const Employees = () => {
     const [showForm, setShowForm] = useState(false);
     const [showResetModal, setShowResetModal] = useState(false);
     const [employees, setEmployees] = useState([]);
+    const [sites, setSites] = useState([]);
     const [loading, setLoading] = useState(true);
     const [editingEmployee, setEditingEmployee] = useState(null);
     const [importing, setImporting] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'INACTIVE'
+    const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'INACTIVE' | 'PENDING_APPROVAL' | 'REJECTED'
     const [deptFilter, setDeptFilter] = useState('ALL');
+    const [siteFilter, setSiteFilter] = useState('ALL');
     const [viewMode, setViewMode] = useState('TABLE'); // 'TABLE' | 'GRID'
     const [sortConfig, setSortConfig] = useState({ key: 'employee_code', direction: 'asc' });
     const [failedPhotos, setFailedPhotos] = useState(() => new Set());
@@ -81,8 +85,12 @@ const Employees = () => {
 
     const fetchEmployees = useCallback(async () => {
         try {
-            const response = await api.get('/employees');
+            const [response, sitesRes] = await Promise.all([
+                api.get('/employees?includeTerminated=true').catch(() => api.get('/employees')),
+                api.get('/sites').catch(() => ({ data: { data: [] } }))
+            ]);
             setEmployees(response.data.data || []);
+            setSites(sitesRes.data?.data || []);
             setLoading(false);
         } catch (error) {
             console.error("Failed to fetch employees", error);
@@ -191,11 +199,17 @@ const Employees = () => {
             return;
         }
 
-        if (window.confirm(`Are you sure you want to delete employee ${empCode}?`)) {
+        const ok = await confirm({
+            title: 'Move Employee to Recycle Bin?',
+            message: `Are you sure you want to delete employee ${empCode}? You can restore them from Audit & Security Hub if needed.`,
+            confirmText: 'Delete Employee',
+            tone: 'danger'
+        });
+        if (ok) {
             try {
                 await employeeService.deleteEmployee(empCode);
+                await fetchEmployees();
                 toast.success('Employee deleted successfully');
-                fetchEmployees();
             } catch (error) {
                 console.error("Delete failed", error);
                 const msg = error.response?.data?.message || 'Failed to delete employee';
@@ -220,22 +234,27 @@ const Employees = () => {
         setSearchTerm('');
         setStatusFilter('ALL');
         setDeptFilter('ALL');
+        setSiteFilter('ALL');
     };
 
-    const hasActiveFilters = Boolean(searchTerm || statusFilter !== 'ALL' || deptFilter !== 'ALL');
+    const hasActiveFilters = Boolean(searchTerm || statusFilter !== 'ALL' || deptFilter !== 'ALL' || siteFilter !== 'ALL');
 
     // Derived Workforce Metrics & Filters
-    const { activeCount, inactiveCount, departments, deptCounts, currentYearJoiners, portalReadyCount } = useMemo(() => {
+    const { activeCount, inactiveCount, pendingCount, departments, deptCounts, currentYearJoiners, portalReadyCount } = useMemo(() => {
         const deptSet = new Set();
         const counts = {};
         let act = 0;
         let inact = 0;
+        let pend = 0;
         let newJoin = 0;
         let portalReady = 0;
         const currYear = String(new Date().getFullYear());
 
         employees.forEach((emp) => {
-            if ((emp.employment_status || 'ACTIVE') === 'ACTIVE') act += 1;
+            const regSt = String(emp.registration_status || '').toUpperCase();
+            const empSt = String(emp.employment_status || 'ACTIVE').toUpperCase();
+            if (regSt === 'PENDING_APPROVAL' || empSt === 'PENDING_APPROVAL') pend += 1;
+            else if (empSt === 'ACTIVE' && emp.is_active !== false) act += 1;
             else inact += 1;
 
             if (emp.portal_user_id) portalReady += 1;
@@ -254,6 +273,7 @@ const Employees = () => {
         return {
             activeCount: act,
             inactiveCount: inact,
+            pendingCount: pend,
             departments: Array.from(deptSet).sort(),
             deptCounts: counts,
             currentYearJoiners: newJoin,
@@ -272,17 +292,22 @@ const Employees = () => {
                 emp.designation?.toLowerCase().includes(term) ||
                 emp.father_name?.toLowerCase().includes(term) ||
                 emp.mobile?.toLowerCase().includes(term) ||
-                emp.email?.toLowerCase().includes(term)
+                emp.email?.toLowerCase().includes(term) ||
+                emp.site_name?.toLowerCase().includes(term)
             );
 
             const st = (emp.employment_status || 'ACTIVE').toUpperCase();
+            const regSt = (emp.registration_status || 'APPROVED').toUpperCase();
             const matchesStatus = statusFilter === 'ALL'
-                || (statusFilter === 'ACTIVE' && st === 'ACTIVE')
-                || (statusFilter === 'INACTIVE' && st !== 'ACTIVE');
+                || (statusFilter === 'ACTIVE' && st === 'ACTIVE' && regSt !== 'PENDING_APPROVAL')
+                || (statusFilter === 'PENDING_APPROVAL' && (regSt === 'PENDING_APPROVAL' || st === 'PENDING_APPROVAL'))
+                || (statusFilter === 'REJECTED' && (regSt === 'REJECTED' || st === 'REJECTED'))
+                || (statusFilter === 'INACTIVE' && st !== 'ACTIVE' && regSt !== 'PENDING_APPROVAL' && regSt !== 'REJECTED');
 
             const matchesDept = deptFilter === 'ALL' || (emp.department || 'Operations') === deptFilter;
+            const matchesSite = siteFilter === 'ALL' || String(emp.site_id || '') === String(siteFilter);
 
-            return matchesSearch && matchesStatus && matchesDept;
+            return matchesSearch && matchesStatus && matchesDept && matchesSite;
         });
 
         const dir = sortConfig.direction === 'asc' ? 1 : -1;
@@ -317,8 +342,8 @@ const Employees = () => {
                     break;
             }
             return valA.localeCompare(valB, undefined, { numeric: true }) * dir;
-        });
-    }, [employees, searchTerm, statusFilter, deptFilter, sortConfig]);
+    });
+    }, [employees, searchTerm, statusFilter, deptFilter, siteFilter, sortConfig]);
 
     const handleExportCsv = () => {
         if (filteredEmployees.length === 0) {
@@ -606,7 +631,7 @@ const Employees = () => {
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 block truncate">Total Workforce</span>
-                            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums"><AnimatedNumber value={employees.length} /></div>
+                            <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums"><AnimatedNumber value={employees.length} loading={loading} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary-50 text-primary-600 border border-primary-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-primary-600 group-hover:text-white transition-all duration-200 shrink-0">
                             <Users size={18} />
@@ -629,7 +654,7 @@ const Employees = () => {
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-600 block truncate">Active Deployed</span>
-                            <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 tabular-nums"><AnimatedNumber value={activeCount} /></div>
+                            <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 tabular-nums"><AnimatedNumber value={activeCount} loading={loading} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-200 shrink-0">
                             <UserCheck size={18} />
@@ -653,7 +678,7 @@ const Employees = () => {
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-indigo-600 block truncate">Departments</span>
-                            <div className="text-2xl sm:text-3xl font-black text-indigo-700 mt-1 tabular-nums"><AnimatedNumber value={departments.length} /></div>
+                            <div className="text-2xl sm:text-3xl font-black text-indigo-700 mt-1 tabular-nums"><AnimatedNumber value={departments.length} loading={loading} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-200 shrink-0">
                             <Building2 size={18} />
@@ -677,7 +702,7 @@ const Employees = () => {
                             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-600 block truncate">
                                 New ({new Date().getFullYear()})
                             </span>
-                            <div className="text-2xl sm:text-3xl font-black text-amber-700 mt-1 tabular-nums"><AnimatedNumber value={currentYearJoiners} /></div>
+                            <div className="text-2xl sm:text-3xl font-black text-amber-700 mt-1 tabular-nums"><AnimatedNumber value={currentYearJoiners} loading={loading} /></div>
                         </div>
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white transition-all duration-200 shrink-0">
                             <CalendarCheck2 size={18} />
@@ -777,10 +802,12 @@ const Employees = () => {
                     {/* Filters & Layout Switch */}
                     <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
                         {/* Status Filter Pills */}
-                        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100/90 border border-slate-200/70">
+                        <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-slate-100/90 border border-slate-200/70">
                             {[
                                 { key: 'ALL', label: 'All' },
                                 { key: 'ACTIVE', label: 'Active' },
+                                ...(pendingCount > 0 ? [{ key: 'PENDING_APPROVAL', label: `Pending (${pendingCount})` }] : []),
+                                { key: 'REJECTED', label: 'Rejected' },
                                 { key: 'INACTIVE', label: 'Inactive' }
                             ].map((st) => (
                                 <button
@@ -797,6 +824,21 @@ const Employees = () => {
                                 </button>
                             ))}
                         </div>
+
+                        {/* Site Filter Dropdown */}
+                        {sites.length > 0 && (
+                            <select
+                                value={siteFilter}
+                                onChange={(e) => setSiteFilter(e.target.value)}
+                                className="px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:border-primary-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20 text-slate-700 cursor-pointer transition-colors max-w-[175px] truncate"
+                                aria-label="Filter by work site"
+                            >
+                                <option value="ALL">All Sites ({sites.length})</option>
+                                {sites.map((s) => (
+                                    <option key={s.site_id} value={s.site_id}>{s.site_name}</option>
+                                ))}
+                            </select>
+                        )}
 
                         {/* Department Dropdown (mobile) */}
                         {departments.length > 0 && (
@@ -888,6 +930,22 @@ const Employees = () => {
                     </div>
                 )}
             </div>
+
+            {/* Pending Registration Review Alert for Super Admin */}
+            {pendingCount > 0 && roleCode === 'SUPER_ADMIN' && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+                    <span>
+                        <strong>{pendingCount}</strong> new self-registered employee{pendingCount === 1 ? '' : 's'} waiting for Super Admin verification, Employee ID assignment &amp; approval.
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/users?tab=registrations')}
+                        className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer"
+                    >
+                        Review Registrations →
+                    </button>
+                </div>
+            )}
 
             {/* Directory Container */}
             <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden min-h-[340px] animate-spring-up">
@@ -1089,7 +1147,11 @@ const Employees = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {filteredEmployees.map((emp, idx) => {
-                                        const isActive = (emp.employment_status || 'ACTIVE') === 'ACTIVE';
+                                        const stUpper = (emp.registration_status || emp.employment_status || 'ACTIVE').toUpperCase();
+                                        const isPendingEmp = stUpper === 'PENDING_APPROVAL' || emp.employment_status === 'PENDING_APPROVAL';
+                                        const isRejectedEmp = stUpper === 'REJECTED' || emp.employment_status === 'REJECTED';
+                                        const isActive = !isPendingEmp && !isRejectedEmp && (emp.employment_status || 'ACTIVE') === 'ACTIVE';
+                                        const isTempCode = /^(PEND|REG)-/i.test(String(emp.employee_code || ''));
                                         return (
                                             <tr
                                                 key={emp.employee_id}
@@ -1097,8 +1159,12 @@ const Employees = () => {
                                                 className="table-row-luxury row-enter group hover:bg-sky-50/40"
                                             >
                                                 <td className="px-3 lg:px-3.5 py-3.5 whitespace-nowrap">
-                                                    <span className="font-mono font-bold text-primary-700 text-xs px-2.5 py-1 rounded-lg bg-primary-50/90 border border-primary-100 group-hover:bg-primary-600 group-hover:text-white group-hover:border-primary-600 transition-colors">
-                                                        {emp.employee_code}
+                                                    <span className={`font-mono font-bold text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                                                        isTempCode
+                                                            ? 'text-amber-800 bg-amber-50 border-amber-200'
+                                                            : 'text-primary-700 bg-primary-50/90 border-primary-100 group-hover:bg-primary-600 group-hover:text-white group-hover:border-primary-600'
+                                                    }`}>
+                                                        {isTempCode ? 'Pending ID' : emp.employee_code}
                                                     </span>
                                                 </td>
                                                 <td className="px-3 lg:px-3.5 py-3.5">
@@ -1148,12 +1214,14 @@ const Employees = () => {
                                                 </td>
                                                 <td className="px-3 lg:px-3.5 py-3.5 whitespace-nowrap">
                                                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold border ${
-                                                        isActive
+                                                        isPendingEmp
+                                                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                            : isActive
                                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                                             : 'bg-rose-50 text-rose-700 border-rose-200'
                                                     }`}>
-                                                        <span className={`status-dot-pulse ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                                                        {emp.employment_status || 'ACTIVE'}
+                                                        <span className={`status-dot-pulse ${isPendingEmp ? 'bg-amber-500' : isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                                        {isPendingEmp ? 'PENDING APPROVAL' : isRejectedEmp ? 'REJECTED' : (emp.employment_status || 'ACTIVE')}
                                                     </span>
                                                 </td>
                                                 <td className="px-3 lg:px-3.5 py-3.5 text-right whitespace-nowrap">

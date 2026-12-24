@@ -16,6 +16,9 @@ import ModalPortal from '../components/common/ModalPortal';
 import ExcelImportModal from '../components/common/ExcelImportModal';
 import PdfInvoiceImportModal from '../components/common/PdfInvoiceImportModal';
 import InvoiceDocumentPreviewModal from '../components/common/InvoiceDocumentPreviewModal';
+import { AnimatedNumber, SkeletonTableRows, SkeletonCardGrid, SegmentedTabs } from '../components/ui/SaaSPrimitives';
+import { triggerMicroCelebration } from '../utils/celebration';
+import { useConfirm } from '../context/ConfirmContext';
 
 const formatINR = (val) => {
     if (val === undefined || val === null || val === '') return '₹0';
@@ -87,6 +90,7 @@ const emptyPaymentForm = (invoice = null) => ({
 });
 
 const VendorPaymentTracker = () => {
+    const confirm = useConfirm();
     const { hasPermission } = useAuth();
     const canCreate = hasPermission('VENDORS', 'can_create');
     const canUpdate = hasPermission('VENDORS', 'can_update');
@@ -346,6 +350,7 @@ const VendorPaymentTracker = () => {
             setShowInlinePayForm(false);
             setInlinePayForm(emptyPaymentForm());
             toast.success(`Payment of ${formatINR(amt)} recorded with date!`);
+            triggerMicroCelebration();
             loadData();
         } catch (err) {
             toast.error(extractApiError(err, 'Failed to add payment'));
@@ -355,7 +360,13 @@ const VendorPaymentTracker = () => {
     };
 
     const handleDeletePaymentEntry = async (invoiceId, paymentId, sourceModal = 'EDIT') => {
-        if (!window.confirm('Delete this payment installment? Paid & Balance Due amounts will recalculate automatically.')) return;
+        const ok = await confirm({
+            title: 'Delete Payment Installment?',
+            message: 'Delete this payment installment? Paid & Balance Due amounts will recalculate automatically.',
+            confirmText: 'Delete Payment',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await vendorPaymentService.deletePayment(invoiceId, paymentId);
             toast.success('Payment entry removed and balance recalculated');
@@ -481,13 +492,12 @@ const VendorPaymentTracker = () => {
         try {
             if (editingInvoice) {
                 await vendorPaymentService.updateInvoice(editingInvoice.invoice_id, payload);
-                toast.success('Invoice updated successfully');
             } else {
                 await vendorPaymentService.createInvoice(payload);
-                toast.success('Invoice registered successfully');
             }
+            await loadData();
             setShowInvoiceModal(false);
-            loadData();
+            toast.success(editingInvoice ? 'Invoice updated successfully' : 'Invoice registered successfully');
         } catch (err) {
             toast.error(extractApiError(err) || 'Failed to save invoice');
         } finally {
@@ -497,13 +507,17 @@ const VendorPaymentTracker = () => {
 
     // Delete Invoice
     const handleDeleteInvoice = async (id, invNum) => {
-        if (!window.confirm(`Are you sure you want to delete invoice ${invNum}? This will remove associated payment records.`)) {
-            return;
-        }
+        const ok = await confirm({
+            title: 'Delete Vendor Invoice?',
+            message: `Are you sure you want to delete invoice ${invNum}? This will remove associated payment records.`,
+            confirmText: 'Delete Invoice',
+            tone: 'danger'
+        });
+        if (!ok) return;
         try {
             await vendorPaymentService.deleteInvoice(id);
+            await loadData();
             toast.success('Invoice deleted successfully');
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err) || 'Failed to delete invoice');
         }
@@ -528,9 +542,10 @@ const VendorPaymentTracker = () => {
         setSubmitting(true);
         try {
             await vendorPaymentService.recordPayment(payingInvoice.invoice_id, paymentForm);
+            await loadData();
             toast.success(`Payment of ${formatINR(amt)} recorded successfully!`);
+            triggerMicroCelebration();
             setShowPaymentModal(false);
-            loadData();
         } catch (err) {
             toast.error(extractApiError(err) || 'Failed to record payment');
         } finally {
@@ -713,11 +728,11 @@ const VendorPaymentTracker = () => {
                             Total Payable (Net of TDS)
                         </div>
                         <div className="text-lg sm:text-xl font-black text-slate-900 mt-1 tabular-nums truncate">
-                            {formatINR(stats?.kpi?.total_payable)}
+                            <AnimatedNumber value={stats?.kpi?.total_payable || 0} loading={loading} format="currency" />
                         </div>
                     </div>
                     <div className="text-[11px] text-slate-500 font-medium mt-2 pt-2 border-t border-slate-100 truncate tabular-nums">
-                        Invoice value {formatINR(stats?.kpi?.invoice_value)}
+                        {loading ? 'Loading ledger...' : `Invoice value ${formatINR(stats?.kpi?.invoice_value)}`}
                     </div>
                 </div>
 
@@ -728,11 +743,11 @@ const VendorPaymentTracker = () => {
                             Paid
                         </div>
                         <div className="text-lg sm:text-xl font-black text-emerald-600 mt-1 tabular-nums truncate">
-                            {formatINR(stats?.kpi?.total_paid)}
+                            <AnimatedNumber value={stats?.kpi?.total_paid || 0} loading={loading} format="currency" />
                         </div>
                     </div>
                     <div className="text-[11px] text-emerald-700 font-semibold mt-2 pt-2 border-t border-emerald-100 tabular-nums">
-                        {stats?.kpi?.paid_percent || '0%'} of payable
+                        {loading ? 'Loading...' : `${stats?.kpi?.paid_percent || '0%'} of payable`}
                     </div>
                 </div>
 
@@ -743,11 +758,11 @@ const VendorPaymentTracker = () => {
                             Outstanding
                         </div>
                         <div className="text-lg sm:text-xl font-black text-rose-600 mt-1 tabular-nums truncate">
-                            {formatINR(stats?.kpi?.total_outstanding)}
+                            <AnimatedNumber value={stats?.kpi?.total_outstanding || 0} loading={loading} format="currency" />
                         </div>
                     </div>
                     <div className="text-[11px] text-rose-700 font-semibold mt-2 pt-2 border-t border-rose-100 tabular-nums">
-                        {stats?.kpi?.outstanding_percent || '0%'} of payable
+                        {loading ? 'Loading...' : `${stats?.kpi?.outstanding_percent || '0%'} of payable`}
                     </div>
                 </div>
 
@@ -758,11 +773,11 @@ const VendorPaymentTracker = () => {
                             Open Invoices
                         </div>
                         <div className="text-lg sm:text-xl font-black text-amber-600 mt-1 tabular-nums">
-                            {stats?.kpi?.open_invoices ?? 0}
+                            <AnimatedNumber value={stats?.kpi?.open_invoices ?? 0} loading={loading} />
                         </div>
                     </div>
                     <div className="text-[11px] text-amber-700 font-medium mt-2 pt-2 border-t border-amber-100 tabular-nums">
-                        {stats?.kpi?.awaiting_invoice_count ?? 0} awaiting invoice
+                        {loading ? 'Loading...' : `${stats?.kpi?.awaiting_invoice_count ?? 0} awaiting invoice`}
                     </div>
                 </div>
 
@@ -773,7 +788,7 @@ const VendorPaymentTracker = () => {
                             GST on Invoices
                         </div>
                         <div className="text-lg sm:text-xl font-black text-indigo-700 mt-1 tabular-nums truncate">
-                            {formatINR(stats?.kpi?.total_gst)}
+                            <AnimatedNumber value={stats?.kpi?.total_gst || 0} loading={loading} format="currency" />
                         </div>
                     </div>
                     <div className="text-[11px] text-indigo-600 font-medium mt-2 pt-2 border-t border-indigo-100">
@@ -788,7 +803,7 @@ const VendorPaymentTracker = () => {
                             TDS to Deposit
                         </div>
                         <div className="text-lg sm:text-xl font-black text-purple-700 mt-1 tabular-nums truncate">
-                            {formatINR(stats?.kpi?.total_tds)}
+                            <AnimatedNumber value={stats?.kpi?.total_tds || 0} loading={loading} format="currency" />
                         </div>
                     </div>
                     <div className="text-[11px] text-purple-600 font-medium mt-2 pt-2 border-t border-purple-100">
@@ -798,63 +813,17 @@ const VendorPaymentTracker = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-b border-slate-200 bg-white px-4 rounded-xl shadow-xs overflow-x-auto">
-                <button
-                    onClick={() => setActiveTab('DASHBOARD')}
-                    className={`flex items-center gap-2 py-3.5 px-4 font-semibold text-sm border-b-2 transition whitespace-nowrap cursor-pointer ${
-                        activeTab === 'DASHBOARD'
-                            ? 'border-primary-600 text-primary-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <PieChart size={18} />
-                    <span>Dashboard & Position</span>
-                </button>
-
-                <button
-                    onClick={() => setActiveTab('SITE_DASHBOARD')}
-                    className={`flex items-center gap-2 py-3.5 px-4 font-semibold text-sm border-b-2 transition whitespace-nowrap cursor-pointer ${
-                        activeTab === 'SITE_DASHBOARD'
-                            ? 'border-primary-600 text-primary-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <Building2 size={18} />
-                    <span>Site-Wise Dashboard</span>
-                    <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary-100 text-primary-800 tabular-nums">
-                        {stats?.site_wise?.length ?? 0} Sites
-                    </span>
-                </button>
-
-                <button
-                    onClick={() => setActiveTab('TRACKER')}
-                    className={`flex items-center gap-2 py-3.5 px-4 font-semibold text-sm border-b-2 transition whitespace-nowrap cursor-pointer ${
-                        activeTab === 'TRACKER'
-                            ? 'border-primary-600 text-primary-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <FileSpreadsheet size={18} />
-                    <span>Vendor Payment Tracker</span>
-                    <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-                        {invoices.length}
-                    </span>
-                </button>
-
-                <button
-                    onClick={() => setActiveTab('OUTSTANDING')}
-                    className={`flex items-center gap-2 py-3.5 px-4 font-semibold text-sm border-b-2 transition whitespace-nowrap cursor-pointer ${
-                        activeTab === 'OUTSTANDING'
-                            ? 'border-rose-600 text-rose-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                    <AlertCircle size={18} />
-                    <span>Outstanding Payments</span>
-                    <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">
-                        {outstandingInvoices.length}
-                    </span>
-                </button>
+            <div>
+                <SegmentedTabs
+                    activeTab={activeTab}
+                    onChange={setActiveTab}
+                    tabs={[
+                        { id: 'DASHBOARD', label: 'Dashboard & Position', icon: PieChart },
+                        { id: 'SITE_DASHBOARD', label: 'Site-Wise Dashboard', icon: Building2, count: stats?.site_wise?.length ?? 0 },
+                        { id: 'TRACKER', label: 'Vendor Payment Tracker', icon: FileSpreadsheet, count: invoices.length },
+                        { id: 'OUTSTANDING', label: 'Outstanding Payments', icon: AlertCircle, count: outstandingInvoices.length }
+                    ]}
+                />
             </div>
 
             {/* ============================================================== */}
@@ -1538,20 +1507,22 @@ const VendorPaymentTracker = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {(activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).length === 0 ? (
+                                    {loading ? (
+                                        <SkeletonTableRows rows={6} columns={9} />
+                                    ) : (activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).length === 0 ? (
                                         <tr>
                                             <td colSpan="9" className="text-center py-12 text-slate-400">
                                                 No invoice records found matching your filters.
                                             </td>
                                         </tr>
                                     ) : (
-                                        (activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).map((inv) => {
+                                        (activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).map((inv, idx) => {
                                             const isPaid = inv.status === 'PAID';
                                             const isPart = inv.status === 'PART_PAID';
                                             const isOut = inv.status === 'OUTSTANDING';
 
                                             return (
-                                                <tr key={inv.invoice_id} className="table-row-luxury">
+                                                <tr key={inv.invoice_id} className="table-row-luxury row-enter" style={{ '--row-index': idx }}>
                                                     <td className="py-3.5 px-4">
                                                         <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                                                             <span>{inv.invoice_number}</span>
@@ -1706,18 +1677,20 @@ const VendorPaymentTracker = () => {
 
                     {/* Mobile View: High Polish Responsive Cards */}
                     <div className="block md:hidden space-y-3">
-                        {(activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).length === 0 ? (
+                        {loading ? (
+                            <SkeletonCardGrid count={4} />
+                        ) : (activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).length === 0 ? (
                             <div className="text-center py-10 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200 p-6">
                                 No invoice records found matching your filters.
                             </div>
                         ) : (
-                            (activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).map((inv) => {
+                            (activeTab === 'OUTSTANDING' ? outstandingInvoices : filteredInvoices).map((inv, idx) => {
                                 const isPaid = inv.status === 'PAID';
                                 const isPart = inv.status === 'PART_PAID';
                                 const isOut = inv.status === 'OUTSTANDING';
 
                                 return (
-                                    <div key={inv.invoice_id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5 text-xs">
+                                    <div key={inv.invoice_id} className="enterprise-card card-glow-border row-enter p-4 space-y-2.5 text-xs" style={{ '--row-index': idx }}>
                                         <div className="flex items-start justify-between gap-2">
                                             <div>
                                                 <div className="font-bold text-slate-900 text-sm font-mono">{inv.invoice_number}</div>

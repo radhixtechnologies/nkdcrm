@@ -10,7 +10,7 @@ import {
     CheckCircle, AlertCircle, RefreshCw,
     ShieldAlert, Receipt, AlertTriangle,
     ClipboardList, Boxes, ShieldCheck, RotateCcw, Activity,
-    Zap, Printer, Database
+    Zap, Printer, Database, TrendingUp, TrendingDown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import EmployeeDashboard from './EmployeeDashboard';
@@ -21,9 +21,6 @@ import AreaTrendChart from '../components/charts/AreaTrendChart';
 import BarChart from '../components/charts/BarChart';
 import DonutChart from '../components/charts/DonutChart';
 import WorkflowFlowchart from '../components/charts/WorkflowFlowchart';
-import EpcMilestonePipeline from '../components/dashboard/EpcMilestonePipeline';
-import SiteWeatherSafetyWidget from '../components/dashboard/SiteWeatherSafetyWidget';
-import SiteSafetyCommandBoard from '../components/dashboard/SiteSafetyCommandBoard';
 import PendingApprovalsQueue from '../components/dashboard/PendingApprovalsQueue';
 import SiteProfitabilityBoard from '../components/dashboard/SiteProfitabilityBoard';
 import { CashflowSplitDiagram } from '../components/charts/OperationalDiagrams';
@@ -39,7 +36,7 @@ const formatCurrency = (num) => {
     }).format(Number(num) || 0);
 };
 
-const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, icon, color, bg, link, linkText, loading, delay = 0 }) => {
+const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, trend = null, icon, color, bg, link, linkText, loading, delay = 0 }) => {
     const IconComponent = icon;
     return (
     <Motion.div
@@ -57,15 +54,33 @@ const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, 
                     <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{title}</p>
                 </div>
                 {loading ? (
-                    <div className="shimmer-skeleton h-7 w-24 rounded-lg mt-1" />
+                    <div className="space-y-1.5 mt-1">
+                        <div className="shimmer-skeleton h-7 w-24 rounded-lg" />
+                        <div className="shimmer-skeleton h-3.5 w-16 rounded-full" />
+                    </div>
                 ) : (
-                    <p className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">
-                        {numericValue !== undefined ? (
-                            <AnimatedNumber value={numericValue} format={valueFormat} />
-                        ) : (
-                            value
+                    <div className="space-y-1.5">
+                        <p className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight group-hover:text-primary-600 transition-colors truncate tabular-nums">
+                            {numericValue !== undefined ? (
+                                <AnimatedNumber value={numericValue} format={valueFormat} />
+                            ) : (
+                                value
+                            )}
+                        </p>
+                        {trend && (
+                            <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border tabular-nums ${
+                                    trend.direction === 'down'
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                }`}
+                            >
+                                {trend.direction === 'down' ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
+                                <span>{trend.pct}</span>
+                                {trend.label && <span className="opacity-75 font-semibold">{trend.label}</span>}
+                            </span>
                         )}
-                    </p>
+                    </div>
                 )}
             </div>
             <div className={`rounded-xl p-2.5 ${bg} ${color} shrink-0 group-hover:scale-110 group-hover:-rotate-3 group-hover:shadow-md transition-all duration-300 ring-1 ring-black/5 shadow-2xs`}>
@@ -74,10 +89,14 @@ const StatCard = ({ title, value, numericValue, valueFormat = 'integer', badge, 
         </div>
 
         <div className="relative z-10 mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
-            <span className="font-semibold text-slate-600 flex items-center gap-1.5 truncate text-[11px]">
-                {badge}
-            </span>
-            {link && (
+            {loading ? (
+                <div className="shimmer-skeleton h-3 w-28 rounded" />
+            ) : (
+                <span className="font-semibold text-slate-600 flex items-center gap-1.5 truncate text-[11px]">
+                    {badge}
+                </span>
+            )}
+            {link && !loading && (
                 <Link to={link} className="text-primary-600 hover:text-primary-700 font-bold flex items-center gap-0.5 group/link shrink-0 text-[11px]">
                     {linkText || 'View'} <ArrowRight size={12} className="transition-transform group-hover/link:translate-x-1" />
                 </Link>
@@ -206,6 +225,7 @@ const ClientDashboard = () => {
                     loading={loading}
                     delay={0.02}
                     badge="Monitored Locations"
+                    trend={stats ? { direction: 'up', pct: `${stats.totalSites || 0} Live`, label: 'Sites' } : null}
                     icon={Building2}
                     color="text-blue-600"
                     bg="bg-blue-50"
@@ -216,6 +236,7 @@ const ClientDashboard = () => {
                     loading={loading}
                     delay={0.07}
                     badge="Site Field Logs"
+                    trend={stats ? { direction: 'up', pct: `${stats.totalDprs || 0} Logs`, label: 'Verified' } : null}
                     icon={ClipboardList}
                     color="text-emerald-600"
                     bg="bg-emerald-50"
@@ -228,6 +249,11 @@ const ClientDashboard = () => {
                     loading={loading}
                     delay={0.12}
                     badge="Delivered at Site"
+                    trend={stats ? {
+                        direction: 'up',
+                        pct: `${stats.procurementTotal > 0 ? Math.round((stats.procurementDelivered / stats.procurementTotal) * 100) : 0}%`,
+                        label: 'Delivered'
+                    } : null}
                     icon={Boxes}
                     color="text-indigo-600"
                     bg="bg-indigo-50"
@@ -241,6 +267,11 @@ const ClientDashboard = () => {
                     loading={loading}
                     delay={0.17}
                     badge={`${formatCurrency(stats?.invoiceStats?.overdue_amount)} overdue`}
+                    trend={stats ? {
+                        direction: Number(stats.invoiceStats?.overdue_amount || 0) > 0 ? 'down' : 'up',
+                        pct: `${collectionPct}%`,
+                        label: 'Settled'
+                    } : null}
                     icon={Receipt}
                     color="text-amber-600"
                     bg="bg-amber-50"
@@ -248,15 +279,6 @@ const ClientDashboard = () => {
                     linkText="View Invoices"
                 />
             </div>
-
-            {/* Electrical Safety & Zero-Harm Command Board */}
-            <SiteSafetyCommandBoard />
-
-            {/* Live Site Weather & Wind Safety Radar */}
-            <SiteWeatherSafetyWidget />
-
-            {/* EPC Project Execution & Commissioning Pipeline */}
-            <EpcMilestonePipeline />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="enterprise-card p-5 sm:p-6 shadow-xs">
@@ -280,29 +302,29 @@ const ClientDashboard = () => {
                     <div className="grid grid-cols-2 gap-3 mb-4">
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                             <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Invoiced</p>
-                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate tabular-nums">{formatCurrency(invoicedTotal)}</p>
+                            {loading ? <div className="shimmer-skeleton h-5 w-24 rounded mt-1" /> : <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate tabular-nums">{formatCurrency(invoicedTotal)}</p>}
                         </div>
                         <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100">
                             <p className="text-[11px] font-semibold text-emerald-700 uppercase">Total Received</p>
-                            <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate tabular-nums">{formatCurrency(receivedTotal)}</p>
+                            {loading ? <div className="shimmer-skeleton h-5 w-24 rounded mt-1" /> : <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate tabular-nums">{formatCurrency(receivedTotal)}</p>}
                         </div>
                         <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
                             <p className="text-[11px] font-semibold text-amber-700 uppercase">Pending Collection</p>
-                            <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate tabular-nums">{formatCurrency(stats?.invoiceStats?.pending_amount)}</p>
+                            {loading ? <div className="shimmer-skeleton h-5 w-24 rounded mt-1" /> : <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate tabular-nums">{formatCurrency(stats?.invoiceStats?.pending_amount)}</p>}
                         </div>
                         <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-100">
                             <p className="text-[11px] font-semibold text-rose-700 uppercase">Overdue</p>
-                            <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate tabular-nums">{formatCurrency(stats?.invoiceStats?.overdue_amount)}</p>
+                            {loading ? <div className="shimmer-skeleton h-5 w-24 rounded mt-1" /> : <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate tabular-nums">{formatCurrency(stats?.invoiceStats?.overdue_amount)}</p>}
                         </div>
                     </div>
 
                     <div>
                         <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
                             <span>Payment Settlement Rate</span>
-                            <span>{collectionPct}%</span>
+                            {loading ? <span className="shimmer-skeleton h-3.5 w-10 rounded" /> : <span>{collectionPct}%</span>}
                         </div>
                         <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full progress-bar-fill" style={{ width: `${collectionPct}%` }} />
+                            <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full progress-bar-fill" style={{ width: loading ? '0%' : `${collectionPct}%` }} />
                         </div>
                     </div>
                 </div>
@@ -483,7 +505,11 @@ const AdminDashboard = () => {
                             <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                     <span className="status-dot-pulse bg-emerald-500 shrink-0" />
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">{stats?.totalSites ?? '--'} Active Power Sites</span>
+                                    {loading ? (
+                                        <span className="shimmer-skeleton h-3.5 w-28 rounded inline-block" />
+                                    ) : (
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">{stats?.totalSites ?? '--'} Active Power Sites</span>
+                                    )}
                                 </div>
                                 <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">Site operations</p>
                             </div>
@@ -504,8 +530,12 @@ const AdminDashboard = () => {
                                 <ClipboardList size={20} />
                             </div>
                             <div className="min-w-0">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">Live Field DPRs: {stats?.totalDprs ?? 0}</span>
-                                <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">Daily site reports</p>
+                                {loading ? (
+                                    <span className="shimmer-skeleton h-3.5 w-24 rounded inline-block" />
+                                ) : (
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">Active Workforce: {stats?.totalEmployees ?? 0}</span>
+                                )}
+                                <p className="text-xs text-slate-600 truncate mt-0.5 font-medium">Live attendance tracking</p>
                             </div>
                         </div>
         
@@ -522,60 +552,93 @@ const AdminDashboard = () => {
                 </section>
                 <section data-widget="Key metrics">
                     {/* Top Metric Cards */}
-                    <div className="overview-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                        <StatCard
-                            title="Active Employees"
-                            numericValue={stats?.totalEmployees ?? 0}
-                            loading={loading}
-                            delay={0.02}
-                            badge={`${stats?.totalSites ?? 0} Active Sites`}
-                            icon={Users}
-                            color="text-blue-600"
-                            bg="bg-blue-50"
-                            link={hasPermission('EMPLOYEES', 'can_view') ? '/employees' : null}
-                            linkText="Directory"
-                        />
-        
-                        <StatCard
-                            title="Present Today"
-                            numericValue={stats?.presentToday ?? 0}
-                            loading={loading}
-                            delay={0.07}
-                            badge={`${stats?.attendanceRate ?? 0}% Turnout Rate`}
-                            icon={UserCheck}
-                            color="text-emerald-600"
-                            bg="bg-emerald-50"
-                            link={hasPermission('ATTENDANCE', 'can_view') ? '/attendance' : null}
-                            linkText="Daily Logs"
-                        />
-        
-                        <StatCard
-                            title="Pending Approvals"
-                            numericValue={(stats?.pendingLeaves ?? 0) + (stats?.pendingClaims ?? 0)}
-                            loading={loading}
-                            delay={0.12}
-                            badge={`${stats?.pendingLeaves ?? 0} Leaves, ${stats?.pendingClaims ?? 0} Claims`}
-                            icon={Calendar}
-                            color="text-amber-600"
-                            bg="bg-amber-50"
-                            link={hasPermission('LEAVES', 'can_view') ? '/leaves' : null}
-                            linkText="Review"
-                        />
-        
-                        <StatCard
-                            title="Monthly Payroll"
-                            numericValue={stats?.latestPayroll?.amount ?? 0}
-                            valueFormat="currency"
-                            loading={loading}
-                            delay={0.17}
-                            badge={stats?.latestPayroll ? `Month ${stats.latestPayroll.month}/${stats.latestPayroll.year}` : 'Latest Batch'}
-                            icon={IndianRupee}
-                            color="text-indigo-600"
-                            bg="bg-indigo-50"
-                            link={hasPermission('PAYROLL', 'can_view') ? '/payroll' : null}
-                            linkText="Manage"
-                        />
-                    </div>
+                    {(() => {
+                        const attRate = Number(stats?.attendanceRate || 0);
+                        const pendingTotal = Number(stats?.pendingLeaves || 0) + Number(stats?.pendingClaims || 0);
+                        const trendArr = Array.isArray(stats?.financialTrend) ? stats.financialTrend : [];
+                        const currMonth = trendArr[trendArr.length - 1];
+                        const prevMonth = trendArr[trendArr.length - 2];
+                        const invPct = prevMonth && Number(prevMonth.billed) > 0
+                            ? Math.round(((Number(currMonth?.billed || 0) - Number(prevMonth.billed)) / Number(prevMonth.billed)) * 100)
+                            : null;
+                        const attTrendArr = Array.isArray(charts?.attendanceTrend) ? charts.attendanceTrend : [];
+                        const attFirst = Number(attTrendArr[0]?.present || 0);
+                        const attLast = Number(attTrendArr[attTrendArr.length - 1]?.present || 0);
+                        const attDelta = attFirst > 0 ? Math.round(((attLast - attFirst) / attFirst) * 100) : null;
+
+                        return (
+                            <div className="overview-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+                                <StatCard
+                                    title="Active Employees"
+                                    numericValue={stats?.totalEmployees ?? 0}
+                                    loading={loading}
+                                    delay={0.02}
+                                    badge={`${stats?.totalSites ?? 0} Active Sites`}
+                                    trend={stats ? { direction: 'up', pct: `${stats.totalSites || 0} Sites`, label: 'Deployed' } : null}
+                                    icon={Users}
+                                    color="text-blue-600"
+                                    bg="bg-blue-50"
+                                    link={hasPermission('EMPLOYEES', 'can_view') ? '/employees' : null}
+                                    linkText="Directory"
+                                />
+                
+                                <StatCard
+                                    title="Present Today"
+                                    numericValue={stats?.presentToday ?? 0}
+                                    loading={loading}
+                                    delay={0.07}
+                                    badge={`${attRate}% Turnout Rate`}
+                                    trend={stats ? {
+                                        direction: attDelta !== null ? (attDelta >= 0 ? 'up' : 'down') : (attRate >= 50 ? 'up' : 'down'),
+                                        pct: attDelta !== null ? `${attDelta >= 0 ? '+' : ''}${attDelta}%` : `${attRate}%`,
+                                        label: attDelta !== null ? '7d trend' : 'turnout'
+                                    } : null}
+                                    icon={UserCheck}
+                                    color="text-emerald-600"
+                                    bg="bg-emerald-50"
+                                    link={hasPermission('ATTENDANCE', 'can_view') ? '/attendance' : null}
+                                    linkText="Daily Logs"
+                                />
+                
+                                <StatCard
+                                    title="Pending Approvals"
+                                    numericValue={pendingTotal}
+                                    loading={loading}
+                                    delay={0.12}
+                                    badge={`${stats?.pendingLeaves ?? 0} Leaves, ${stats?.pendingClaims ?? 0} Claims`}
+                                    trend={stats ? {
+                                        direction: pendingTotal > 0 ? 'down' : 'up',
+                                        pct: `${pendingTotal}`,
+                                        label: pendingTotal > 0 ? 'awaiting' : 'cleared'
+                                    } : null}
+                                    icon={Calendar}
+                                    color="text-amber-600"
+                                    bg="bg-amber-50"
+                                    link={hasPermission('LEAVES', 'can_view') ? '/leaves' : null}
+                                    linkText="Review"
+                                />
+                
+                                <StatCard
+                                    title="Monthly Payroll"
+                                    numericValue={stats?.latestPayroll?.amount ?? 0}
+                                    valueFormat="currency"
+                                    loading={loading}
+                                    delay={0.17}
+                                    badge={stats?.latestPayroll ? `Month ${stats.latestPayroll.month}/${stats.latestPayroll.year}` : 'Latest Batch'}
+                                    trend={stats ? {
+                                        direction: invPct !== null && invPct < 0 ? 'down' : 'up',
+                                        pct: invPct !== null ? `${invPct >= 0 ? '+' : ''}${invPct}%` : 'Live',
+                                        label: invPct !== null ? 'billing MoM' : 'batch'
+                                    } : null}
+                                    icon={IndianRupee}
+                                    color="text-indigo-600"
+                                    bg="bg-indigo-50"
+                                    link={hasPermission('PAYROLL', 'can_view') ? '/payroll' : null}
+                                    linkText="Manage"
+                                />
+                            </div>
+                        );
+                    })()}
                 </section>
                 <section data-widget="Pending Approvals">
                     {/* Instant Leave & Site Expense Quick Approval Queue */}
@@ -584,18 +647,6 @@ const AdminDashboard = () => {
                 <section data-widget="Site Profitability">
                     {/* Site-Wise Billing vs Burn-Rate Margin Tracker */}
                     <SiteProfitabilityBoard />
-                </section>
-                <section data-widget="Safety">
-                    {/* Electrical Safety & Zero-Harm Command Board */}
-                    <SiteSafetyCommandBoard />
-                </section>
-                <section data-widget="Weather">
-                    {/* Live Site Weather & Wind Safety Radar */}
-                    <SiteWeatherSafetyWidget />
-                </section>
-                <section data-widget="Project progress">
-                    {/* EPC Project Execution & Commissioning Pipeline */}
-                    <EpcMilestonePipeline />
                 </section>
                 <section data-widget="Compliance and billing">
                     {/* Compliance Alerts & Invoice Status Section */}
@@ -690,27 +741,43 @@ const AdminDashboard = () => {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                                     <div className="hover-lift p-3 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/80">
                                         <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Invoiced</p>
-                                        <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate tabular-nums">
-                                            {formatCurrency(stats?.invoiceStats?.total_invoiced)}
-                                        </p>
+                                        {loading ? (
+                                            <div className="shimmer-skeleton h-5 w-24 rounded mt-1" />
+                                        ) : (
+                                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate tabular-nums">
+                                                {formatCurrency(stats?.invoiceStats?.total_invoiced)}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="hover-lift p-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80">
                                         <p className="text-[11px] font-semibold text-emerald-700 uppercase">Total Received</p>
-                                        <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate tabular-nums">
-                                            {formatCurrency(stats?.invoiceStats?.total_received)}
-                                        </p>
+                                        {loading ? (
+                                            <div className="shimmer-skeleton h-5 w-24 rounded mt-1" />
+                                        ) : (
+                                            <p className="text-base sm:text-lg font-bold text-emerald-700 mt-0.5 truncate tabular-nums">
+                                                {formatCurrency(stats?.invoiceStats?.total_received)}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="hover-lift p-3 rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80">
                                         <p className="text-[11px] font-semibold text-amber-700 uppercase">Pending Collection</p>
-                                        <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate tabular-nums">
-                                            {formatCurrency(stats?.invoiceStats?.pending_amount)}
-                                        </p>
+                                        {loading ? (
+                                            <div className="shimmer-skeleton h-5 w-24 rounded mt-1" />
+                                        ) : (
+                                            <p className="text-base sm:text-lg font-bold text-amber-700 mt-0.5 truncate tabular-nums">
+                                                {formatCurrency(stats?.invoiceStats?.pending_amount)}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="hover-lift p-3 rounded-xl bg-rose-50/60 hover:bg-rose-50 border border-rose-200/80">
                                         <p className="text-[11px] font-semibold text-rose-700 uppercase">Overdue</p>
-                                        <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate tabular-nums">
-                                            {formatCurrency(stats?.invoiceStats?.overdue_amount)}
-                                        </p>
+                                        {loading ? (
+                                            <div className="shimmer-skeleton h-5 w-24 rounded mt-1" />
+                                        ) : (
+                                            <p className="text-base sm:text-lg font-bold text-rose-700 mt-0.5 truncate tabular-nums">
+                                                {formatCurrency(stats?.invoiceStats?.overdue_amount)}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
         
@@ -718,17 +785,21 @@ const AdminDashboard = () => {
                                 <div>
                                     <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
                                         <span>Collection Realization Rate</span>
-                                        <span>
-                                            {stats?.invoiceStats?.total_invoiced > 0
-                                                ? Math.round((Number(stats.invoiceStats.total_received) / Number(stats.invoiceStats.total_invoiced)) * 100)
-                                                : 0}%
-                                        </span>
+                                        {loading ? (
+                                            <span className="shimmer-skeleton h-3.5 w-10 rounded" />
+                                        ) : (
+                                            <span>
+                                                {stats?.invoiceStats?.total_invoiced > 0
+                                                    ? Math.round((Number(stats.invoiceStats.total_received) / Number(stats.invoiceStats.total_invoiced)) * 100)
+                                                    : 0}%
+                                            </span>
+                                        )}
                                     </div>
                                     <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
                                         <div
                                             className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full progress-bar-fill"
                                             style={{
-                                                width: `${stats?.invoiceStats?.total_invoiced > 0
+                                                width: loading ? '0%' : `${stats?.invoiceStats?.total_invoiced > 0
                                                     ? Math.min(100, Math.round((Number(stats.invoiceStats.total_received) / Number(stats.invoiceStats.total_invoiced)) * 100))
                                                     : 0}%`
                                             }}
@@ -941,7 +1012,7 @@ const AdminDashboard = () => {
                                     <div>
                                         <p className="text-[11px] text-slate-300 font-medium uppercase">Today's Recorded Actions</p>
                                         <p className="text-2xl font-black text-white mt-0.5 tabular-nums">
-                                            <AnimatedNumber value={auditStats.todayCount ?? 0} />
+                                            <AnimatedNumber value={auditStats.todayCount ?? 0} loading={loading} />
                                         </p>
                                     </div>
                                     <Activity size={24} className="text-emerald-400 opacity-80" />
@@ -951,7 +1022,7 @@ const AdminDashboard = () => {
                                     <div>
                                         <p className="text-[11px] text-slate-300 font-medium uppercase">Recycle Bin Items (Protected)</p>
                                         <p className="text-2xl font-black text-rose-300 mt-0.5 tabular-nums">
-                                            <AnimatedNumber value={binStats.activeTrashCount ?? 0} />
+                                            <AnimatedNumber value={binStats.activeTrashCount ?? 0} loading={loading} />
                                         </p>
                                     </div>
                                     <RotateCcw size={24} className="text-rose-400 opacity-80" />

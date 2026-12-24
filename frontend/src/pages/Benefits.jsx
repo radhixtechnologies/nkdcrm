@@ -15,6 +15,8 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError, getFileUrl } from '../services/api';
 import ModalPortal from '../components/common/ModalPortal';
+import { SkeletonCardGrid, SegmentedTabs } from '../components/ui/SaaSPrimitives';
+import { useConfirm } from '../context/ConfirmContext';
 
 const formatIstDate = (d) => {
     if (!d) return '—';
@@ -38,6 +40,7 @@ const formatCurrency = (val) => {
 };
 
 const Benefits = () => {
+    const confirm = useConfirm();
     const { user, hasPermission } = useAuth();
     const canAssign = hasPermission('BENEFITS', 'can_update') || hasPermission('BENEFITS', 'can_approve');
     const canApprove = hasPermission('BENEFITS', 'can_approve');
@@ -144,7 +147,13 @@ const Benefits = () => {
     }, [fetchData]);
 
     const handleApprove = async (claimId) => {
-        if (!window.confirm('Approve this reimbursement claim?')) return;
+        const ok = await confirm({
+            title: 'Approve Reimbursement Claim?',
+            message: 'Approve this employee reimbursement claim for payout?',
+            confirmText: 'Approve Claim',
+            tone: 'primary'
+        });
+        if (!ok) return;
         try {
             await benefitService.approveClaim({ claim_id: claimId, approver_id: user?.employeeId });
             toast.success('Claim Approved');
@@ -181,7 +190,13 @@ const Benefits = () => {
     };
 
     const handleMarkPaid = async (claimId) => {
-        if (!window.confirm('Mark this approved claim as PAID / Disbursed?')) return;
+        const ok = await confirm({
+            title: 'Confirm Claim Payout?',
+            message: 'Mark this approved claim as PAID / Disbursed?',
+            confirmText: 'Mark as Paid',
+            tone: 'primary'
+        });
+        if (!ok) return;
         try {
             await benefitService.markAsPaid({ claim_id: claimId });
             toast.success('Claim marked as Paid');
@@ -306,100 +321,35 @@ const Benefits = () => {
                 </div>
             </div>
 
-            {/* Responsive Wrapping Pill Tabs (Prevents Offscreen Tab Clipping) */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-1.5 shadow-2xs">
-                <nav className="flex flex-wrap gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('insurance-policies')}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'insurance-policies' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                    >
-                        <Shield size={15} /> Corporate Policies (GMC / GPA / GTL)
-                    </button>
-                    {(currentEmployeeCode || !canAssign) && (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('my-benefits')}
-                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'my-benefits' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                            >
-                                <CreditCard size={15} /> My Enrolled Benefits
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('my-claims')}
-                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'my-claims' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                            >
-                                <Receipt size={15} /> Reimbursements
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('dependents')}
-                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'dependents' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                            >
-                                <Users size={15} /> Family Dependents
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('my-perks')}
-                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'my-perks' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                            >
-                                <Gift size={15} /> Perks &amp; Allowances
-                            </button>
-                        </>
-                    )}
-                    {canApprove && (
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('pending-claims')}
-                            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'pending-claims' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                        >
-                            <Clock size={15} /> Pending Approvals
-                            {pendingClaims.length > 0 && (
-                                <span className={`ml-0.5 px-1.5 py-0.5 text-[10px] font-black rounded-full tabular-nums ${activeTab === 'pending-claims' ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700'}`}>
-                                    {pendingClaims.length}
-                                </span>
-                            )}
-                        </button>
-                    )}
-                    {canAssign && (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('all-claims')}
-                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'all-claims' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                            >
-                                <History size={15} /> Claims History
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('enrolled-directory')}
-                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'enrolled-directory' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                            >
-                                <ShieldCheck size={15} /> Enrolled Directory
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('mis-reports')}
-                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'mis-reports' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                            >
-                                <BarChart3 size={15} /> MIS Reports &amp; Analytics
-                            </button>
-                        </>
-                    )}
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('flowchart')}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer action-btn-pop ${activeTab === 'flowchart' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'}`}
-                    >
-                        <GitBranch size={15} /> Process Flowchart
-                    </button>
-                </nav>
-            </div>
+            {/* Spring Animated Segmented Tabs */}
+            <SegmentedTabs
+                activeTab={activeTab}
+                onChange={setActiveTab}
+                tabs={[
+                    { id: 'insurance-policies', label: 'Corporate Policies (GMC / GPA / GTL)', icon: Shield },
+                    ...((currentEmployeeCode || !canAssign) ? [
+                        { id: 'my-benefits', label: 'My Enrolled Benefits', icon: CreditCard },
+                        { id: 'my-claims', label: 'Reimbursements', icon: Receipt },
+                        { id: 'dependents', label: 'Family Dependents', icon: Users },
+                        { id: 'my-perks', label: 'Perks & Allowances', icon: Gift }
+                    ] : []),
+                    ...(canApprove ? [
+                        { id: 'pending-claims', label: 'Pending Approvals', icon: Clock, count: pendingClaims.length > 0 ? pendingClaims.length : undefined }
+                    ] : []),
+                    ...(canAssign ? [
+                        { id: 'all-claims', label: 'Claims History', icon: History },
+                        { id: 'enrolled-directory', label: 'Enrolled Directory', icon: ShieldCheck },
+                        { id: 'mis-reports', label: 'MIS Reports & Analytics', icon: BarChart3 }
+                    ] : []),
+                    { id: 'flowchart', label: 'Process Flowchart', icon: GitBranch }
+                ]}
+            />
 
             {/* TAB CONTENTS */}
             {loading ? (
-                <div className="py-12 text-center text-slate-400 text-sm">Loading benefits data...</div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <SkeletonCardGrid count={6} />
+                </div>
             ) : (
                 <>
                     {/* 1. CORPORATE INSURANCE POLICIES TAB */}
@@ -413,10 +363,10 @@ const Benefits = () => {
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                                    {policies.map((p) => {
+                                    {policies.map((p, idx) => {
                                         const isRenewalDue = Number(p.days_to_expiry) <= 60;
                                         return (
-                                            <div key={p.policy_id} className="enterprise-card card-glow-border p-5 flex flex-col justify-between relative overflow-hidden">
+                                            <div key={p.policy_id} className="enterprise-card card-glow-border row-enter p-5 flex flex-col justify-between relative overflow-hidden" style={{ '--row-index': idx }}>
                                                 <div className="space-y-3">
                                                     <div className="flex items-start justify-between gap-2">
                                                         <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${

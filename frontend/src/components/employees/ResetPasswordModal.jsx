@@ -8,6 +8,7 @@ import ModalPortal from '../common/ModalPortal';
 import employeeService from '../../services/employeeService';
 import { extractApiError } from '../../services/api';
 import { generateClientTempPassword, evaluatePasswordStrength } from '../../utils/passwordHelper';
+import { useConfirm } from '../../context/ConfirmContext';
 
 const ResetPasswordModal = ({
     isOpen = true,
@@ -18,6 +19,7 @@ const ResetPasswordModal = ({
     userAccount = null,
     onSuccess
 }) => {
+    const confirm = useConfirm();
     const resolvedTarget = initialTarget || initialEmployee || userAccount || null;
     const [selectedTarget, setSelectedTarget] = useState(resolvedTarget);
     const [searchQuery, setSearchQuery] = useState('');
@@ -120,6 +122,16 @@ const ResetPasswordModal = ({
             toast.error('Custom password must be at least 8 characters');
             return;
         }
+
+        const labelName = `${selectedTarget.first_name || ''} ${selectedTarget.last_name || ''}`.trim() || selectedTarget.full_name || selectedTarget.email;
+        const ok = await confirm({
+            title: 'Reset Portal Password?',
+            message: `Generate new login credentials for ${labelName}? Their previous password will stop working immediately.`,
+            details: loginEmail.trim() ? `Login Email: ${loginEmail.trim()}` : '',
+            confirmText: 'Reset Password',
+            tone: 'warning'
+        });
+        if (!ok) return;
 
         setSubmitting(true);
         try {
