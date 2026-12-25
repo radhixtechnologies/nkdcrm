@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
 import ResetPasswordModal from '../components/employees/ResetPasswordModal';
+import TerminateEmployeeModal from '../components/employees/TerminateEmployeeModal';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
@@ -69,6 +70,7 @@ const Employees = () => {
 
     const [showForm, setShowForm] = useState(false);
     const [showResetModal, setShowResetModal] = useState(false);
+    const [terminatingEmployee, setTerminatingEmployee] = useState(null);
     const [employees, setEmployees] = useState([]);
     const [sites, setSites] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -218,22 +220,9 @@ const Employees = () => {
         }
     };
 
-    const handleTerminate = async (emp) => {
+    const handleTerminate = (emp) => {
         if (!emp?.employee_code) return;
-        const ok = await confirm({
-            title: 'Terminate Employee?',
-            message: `Mark ${emp.first_name || ''} ${emp.last_name || ''} (${emp.employee_code}) as TERMINATED and suspend portal access? You can unterminate them later.`,
-            confirmText: 'Terminate',
-            tone: 'danger'
-        });
-        if (!ok) return;
-        try {
-            await employeeService.terminateEmployee(emp.employee_code, { reason: 'Terminated by Admin' });
-            await fetchEmployees();
-            toast.success(`${emp.employee_code} terminated`);
-        } catch (error) {
-            toast.error(extractApiError(error, 'Failed to terminate employee'));
-        }
+        setTerminatingEmployee(emp);
     };
 
     const handleReactivate = async (emp) => {
@@ -1323,6 +1312,13 @@ const Employees = () => {
                     onSuccess={fetchEmployees}
                 />
             )}
+
+            <TerminateEmployeeModal
+                isOpen={Boolean(terminatingEmployee)}
+                employee={terminatingEmployee}
+                onClose={() => setTerminatingEmployee(null)}
+                onSuccess={fetchEmployees}
+            />
         </div>
     );
 };

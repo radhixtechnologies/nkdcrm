@@ -13,6 +13,7 @@ const employeeService = {
     resetUserPassword: (userId, data) => api.post(`/users/${userId}/reset-password`, data),
     terminateEmployee: (codeOrId, data) => api.post(`/employees/${codeOrId}/terminate`, data),
     reactivateEmployee: (codeOrId) => api.post(`/employees/${codeOrId}/reactivate`),
+    getEmployeeAssets: (codeOrId) => api.get(`/employees/${codeOrId}/assets`),
     deleteEmployee: (id) => api.delete(`/employees/${id}`),
     getOshAppointmentLetterUrl: (id) => {
         const token = localStorage.getItem('token');

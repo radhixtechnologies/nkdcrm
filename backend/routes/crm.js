@@ -947,6 +947,36 @@ router.post('/employees/:employeeCode/reactivate', requirePermission('EMPLOYEES'
     } catch (error) { return sendError(next, error); }
 });
 
+router.get('/employees/:employeeCode/assets', async (req, res, next) => {
+    try {
+        let employee = await employeeService.getEmployeeByCode(req.params.employeeCode);
+        if (!employee && /^\d+$/.test(req.params.employeeCode)) {
+            const byId = await resolveEmployee(req.params.employeeCode);
+            if (byId) employee = byId;
+        }
+        if (!employee) return res.status(404).json({ success: false, message: 'Employee not found' });
+
+        const hasAccess = (await checkUserPermission(req.user, 'EMPLOYEES', 'can_view'))
+            || (await checkUserPermission(req.user, 'ASSETS', 'can_view'));
+        const reqEmp = await getRequesterEmployee(req.user);
+        const isSelf = reqEmp && Number(reqEmp.employee_id) === Number(employee.employee_id);
+        if (!hasAccess && !isSelf) {
+            return res.status(403).json({ success: false, message: 'Access denied: missing permission' });
+        }
+
+        const allocations = await assetService.getEmployeeAllocations(employee.employee_id);
+        const issuedCount = allocations.filter((al) => String(al.status || '').toUpperCase() === 'ISSUED').length;
+        const returnedCount = allocations.filter((al) => String(al.status || '').toUpperCase() === 'RETURNED').length;
+        return sendData(res, {
+            employee_id: employee.employee_id,
+            employee_code: employee.employee_code,
+            issued_count: issuedCount,
+            returned_count: returnedCount,
+            allocations
+        });
+    } catch (error) { return sendError(next, error); }
+});
+
 router.delete('/employees/:employeeCode', requirePermission('EMPLOYEES', 'can_delete'), async (req, res, next) => {
     try {
         let code = req.params.employeeCode;

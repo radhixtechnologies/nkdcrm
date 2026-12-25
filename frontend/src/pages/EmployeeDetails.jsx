@@ -1,13 +1,15 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
     ArrowLeft, FileText, ShieldCheck, Shield, FileCheck, Laptop, KeyRound, Edit,
     Phone, Mail, MapPin, Clock, Calendar, IndianRupee, Building2, Briefcase,
-    UserCheck, UserX, Trash2
+    UserCheck, UserX, Trash2, BadgeCheck, History, Package, CheckCircle2, AlertTriangle
 } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
 import ResetPasswordModal from '../components/employees/ResetPasswordModal';
 import ModulePermissionsModal from '../components/users/ModulePermissionsModal';
+import EmployeeIdCardModal from '../components/employees/EmployeeIdCardModal';
+import TerminateEmployeeModal from '../components/employees/TerminateEmployeeModal';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
@@ -54,6 +56,11 @@ const EmployeeDetails = () => {
     const [showEditModal, setShowEditModal] = useState(false);
     const [showResetModal, setShowResetModal] = useState(false);
     const [showPermissionsModal, setShowPermissionsModal] = useState(false);
+    const [showIdCardModal, setShowIdCardModal] = useState(false);
+    const [showTerminateModal, setShowTerminateModal] = useState(false);
+    const [activeTab, setActiveTab] = useState('DOSSIER'); // 'DOSSIER' | 'ASSETS' | 'TIMELINE'
+    const [assetsState, setAssetsState] = useState({ loaded: false, loading: false, issued_count: 0, returned_count: 0, allocations: [] });
+    const [timelineState, setTimelineState] = useState({ loaded: false, loading: false, logs: [] });
 
     const fetchEmployee = useCallback(async () => {
         if (!id) return;
@@ -61,6 +68,8 @@ const EmployeeDetails = () => {
             const res = await api.get(`/employees/${id}`);
             setEmployee(res.data.data || res.data);
             setPhotoError(false);
+            setAssetsState((prev) => ({ ...prev, loaded: false }));
+            setTimelineState((prev) => ({ ...prev, loaded: false }));
         } catch (err) {
             console.error(err);
             toast.error(extractApiError(err, 'Failed to load employee details'));
@@ -74,22 +83,38 @@ const EmployeeDetails = () => {
         fetchEmployee();
     }, [fetchEmployee]);
 
-    const handleTerminate = async () => {
+    useEffect(() => {
         if (!employee?.employee_code) return;
-        const ok = await confirm({
-            title: 'Terminate Employee?',
-            message: `Mark ${employee.first_name || ''} ${employee.last_name || ''} (${employee.employee_code}) as TERMINATED and disable portal login? You can unterminate them anytime.`,
-            confirmText: 'Terminate Employee',
-            tone: 'danger'
-        });
-        if (!ok) return;
-        try {
-            await employeeService.terminateEmployee(employee.employee_code, { reason: 'Terminated by Admin' });
-            await fetchEmployee();
-            toast.success(`${employee.employee_code} terminated`);
-        } catch (err) {
-            toast.error(extractApiError(err, 'Failed to terminate employee'));
+        if (activeTab === 'ASSETS' && !assetsState.loaded && !assetsState.loading) {
+            setAssetsState((prev) => ({ ...prev, loading: true }));
+            employeeService.getEmployeeAssets(employee.employee_code)
+                .then((res) => {
+                    const data = res.data?.data || {};
+                    setAssetsState({
+                        loaded: true,
+                        loading: false,
+                        issued_count: data.issued_count || 0,
+                        returned_count: data.returned_count || 0,
+                        allocations: data.allocations || []
+                    });
+                })
+                .catch(() => setAssetsState({ loaded: true, loading: false, issued_count: 0, returned_count: 0, allocations: [] }));
         }
+        if (activeTab === 'TIMELINE' && !timelineState.loaded && !timelineState.loading) {
+            setTimelineState((prev) => ({ ...prev, loading: true }));
+            api.get('/audit-logs', {
+                params: { module: 'EMPLOYEES', search: employee.employee_code, limit: 35 }
+            })
+                .then((res) => {
+                    setTimelineState({ loaded: true, loading: false, logs: res.data?.data || [] });
+                })
+                .catch(() => setTimelineState({ loaded: true, loading: false, logs: [] }));
+        }
+    }, [activeTab, employee?.employee_code, assetsState.loaded, assetsState.loading, timelineState.loaded, timelineState.loading]);
+
+    const handleTerminate = () => {
+        if (!employee?.employee_code) return;
+        setShowTerminateModal(true);
     };
 
     const handleReactivate = async () => {
@@ -261,16 +286,27 @@ const EmployeeDetails = () => {
                             </div>
                         </div>
 
-                        {canUpdate && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
                             <button
                                 type="button"
-                                onClick={() => setShowEditModal(true)}
-                                className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md cursor-pointer shrink-0 self-start"
+                                onClick={() => setShowIdCardModal(true)}
+                                className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold shadow-sm cursor-pointer"
+                                title="View & Print Digital Corporate ID Card"
                             >
-                                <Edit size={15} />
-                                <span>Edit Profile</span>
+                                <BadgeCheck size={15} className="text-sky-300" />
+                                <span>Digital ID Card</span>
                             </button>
-                        )}
+                            {canUpdate && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowEditModal(true)}
+                                    className="btn-enterprise-primary btn-shimmer inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md cursor-pointer"
+                                >
+                                    <Edit size={15} />
+                                    <span>Edit Profile</span>
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     {/* Bottom Tier: Account & Governance Utilities */}
@@ -415,15 +451,200 @@ const EmployeeDetails = () => {
                 </button>
             </div>
 
-            <div className="flex-1 min-h-0 border border-slate-200 rounded-2xl overflow-hidden shadow-sm bg-white animate-spring-up">
-                <EmployeeForm
-                    initialData={employee}
-                    isModal={false}
-                    viewOnly={true}
-                    onClose={() => navigate('/employees')}
-                    onSuccess={fetchEmployee}
-                />
+            {/* Executive Dossier Navigation Tabs */}
+            <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('DOSSIER')}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        activeTab === 'DOSSIER'
+                            ? 'bg-slate-900 dark:bg-sky-600 text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                >
+                    <FileText size={14} />
+                    <span>Overview &amp; Documents</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('ASSETS')}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        activeTab === 'ASSETS'
+                            ? 'bg-slate-900 dark:bg-sky-600 text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                >
+                    <Package size={14} />
+                    <span>Assets &amp; PPE Clearance</span>
+                    {assetsState.loaded && assetsState.issued_count > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white">
+                            {assetsState.issued_count}
+                        </span>
+                    )}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('TIMELINE')}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        activeTab === 'TIMELINE'
+                            ? 'bg-slate-900 dark:bg-sky-600 text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                >
+                    <History size={14} />
+                    <span>Activity Timeline</span>
+                </button>
             </div>
+
+            {activeTab === 'DOSSIER' && (
+                <div className="flex-1 min-h-0 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm bg-white animate-spring-up">
+                    <EmployeeForm
+                        initialData={employee}
+                        isModal={false}
+                        viewOnly={true}
+                        onClose={() => navigate('/employees')}
+                        onSuccess={fetchEmployee}
+                    />
+                </div>
+            )}
+
+            {activeTab === 'ASSETS' && (
+                <div className="enterprise-card p-5 space-y-4 animate-fade-in">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                <Package size={18} className="text-primary-600" />
+                                Allocated Assets &amp; PPE Clearance
+                            </h3>
+                            <p className="text-xs text-slate-500">Live hardware, tools, and safety gear issued against {employee.employee_code}.</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                <AlertTriangle size={13} />
+                                {assetsState.issued_count} Issued
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 size={13} />
+                                {assetsState.returned_count} Returned
+                            </span>
+                            <Link
+                                to="/assets"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                            >
+                                Manage in Assets &amp; PPE
+                            </Link>
+                        </div>
+                    </div>
+
+                    {assetsState.loading ? (
+                        <div className="space-y-2.5">
+                            {[1, 2, 3].map((n) => <div key={n} className="h-14 rounded-xl shimmer-skeleton" />)}
+                        </div>
+                    ) : assetsState.allocations.length === 0 ? (
+                        <div className="py-10 text-center space-y-2">
+                            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+                                <Package size={22} />
+                            </div>
+                            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">No Assets or PPE Allocated</p>
+                            <p className="text-xs text-slate-500">Clearance complete — no company equipment is recorded under this employee.</p>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {assetsState.allocations.map((al) => {
+                                const isIssued = String(al.status || '').toUpperCase() === 'ISSUED';
+                                return (
+                                    <div key={al.allocation_id} className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-start justify-between gap-3">
+                                        <div className="min-w-0 space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
+                                                    {al.asset_code}
+                                                </span>
+                                                <span className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{al.asset_name}</span>
+                                            </div>
+                                            <p className="text-xs text-slate-600 dark:text-slate-300">
+                                                {al.category || 'Equipment'}{al.brand_model ? ` • ${al.brand_model}` : ''}{al.serial_number ? ` • S/N: ${al.serial_number}` : ''}
+                                            </p>
+                                            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
+                                                <span>Qty: <strong className="text-slate-700 dark:text-slate-200">{al.quantity}</strong></span>
+                                                <span>Issued: <strong className="font-mono">{formatJoiningDate(al.issued_date)}</strong></span>
+                                                {al.returned_date && <span>Returned: <strong className="font-mono">{formatJoiningDate(al.returned_date)}</strong></span>}
+                                            </div>
+                                        </div>
+                                        <span className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                                            isIssued
+                                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        }`}>
+                                            {isIssued ? 'ISSUED' : 'RETURNED'}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {activeTab === 'TIMELINE' && (
+                <div className="enterprise-card p-5 space-y-4 animate-fade-in">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                <History size={18} className="text-primary-600" />
+                                Employee Lifecycle &amp; Audit Timeline
+                            </h3>
+                            <p className="text-xs text-slate-500">Chronological trail of profile edits, ID changes, password resets, and termination status updates.</p>
+                        </div>
+                    </div>
+
+                    {timelineState.loading ? (
+                        <div className="space-y-3">
+                            {[1, 2, 3, 4].map((n) => <div key={n} className="h-14 rounded-xl shimmer-skeleton" />)}
+                        </div>
+                    ) : timelineState.logs.length === 0 ? (
+                        <div className="py-10 text-center space-y-2">
+                            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+                                <History size={22} />
+                            </div>
+                            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">No Audit Events Recorded Yet</p>
+                            <p className="text-xs text-slate-500">Future updates, ID changes, terminations, and approvals for {employee.employee_code} will appear here.</p>
+                        </div>
+                    ) : (
+                        <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
+                            {timelineState.logs.map((log) => {
+                                const act = String(log.action || 'UPDATE').toUpperCase();
+                                const badgeClass =
+                                    act.includes('TERMINATE') && !act.includes('UNTERMINATE')
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                        : act.includes('UNTERMINATE') || act.includes('APPROVE') || act.includes('CREATE')
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : act.includes('CHANGE_EMPLOYEE_ID') || act.includes('PASSWORD')
+                                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                : 'bg-sky-50 text-sky-700 border-sky-200';
+                                return (
+                                    <div key={log.log_id || `${act}-${log.created_at}`} className="relative p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
+                                        <span className="absolute -left-[22px] top-4 w-3 h-3 rounded-full bg-primary-600 ring-4 ring-white dark:ring-slate-900" />
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}`}>
+                                                {act.replace(/_/g, ' ')}
+                                            </span>
+                                            <span className="text-[11px] font-mono text-slate-500">
+                                                {log.created_at ? new Date(log.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : ''}
+                                            </span>
+                                        </div>
+                                        <p className="text-sm font-bold text-slate-900 dark:text-white mt-1.5">
+                                            {log.record_title || log.record_id || employee.employee_code}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 mt-0.5">
+                                            By: <strong className="text-slate-700 dark:text-slate-300">{log.actor_name || log.user_email || log.user_name || 'System'}</strong>
+                                        </p>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            )}
 
             {showEditModal && (
                 <EmployeeForm
@@ -464,6 +685,19 @@ const EmployeeDetails = () => {
                     onSaved={fetchEmployee}
                 />
             )}
+
+            <EmployeeIdCardModal
+                isOpen={showIdCardModal}
+                employee={employee}
+                onClose={() => setShowIdCardModal(false)}
+            />
+
+            <TerminateEmployeeModal
+                isOpen={showTerminateModal}
+                employee={employee}
+                onClose={() => setShowTerminateModal(false)}
+                onSuccess={fetchEmployee}
+            />
         </div>
     );
 };
