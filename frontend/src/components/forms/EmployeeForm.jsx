@@ -204,13 +204,14 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                     cleanedValues.createUser = false;
                 }
 
+                let response;
                 if (isEdit) {
-                    await api.put(`/employees/${initialData.employee_code}`, cleanedValues);
+                    response = await api.put(`/employees/${initialData.employee_code}`, cleanedValues);
                 } else {
-                    await api.post('/employees', cleanedValues);
+                    response = await api.post('/employees', cleanedValues);
                 }
 
-                if (onSuccess) await onSuccess();
+                if (onSuccess) await onSuccess(response?.data?.data);
                 if (isEdit) {
                     toast.success('Employee updated successfully');
                 } else if (createUserAccount) {
@@ -580,7 +581,9 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                                             <div className="space-y-1 min-w-0">
                                                 <label className="input-label">
-                                                    Employee Code {isEdit ? '' : (() => {
+                                                    Employee Code {isEdit ? (
+                                                        <span className="text-[11px] text-slate-500 font-normal normal-case">(Editable — must remain unique)</span>
+                                                    ) : (() => {
                                                         let maxNum = 0;
                                                         (managers || []).forEach((m) => {
                                                             const match = String(m.employee_code || '').toUpperCase().match(/^NKD-(\d+)$/);
@@ -596,7 +599,7 @@ const EmployeeForm = ({ onClose, onSuccess, initialData = null, isModal = true, 
                                                 <input
                                                     type="text"
                                                     {...formik.getFieldProps('employee_code')}
-                                                    disabled={viewOnly || isEdit}
+                                                    disabled={viewOnly}
                                                     className="input-field font-mono disabled:bg-slate-100 disabled:text-slate-500 placeholder:text-slate-400"
                                                     placeholder={isEdit ? "" : (() => {
                                                         let maxNum = 0;

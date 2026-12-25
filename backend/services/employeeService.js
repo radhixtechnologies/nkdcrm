@@ -436,6 +436,7 @@ class EmployeeService {
             paramCount++;
         }
 
+        query += " AND e.employee_code NOT LIKE '%\\_DEL\\_%' ESCAPE '\\'";
         query += ' ORDER BY e.employee_code ASC';
 
         const result = await db.query(query, values);
@@ -467,7 +468,7 @@ class EmployeeService {
         const existingEmp = existingRes.rows[0];
 
         const allowedFields = [
-            'first_name', 'last_name', 'mobile', 'email', 'site_id',
+            'employee_code', 'first_name', 'last_name', 'mobile', 'email', 'site_id',
             'designation', 'department', 'date_of_joining', 'employment_status',
             'basic_salary', 'hra', 'conveyance', 'special_allowance', 'other_allowance',
             'incentive_allowance', 'gratuity_amount', 'insurance_amount', 'total_ctc', 'net_take_home',
@@ -481,6 +482,42 @@ class EmployeeService {
             'identification_mark', 'remarks',
             'password_hash', 'role_id', 'is_active', 'is_verified'
         ];
+
+        const nextCodeRaw = payload.employee_code !== undefined && payload.employee_code !== null
+            ? String(payload.employee_code).trim().toUpperCase()
+            : null;
+        let codeChangedFrom = null;
+        if (nextCodeRaw !== null && nextCodeRaw !== '' && nextCodeRaw.toUpperCase() !== String(existingEmp.employee_code || '').toUpperCase()) {
+            if (/^(PEND|REG)-/i.test(nextCodeRaw) || nextCodeRaw.includes('_DEL_')) {
+                const err = new Error('Enter a valid official Employee ID without reserved prefixes');
+                err.status = 400;
+                throw err;
+            }
+            const dupCodeRes = await db.query(
+                'SELECT employee_id FROM employees WHERE LOWER(employee_code) = LOWER($1) AND employee_id != $2 LIMIT 1',
+                [nextCodeRaw, existingEmp.employee_id]
+            );
+            if (dupCodeRes.rows.length > 0) {
+                const err = new Error(`Employee ID "${nextCodeRaw}" is already assigned to another employee`);
+                err.status = 409;
+                throw err;
+            }
+            payload.employee_code = nextCodeRaw;
+            codeChangedFrom = existingEmp.employee_code;
+        } else {
+            delete payload.employee_code;
+        }
+
+        if (payload.employment_status !== undefined) {
+            const nextEmpSt = String(payload.employment_status || '').trim().toUpperCase();
+            if (nextEmpSt === 'ACTIVE') {
+                if (payload.is_active === undefined) payload.is_active = true;
+                if (payload.date_of_exit === undefined) payload.date_of_exit = null;
+                if (payload.reason_for_exit === undefined) payload.reason_for_exit = null;
+            } else if (nextEmpSt === 'TERMINATED' || nextEmpSt === 'RESIGNED') {
+                if (payload.is_active === undefined) payload.is_active = false;
+            }
+        }
 
         const dateFields = new Set(['dob', 'date_of_joining', 'date_of_exit']);
         const intFields = new Set(['site_id', 'shift_id', 'manager_id', 'role_id']);
@@ -527,6 +564,24 @@ class EmployeeService {
 
         const result = await db.query(query, values);
         const updatedEmp = result.rows[0];
+
+        if (codeChangedFrom && updatedEmp?.employee_code) {
+            await db.query(
+                'UPDATE biometric_logs SET employee_code = $1, updated_at = CURRENT_TIMESTAMP WHERE LOWER(employee_code) = LOWER($2)',
+                [updatedEmp.employee_code, codeChangedFrom]
+            ).catch(() => {});
+            auditService.logAction({
+                action: 'CHANGE_EMPLOYEE_ID',
+                module: 'EMPLOYEES',
+                recordId: updatedEmp.employee_code,
+                recordTitle: `${updatedEmp.full_name || updatedEmp.first_name} (${codeChangedFrom} -> ${updatedEmp.employee_code})`,
+                details: {
+                    employee_id: updatedEmp.employee_id,
+                    old_employee_code: codeChangedFrom,
+                    new_employee_code: updatedEmp.employee_code
+                }
+            }).catch(() => {});
+        }
 
         if (
             payload.password_hash ||
@@ -801,6 +856,119 @@ class EmployeeService {
         }).catch((err) => console.error('Recycle bin archive error:', err));
 
         return deleted;
+    }
+
+    async terminateEmployee(employeeCode, options = {}, actor = null, req = null) {
+        const res = await db.query(`
+            SELECT e.employee_id, e.employee_code, e.first_name, e.last_name, e.full_name, e.employment_status, r.role_code
+            FROM employees e
+            LEFT JOIN roles r ON e.role_id = r.role_id
+            WHERE LOWER(e.employee_code) = LOWER($1)
+            LIMIT 1
+        `, [employeeCode]);
+
+        if (res.rows.length === 0) {
+            const err = new Error(`Employee "${employeeCode}" not found`);
+            err.status = 404;
+            throw err;
+        }
+        const emp = res.rows[0];
+        if (String(emp.role_code || '').toUpperCase() === 'SUPER_ADMIN') {
+            const err = new Error('Cannot terminate a Super Admin account');
+            err.status = 403;
+            throw err;
+        }
+
+        const exitDate = cleanDate(options.date_of_exit)
+            || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+        const reason = String(options.reason_for_exit || options.reason || '').trim() || 'Terminated by Administrator';
+
+        const updatedRes = await db.query(`
+            UPDATE employees
+            SET employment_status = 'TERMINATED',
+                is_active = FALSE,
+                date_of_exit = $1,
+                reason_for_exit = $2,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE employee_id = $3
+            RETURNING *
+        `, [exitDate, reason, emp.employee_id]);
+
+        await db.query(
+            'UPDATE users SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE employee_id = $1',
+            [emp.employee_id]
+        );
+
+        const updated = updatedRes.rows[0];
+        if (updated) delete updated.password_hash;
+
+        const titleName = updated?.full_name || `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || emp.employee_code;
+        auditService.logAction({
+            req,
+            action: 'TERMINATE',
+            module: 'EMPLOYEES',
+            recordId: emp.employee_code,
+            recordTitle: `Terminated: ${titleName} (${emp.employee_code})`,
+            details: { employee_id: emp.employee_id, date_of_exit: exitDate, reason_for_exit: reason, actor: actor?.email || actor?.roleCode }
+        }).catch(() => {});
+
+        return updated;
+    }
+
+    async reactivateEmployee(employeeCode, actor = null, req = null) {
+        const res = await db.query(`
+            SELECT e.employee_id, e.employee_code, e.first_name, e.last_name, e.full_name, e.employment_status
+            FROM employees e
+            WHERE LOWER(e.employee_code) = LOWER($1)
+            LIMIT 1
+        `, [employeeCode]);
+
+        if (res.rows.length === 0) {
+            const err = new Error(`Employee "${employeeCode}" not found`);
+            err.status = 404;
+            throw err;
+        }
+        const emp = res.rows[0];
+        if (emp.employee_code.includes('_DEL_')) {
+            const err = new Error('Restore deleted employees from Audit & Security → Recycle Bin first');
+            err.status = 400;
+            throw err;
+        }
+
+        const updatedRes = await db.query(`
+            UPDATE employees
+            SET employment_status = 'ACTIVE',
+                is_active = TRUE,
+                registration_status = CASE WHEN COALESCE(registration_status, 'APPROVED') = 'REJECTED' THEN 'APPROVED' ELSE COALESCE(registration_status, 'APPROVED') END,
+                date_of_exit = NULL,
+                reason_for_exit = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE employee_id = $1
+            RETURNING *
+        `, [emp.employee_id]);
+
+        await db.query(`
+            UPDATE users
+            SET is_active = TRUE,
+                approval_status = CASE WHEN COALESCE(approval_status, 'APPROVED') = 'REJECTED' THEN 'APPROVED' ELSE COALESCE(approval_status, 'APPROVED') END,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE employee_id = $1
+        `, [emp.employee_id]);
+
+        const updated = updatedRes.rows[0];
+        if (updated) delete updated.password_hash;
+
+        const titleName = updated?.full_name || `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || emp.employee_code;
+        auditService.logAction({
+            req,
+            action: 'UNTERMINATE',
+            module: 'EMPLOYEES',
+            recordId: emp.employee_code,
+            recordTitle: `Reactivated (Unterminated): ${titleName} (${emp.employee_code})`,
+            details: { employee_id: emp.employee_id, previous_status: emp.employment_status, actor: actor?.email || actor?.roleCode }
+        }).catch(() => {});
+
+        return updated;
     }
 
     async bulkImportEmployees(employeesData) {

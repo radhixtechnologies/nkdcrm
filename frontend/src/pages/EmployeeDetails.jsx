@@ -2,7 +2,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, FileText, ShieldCheck, Shield, FileCheck, Laptop, KeyRound, Edit,
-    Phone, Mail, MapPin, Clock, Calendar, IndianRupee, Building2, Briefcase
+    Phone, Mail, MapPin, Clock, Calendar, IndianRupee, Building2, Briefcase,
+    UserCheck, UserX, Trash2
 } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
 import ResetPasswordModal from '../components/employees/ResetPasswordModal';
@@ -10,6 +11,7 @@ import ModulePermissionsModal from '../components/users/ModulePermissionsModal';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import toast from 'react-hot-toast';
 
 const formatJoiningDate = (val) => {
@@ -38,8 +40,10 @@ const computeTenure = (val) => {
 const EmployeeDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const confirm = useConfirm();
     const { hasPermission, getRoleCode } = useAuth();
     const canUpdate = hasPermission('EMPLOYEES', 'can_update');
+    const canDelete = hasPermission('EMPLOYEES', 'can_delete');
     const roleCode = String(getRoleCode?.() || '').toUpperCase();
     const isSuperAdmin = roleCode === 'SUPER_ADMIN';
     const canResetPassword = ['SUPER_ADMIN', 'HR_ADMIN', 'ADMIN'].includes(roleCode);
@@ -70,6 +74,60 @@ const EmployeeDetails = () => {
         fetchEmployee();
     }, [fetchEmployee]);
 
+    const handleTerminate = async () => {
+        if (!employee?.employee_code) return;
+        const ok = await confirm({
+            title: 'Terminate Employee?',
+            message: `Mark ${employee.first_name || ''} ${employee.last_name || ''} (${employee.employee_code}) as TERMINATED and disable portal login? You can unterminate them anytime.`,
+            confirmText: 'Terminate Employee',
+            tone: 'danger'
+        });
+        if (!ok) return;
+        try {
+            await employeeService.terminateEmployee(employee.employee_code, { reason: 'Terminated by Admin' });
+            await fetchEmployee();
+            toast.success(`${employee.employee_code} terminated`);
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to terminate employee'));
+        }
+    };
+
+    const handleReactivate = async () => {
+        if (!employee?.employee_code) return;
+        const ok = await confirm({
+            title: 'Unterminate / Reactivate Employee?',
+            message: `Restore ${employee.first_name || ''} ${employee.last_name || ''} (${employee.employee_code}) to ACTIVE status and re-enable portal login?`,
+            confirmText: 'Unterminate & Reactivate',
+            tone: 'primary'
+        });
+        if (!ok) return;
+        try {
+            await employeeService.reactivateEmployee(employee.employee_code);
+            await fetchEmployee();
+            toast.success(`${employee.employee_code} reactivated`);
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to reactivate employee'));
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!employee?.employee_code) return;
+        const ok = await confirm({
+            title: 'Move Employee to Recycle Bin?',
+            message: `Delete ${employee.first_name || ''} ${employee.last_name || ''} (${employee.employee_code})? They will be moved to the Recycle Bin in Audit & Security Hub.`,
+            confirmText: 'Delete Employee',
+            tone: 'danger'
+        });
+        if (!ok) return;
+        try {
+            await employeeService.deleteEmployee(employee.employee_code);
+            toast.success('Employee deleted successfully');
+            navigate('/employees', { replace: true });
+        } catch (err) {
+            toast.error(extractApiError(err, 'Failed to delete employee'));
+        }
+    };
+
     if (loading) {
         return (
             <div className="max-w-7xl mx-auto space-y-5 p-1">
@@ -92,7 +150,12 @@ const EmployeeDetails = () => {
         : Array.isArray(rawPhoto)
             ? (rawPhoto[0]?.url || rawPhoto[0])
             : rawPhoto?.url;
-    const isActive = (employee.employment_status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+    const empStatusUpper = (employee.employment_status || 'ACTIVE').toUpperCase();
+    const regStatusUpper = (employee.registration_status || 'APPROVED').toUpperCase();
+    const isActive = empStatusUpper === 'ACTIVE';
+    const isProtectedSuperAdmin = String(employee.portal_role_name || '').toUpperCase() === 'SUPER ADMIN';
+    const canToggleTermination = canUpdate && !isProtectedSuperAdmin && regStatusUpper !== 'PENDING_APPROVAL' && regStatusUpper !== 'REJECTED';
+    const canDeleteEmployee = canDelete && !isProtectedSuperAdmin;
     const tenure = computeTenure(employee.date_of_joining);
     const empTarget = employee.employee_id || employee.employee_code;
 
@@ -211,9 +274,9 @@ const EmployeeDetails = () => {
                     </div>
 
                     {/* Bottom Tier: Account & Governance Utilities */}
-                    {((isSuperAdmin && employee.portal_user_id && String(employee.portal_role_name || '').toUpperCase() !== 'SUPER ADMIN') || canResetPassword) && (
+                    {((isSuperAdmin && employee.portal_user_id && !isProtectedSuperAdmin) || canResetPassword || canToggleTermination || canDeleteEmployee) && (
                         <div className="flex flex-wrap items-center gap-2.5 pt-3.5 border-t border-white/10">
-                            {isSuperAdmin && employee.portal_user_id && String(employee.portal_role_name || '').toUpperCase() !== 'SUPER ADMIN' && (
+                            {isSuperAdmin && employee.portal_user_id && !isProtectedSuperAdmin && (
                                 <button
                                     type="button"
                                     onClick={() => setShowPermissionsModal(true)}
@@ -233,6 +296,40 @@ const EmployeeDetails = () => {
                                 >
                                     <KeyRound size={15} className="text-amber-300" />
                                     <span>Reset Password</span>
+                                </button>
+                            )}
+                            {canToggleTermination && (
+                                isActive ? (
+                                    <button
+                                        type="button"
+                                        onClick={handleTerminate}
+                                        className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-orange-500/20 hover:bg-orange-500/35 border border-orange-400/40 text-orange-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
+                                        title="Terminate this employee and suspend portal access"
+                                    >
+                                        <UserX size={15} className="text-orange-300" />
+                                        <span>Terminate</span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={handleReactivate}
+                                        className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
+                                        title="Unterminate and restore active status & portal access"
+                                    >
+                                        <UserCheck size={15} className="text-emerald-300" />
+                                        <span>Unterminate</span>
+                                    </button>
+                                )
+                            )}
+                            {canDeleteEmployee && (
+                                <button
+                                    type="button"
+                                    onClick={handleDelete}
+                                    className="action-btn-pop inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-600/40 border border-rose-400/40 text-rose-200 hover:text-white text-xs font-bold shadow-sm cursor-pointer"
+                                    title="Move employee record to Recycle Bin"
+                                >
+                                    <Trash2 size={15} className="text-rose-300" />
+                                    <span>Delete Employee</span>
                                 </button>
                             )}
                         </div>
@@ -332,9 +429,14 @@ const EmployeeDetails = () => {
                 <EmployeeForm
                     initialData={employee}
                     onClose={() => setShowEditModal(false)}
-                    onSuccess={() => {
+                    onSuccess={(updated) => {
                         setShowEditModal(false);
-                        fetchEmployee();
+                        const nextCode = updated?.employee_code;
+                        if (nextCode && nextCode !== id) {
+                            navigate(`/employees/${nextCode}`, { replace: true });
+                        } else {
+                            fetchEmployee();
+                        }
                     }}
                 />
             )}

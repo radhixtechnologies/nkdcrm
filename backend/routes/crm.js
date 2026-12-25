@@ -925,6 +925,28 @@ router.post('/employees/:employeeCode/reset-password', requireRole('SUPER_ADMIN'
     } catch (error) { return sendError(next, error); }
 });
 
+router.post('/employees/:employeeCode/terminate', requirePermission('EMPLOYEES', 'can_update'), async (req, res, next) => {
+    try {
+        let code = req.params.employeeCode;
+        if (/^\d+$/.test(code)) {
+            const byId = await resolveEmployee(code);
+            if (byId) code = byId.employee_code;
+        }
+        return sendData(res, await employeeService.terminateEmployee(code, req.body || {}, req.user, req));
+    } catch (error) { return sendError(next, error); }
+});
+
+router.post('/employees/:employeeCode/reactivate', requirePermission('EMPLOYEES', 'can_update'), async (req, res, next) => {
+    try {
+        let code = req.params.employeeCode;
+        if (/^\d+$/.test(code)) {
+            const byId = await resolveEmployee(code);
+            if (byId) code = byId.employee_code;
+        }
+        return sendData(res, await employeeService.reactivateEmployee(code, req.user, req));
+    } catch (error) { return sendError(next, error); }
+});
+
 router.delete('/employees/:employeeCode', requirePermission('EMPLOYEES', 'can_delete'), async (req, res, next) => {
     try {
         let code = req.params.employeeCode;

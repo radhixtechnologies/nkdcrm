@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, User, Users, Edit, Trash2, Eye, UploadCloud, Download, FileSpreadsheet,
-    Search, X, Building2, UserCheck, CalendarCheck2, LayoutGrid, List, Sparkles,
+    Search, X, Building2, UserCheck, UserX, CalendarCheck2, LayoutGrid, List, Sparkles,
     Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Phone, Mail, RotateCcw,
     KeyRound, MapPin, Printer
 } from 'lucide-react';
@@ -215,6 +215,42 @@ const Employees = () => {
                 const msg = error.response?.data?.message || 'Failed to delete employee';
                 toast.error(msg);
             }
+        }
+    };
+
+    const handleTerminate = async (emp) => {
+        if (!emp?.employee_code) return;
+        const ok = await confirm({
+            title: 'Terminate Employee?',
+            message: `Mark ${emp.first_name || ''} ${emp.last_name || ''} (${emp.employee_code}) as TERMINATED and suspend portal access? You can unterminate them later.`,
+            confirmText: 'Terminate',
+            tone: 'danger'
+        });
+        if (!ok) return;
+        try {
+            await employeeService.terminateEmployee(emp.employee_code, { reason: 'Terminated by Admin' });
+            await fetchEmployees();
+            toast.success(`${emp.employee_code} terminated`);
+        } catch (error) {
+            toast.error(extractApiError(error, 'Failed to terminate employee'));
+        }
+    };
+
+    const handleReactivate = async (emp) => {
+        if (!emp?.employee_code) return;
+        const ok = await confirm({
+            title: 'Unterminate / Reactivate Employee?',
+            message: `Restore ${emp.first_name || ''} ${emp.last_name || ''} (${emp.employee_code}) to ACTIVE status and re-enable portal access?`,
+            confirmText: 'Unterminate',
+            tone: 'primary'
+        });
+        if (!ok) return;
+        try {
+            await employeeService.reactivateEmployee(emp.employee_code);
+            await fetchEmployees();
+            toast.success(`${emp.employee_code} reactivated`);
+        } catch (error) {
+            toast.error(extractApiError(error, 'Failed to reactivate employee'));
         }
     };
 
@@ -431,47 +467,81 @@ const Employees = () => {
             : <ArrowDown size={12} className="text-primary-600" />;
     };
 
-    // STRICTLY View, Edit, Delete action buttons only
-    const renderActionButtons = (emp, compact = false) => (
-        <div className={`flex items-center ${compact ? 'justify-end gap-1.5' : 'justify-end gap-2'}`}>
-            <button
-                type="button"
-                onClick={() => navigate(`/employees/${emp.employee_code}`)}
-                className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50/90 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200/80 hover:border-sky-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-sky-500/20 cursor-pointer"
-                title="View Employee Profile"
-                aria-label={`View ${emp.first_name} ${emp.last_name}`}
-            >
-                <Eye size={14} />
-                <span className={compact ? 'hidden xl:inline' : ''}>View</span>
-            </button>
+    // Row/Card lifecycle action buttons: View, Edit, Terminate/Unterminate, Delete
+    const renderActionButtons = (emp, compact = false) => {
+        const st = (emp.employment_status || 'ACTIVE').toUpperCase();
+        const regSt = (emp.registration_status || 'APPROVED').toUpperCase();
+        const isProtectedAdmin = String(emp.portal_role_name || '').toUpperCase() === 'SUPER ADMIN';
+        const showLifecycleToggle = canUpdate && !isProtectedAdmin && regSt !== 'PENDING_APPROVAL' && regSt !== 'REJECTED';
+        const showDeleteBtn = canDelete && !isProtectedAdmin;
 
-            {canUpdate && (
+        return (
+            <div className={`flex items-center ${compact ? 'justify-end gap-1.5' : 'justify-end gap-2'}`}>
                 <button
                     type="button"
-                    onClick={() => handleEdit(emp)}
-                    className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/90 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200/80 hover:border-emerald-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-emerald-500/20 cursor-pointer"
-                    title="Edit Employee"
-                    aria-label={`Edit ${emp.first_name} ${emp.last_name}`}
+                    onClick={() => navigate(`/employees/${emp.employee_code}`)}
+                    className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50/90 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200/80 hover:border-sky-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-sky-500/20 cursor-pointer"
+                    title="View Employee Profile"
+                    aria-label={`View ${emp.first_name} ${emp.last_name}`}
                 >
-                    <Edit size={14} />
-                    <span className={compact ? 'hidden xl:inline' : ''}>Edit</span>
+                    <Eye size={14} />
+                    <span className={compact ? 'hidden xl:inline' : ''}>View</span>
                 </button>
-            )}
 
-            {canDelete && (
-                <button
-                    type="button"
-                    onClick={() => handleDelete(emp.employee_id, emp.employee_code)}
-                    className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50/90 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200/80 hover:border-rose-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-rose-500/20 cursor-pointer"
-                    title="Delete Employee"
-                    aria-label={`Delete ${emp.first_name} ${emp.last_name}`}
-                >
-                    <Trash2 size={14} />
-                    <span className={compact ? 'hidden xl:inline' : ''}>Delete</span>
-                </button>
-            )}
-        </div>
-    );
+                {canUpdate && (
+                    <button
+                        type="button"
+                        onClick={() => handleEdit(emp)}
+                        className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/90 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200/80 hover:border-emerald-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-emerald-500/20 cursor-pointer"
+                        title="Edit Employee"
+                        aria-label={`Edit ${emp.first_name} ${emp.last_name}`}
+                    >
+                        <Edit size={14} />
+                        <span className={compact ? 'hidden xl:inline' : ''}>Edit</span>
+                    </button>
+                )}
+
+                {showLifecycleToggle && (
+                    st === 'ACTIVE' ? (
+                        <button
+                            type="button"
+                            onClick={() => handleTerminate(emp)}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/90 hover:bg-amber-600 text-amber-700 hover:text-white border border-amber-200/80 hover:border-amber-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-amber-500/20 cursor-pointer"
+                            title="Terminate Employee"
+                            aria-label={`Terminate ${emp.first_name} ${emp.last_name}`}
+                        >
+                            <UserX size={14} />
+                            <span className={compact ? 'hidden 2xl:inline' : ''}>Terminate</span>
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => handleReactivate(emp)}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-50/90 hover:bg-teal-600 text-teal-700 hover:text-white border border-teal-200/80 hover:border-teal-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-teal-500/20 cursor-pointer"
+                            title="Unterminate / Reactivate Employee"
+                            aria-label={`Unterminate ${emp.first_name} ${emp.last_name}`}
+                        >
+                            <UserCheck size={14} />
+                            <span className={compact ? 'hidden xl:inline' : ''}>Unterminate</span>
+                        </button>
+                    )
+                )}
+
+                {showDeleteBtn && (
+                    <button
+                        type="button"
+                        onClick={() => handleDelete(emp.employee_id, emp.employee_code)}
+                        className="action-btn-pop inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50/90 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200/80 hover:border-rose-600 text-xs font-semibold shadow-2xs hover:shadow-md hover:shadow-rose-500/20 cursor-pointer"
+                        title="Delete Employee"
+                        aria-label={`Delete ${emp.first_name} ${emp.last_name}`}
+                    >
+                        <Trash2 size={14} />
+                        <span className={compact ? 'hidden 2xl:inline' : ''}>Delete</span>
+                    </button>
+                )}
+            </div>
+        );
+    };
 
     const activeRate = employees.length > 0 ? Math.round((activeCount / employees.length) * 100) : 100;
 
