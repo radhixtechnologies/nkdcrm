@@ -322,6 +322,85 @@ const getGeofenceAlerts = async ({ canViewAtt, canViewSites, isAdmin, userId }) 
     return items;
 };
 
+const getComplianceAlerts = async ({ canViewSites, canViewAssets, isAdmin }) => {
+    const items = [];
+
+    if (canViewSites || isAdmin) {
+        const licRes = await db.query(`
+            SELECT
+                site_id,
+                site_code,
+                site_name,
+                labour_license_no,
+                TO_CHAR(labour_license_expiry, 'YYYY-MM-DD') AS expiry_str,
+                (labour_license_expiry::date - CURRENT_DATE) AS days_left
+            FROM sites
+            WHERE COALESCE(is_active, TRUE) = TRUE
+              AND labour_license_expiry IS NOT NULL
+              AND labour_license_expiry::date <= CURRENT_DATE + INTERVAL '30 days'
+              AND labour_license_expiry::date >= CURRENT_DATE - INTERVAL '60 days'
+            ORDER BY labour_license_expiry ASC
+            LIMIT 10
+        `).catch(() => ({ rows: [] }));
+
+        for (const s of licRes.rows) {
+            const daysLeft = Number(s.days_left);
+            const expired = daysLeft < 0;
+            items.push({
+                key: `site-lic:${s.site_id}:${s.expiry_str}`,
+                category: 'COMPLIANCE',
+                priority: expired || daysLeft <= 7 ? 'alert' : 'action',
+                title: expired
+                    ? `Labour License Expired • ${s.site_name}`
+                    : `License Expiring (${daysLeft}d) • ${s.site_name}`,
+                message: `License ${s.labour_license_no || 'Form-VI'} • Expiry ${s.expiry_str}`,
+                meta: `${s.site_code || 'Site'} statutory compliance`,
+                link: '/sites',
+                created_at: new Date().toISOString()
+            });
+        }
+    }
+
+    if (canViewAssets || isAdmin) {
+        const assetRes = await db.query(`
+            SELECT
+                al.allocation_id,
+                a.asset_code,
+                a.asset_name,
+                COALESCE(NULLIF(TRIM(e.full_name), ''), e.employee_code) AS emp_name,
+                TO_CHAR(al.return_due_date, 'YYYY-MM-DD') AS due_str,
+                (al.return_due_date::date - CURRENT_DATE) AS days_left
+            FROM asset_allocations al
+            JOIN assets a ON al.asset_id = a.asset_id
+            JOIN employees e ON al.employee_id = e.employee_id
+            WHERE UPPER(COALESCE(al.status, 'ISSUED')) = 'ISSUED'
+              AND al.return_due_date IS NOT NULL
+              AND al.return_due_date::date <= CURRENT_DATE + INTERVAL '7 days'
+            ORDER BY al.return_due_date ASC
+            LIMIT 10
+        `).catch(() => ({ rows: [] }));
+
+        for (const a of assetRes.rows) {
+            const daysLeft = Number(a.days_left);
+            const overdue = daysLeft < 0;
+            items.push({
+                key: `asset-due:${a.allocation_id}:${a.due_str}`,
+                category: 'COMPLIANCE',
+                priority: overdue ? 'alert' : 'action',
+                title: overdue
+                    ? `Asset Return Overdue • ${a.asset_code}`
+                    : `Asset Return Due (${daysLeft}d) • ${a.asset_code}`,
+                message: `${a.asset_name} with ${a.emp_name} (Due ${a.due_str})`,
+                meta: 'Assets & PPE Return Clearance',
+                link: '/assets',
+                created_at: new Date().toISOString()
+            });
+        }
+    }
+
+    return items;
+};
+
 class NotificationCenterService {
     async getNotificationsForUser(user, { limit = 40 } = {}) {
         const userId = cleanInt(user?.userId ?? user?.user_id);
@@ -349,7 +428,8 @@ class NotificationCenterService {
             canViewDpr,
             canApproveDpr,
             canViewAtt,
-            canViewSites
+            canViewSites,
+            canViewAssets
         ] = await Promise.all([
             checkUserPermission(user, 'LEAVES', 'can_approve').catch(() => false),
             checkUserPermission(user, 'LEAVES', 'can_view').catch(() => false),
@@ -359,21 +439,23 @@ class NotificationCenterService {
             checkUserPermission(user, 'DPR', 'can_view').catch(() => false),
             checkUserPermission(user, 'DPR', 'can_approve').catch(() => false),
             checkUserPermission(user, 'ATTENDANCE', 'can_view').catch(() => false),
-            checkUserPermission(user, 'SITES', 'can_view').catch(() => false)
+            checkUserPermission(user, 'SITES', 'can_view').catch(() => false),
+            checkUserPermission(user, 'ASSETS', 'can_view').catch(() => false)
         ]);
 
-        const [leaves, expenses, dpr, geofence, readsRes] = await Promise.all([
+        const [leaves, expenses, dpr, geofence, compliance, readsRes] = await Promise.all([
             getLeaveAlerts({ canApproveLeaves, canViewLeaves, employeeId }).catch(() => []),
             getExpenseAlerts({ isFinance, canApproveExpenses, canViewExpenses, canApproveBenefits, userId }).catch(() => []),
             getDprAlerts({ canViewDpr, canApproveDpr, userId }).catch(() => []),
             getGeofenceAlerts({ canViewAtt, canViewSites, isAdmin, userId }).catch(() => []),
+            getComplianceAlerts({ canViewSites, canViewAssets, isAdmin }).catch(() => []),
             db.query('SELECT notif_key FROM notification_center_reads WHERE user_id = $1', [userId]).catch(() => ({ rows: [] }))
         ]);
 
         const readKeys = new Set(readsRes.rows.map((r) => r.notif_key));
         const maxItems = Math.min(60, Math.max(10, cleanInt(limit, 40)));
 
-        const merged = [...leaves, ...expenses, ...dpr, ...geofence]
+        const merged = [...leaves, ...expenses, ...dpr, ...geofence, ...compliance]
             .map((item) => {
                 const isRead = readKeys.has(item.key) || Boolean(item.dprRead);
                 return {
@@ -401,7 +483,8 @@ class NotificationCenterService {
             LEAVES: 0,
             EXPENSES: 0,
             DPR: 0,
-            GEOFENCE: 0
+            GEOFENCE: 0,
+            COMPLIANCE: 0
         };
 
         for (const item of merged) {

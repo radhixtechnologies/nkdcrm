@@ -971,6 +971,91 @@ class EmployeeService {
         return updated;
     }
 
+    async bulkTransferEmployees(employeeCodes = [], options = {}, actor = null, req = null) {
+        const codes = Array.isArray(employeeCodes)
+            ? [...new Set(employeeCodes.map((c) => String(c || '').trim()).filter(Boolean))]
+            : [];
+        if (codes.length === 0) {
+            const err = new Error('Select at least one employee to transfer');
+            err.status = 400;
+            throw err;
+        }
+        if (codes.length > 200) {
+            const err = new Error('Bulk transfer supports up to 200 employees per batch');
+            err.status = 400;
+            throw err;
+        }
+
+        const hasSite = options.site_id !== undefined && options.site_id !== null && options.site_id !== '';
+        const hasShift = options.shift_id !== undefined && options.shift_id !== null && options.shift_id !== '';
+        if (!hasSite && !hasShift) {
+            const err = new Error('Select a target Site or Shift for transfer');
+            err.status = 400;
+            throw err;
+        }
+
+        const targetSiteId = hasSite ? cleanInt(options.site_id) : null;
+        const targetShiftId = hasShift ? cleanInt(options.shift_id) : null;
+        if ((hasSite && !targetSiteId) || (hasShift && !targetShiftId)) {
+            const err = new Error('Invalid target Site or Shift ID');
+            err.status = 400;
+            throw err;
+        }
+
+        const updateParts = [];
+        const params = [];
+        let p = 1;
+        if (hasSite) {
+            updateParts.push(`site_id = $${p}`);
+            params.push(targetSiteId);
+            p += 1;
+        }
+        if (hasShift) {
+            updateParts.push(`shift_id = $${p}`);
+            params.push(targetShiftId);
+            p += 1;
+        }
+        updateParts.push('updated_at = CURRENT_TIMESTAMP');
+        params.push(codes.map((c) => c.toUpperCase()));
+
+        const res = await db.query(`
+            UPDATE employees
+            SET ${updateParts.join(', ')}
+            WHERE UPPER(employee_code) = ANY($${p}::varchar[])
+              AND employee_code NOT LIKE '%\\_DEL\\_%' ESCAPE '\\'
+              AND UPPER(COALESCE(employment_status, 'ACTIVE')) = 'ACTIVE'
+            RETURNING employee_id, employee_code, full_name, site_id, shift_id
+        `, params);
+
+        if (res.rows.length === 0) {
+            const err = new Error('No eligible active employees matched the selected codes');
+            err.status = 404;
+            throw err;
+        }
+
+        const reason = String(options.reason || '').trim();
+        auditService.logAction({
+            req,
+            action: 'BULK_SITE_TRANSFER',
+            module: 'EMPLOYEES',
+            recordId: `${res.rows.length} employees`,
+            recordTitle: `Transferred ${res.rows.length} employee(s)`,
+            details: {
+                count: res.rows.length,
+                target_site_id: targetSiteId,
+                target_shift_id: targetShiftId,
+                reason: reason || null,
+                employee_codes: res.rows.map((r) => r.employee_code),
+                actor: actor?.email || actor?.roleCode
+            }
+        }).catch(() => {});
+
+        return {
+            updated_count: res.rows.length,
+            employees: res.rows
+        };
+    }
+
     async bulkImportEmployees(employeesData) {
         const results = {
             success: [],

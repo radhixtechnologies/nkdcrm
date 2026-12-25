@@ -4,9 +4,10 @@ import {
     Receipt, Building2, Plus, Search, Filter,
     CheckCircle, AlertTriangle, Clock, Download, Upload,
     Check, X, Phone, Mail, MapPin, Edit3, Trash2, CreditCard, Sparkles, Eye,
-    BarChart3, ChevronDown, ChevronUp
+    BarChart3, ChevronDown, ChevronUp, MessageCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { shareInvoiceOnWhatsApp } from '../utils/whatsappShare';
 import invoiceService from '../services/invoiceService';
 import siteService from '../services/siteService';
 import { useAuth } from '../context/AuthContext';
@@ -883,6 +884,13 @@ const Invoices = () => {
                                                             >
                                                                 <Download size={14} />
                                                             </button>
+                                                            <button
+                                                                onClick={() => shareInvoiceOnWhatsApp(inv)}
+                                                                title="Share Payment Reminder on WhatsApp"
+                                                                className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                                                            >
+                                                                <MessageCircle size={14} />
+                                                            </button>
                                                             {canUpdate && (
                                                                 <button
                                                                     onClick={() => openPaymentModal(inv)}
@@ -998,6 +1006,12 @@ const Invoices = () => {
                                                     className="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 font-semibold inline-flex items-center gap-1"
                                                 >
                                                     <Download size={12} /> Download
+                                                </button>
+                                                <button
+                                                    onClick={() => shareInvoiceOnWhatsApp(inv)}
+                                                    className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 text-emerald-700 font-semibold inline-flex items-center gap-1"
+                                                >
+                                                    <MessageCircle size={12} /> WhatsApp
                                                 </button>
                                                 {canUpdate && (
                                                     <button

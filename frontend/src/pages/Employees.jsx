@@ -5,11 +5,12 @@ import {
     Plus, User, Users, Edit, Trash2, Eye, UploadCloud, Download, FileSpreadsheet,
     Search, X, Building2, UserCheck, UserX, CalendarCheck2, LayoutGrid, List, Sparkles,
     Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Phone, Mail, RotateCcw,
-    KeyRound, MapPin, Printer
+    KeyRound, MapPin, Printer, ArrowRightLeft
 } from 'lucide-react';
 import EmployeeForm from '../components/forms/EmployeeForm';
 import ResetPasswordModal from '../components/employees/ResetPasswordModal';
 import TerminateEmployeeModal from '../components/employees/TerminateEmployeeModal';
+import BulkTransferModal from '../components/employees/BulkTransferModal';
 import api, { extractApiError, getFileUrl } from '../services/api';
 import employeeService from '../services/employeeService';
 import { useAuth } from '../context/AuthContext';
@@ -71,6 +72,8 @@ const Employees = () => {
     const [showForm, setShowForm] = useState(false);
     const [showResetModal, setShowResetModal] = useState(false);
     const [terminatingEmployee, setTerminatingEmployee] = useState(null);
+    const [showBulkTransfer, setShowBulkTransfer] = useState(false);
+    const [selectedCodes, setSelectedCodes] = useState(() => new Set());
     const [employees, setEmployees] = useState([]);
     const [sites, setSites] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -369,6 +372,39 @@ const Employees = () => {
             return valA.localeCompare(valB, undefined, { numeric: true }) * dir;
     });
     }, [employees, searchTerm, statusFilter, deptFilter, siteFilter, sortConfig]);
+
+    const selectableFiltered = useMemo(
+        () => filteredEmployees.filter((e) => (e.employment_status || 'ACTIVE').toUpperCase() === 'ACTIVE'),
+        [filteredEmployees]
+    );
+
+    const selectedEmployees = useMemo(
+        () => employees.filter((e) => selectedCodes.has(e.employee_code)),
+        [employees, selectedCodes]
+    );
+
+    const toggleSelectCode = (code) => {
+        setSelectedCodes((prev) => {
+            const next = new Set(prev);
+            if (next.has(code)) next.delete(code);
+            else next.add(code);
+            return next;
+        });
+    };
+
+    const toggleSelectAllFiltered = () => {
+        if (selectableFiltered.length === 0) return;
+        const allSelected = selectableFiltered.every((e) => selectedCodes.has(e.employee_code));
+        setSelectedCodes((prev) => {
+            const next = new Set(prev);
+            if (allSelected) {
+                selectableFiltered.forEach((e) => next.delete(e.employee_code));
+            } else {
+                selectableFiltered.forEach((e) => next.add(e.employee_code));
+            }
+            return next;
+        });
+    };
 
     const handleExportCsv = () => {
         if (filteredEmployees.length === 0) {
@@ -988,6 +1024,36 @@ const Employees = () => {
                         ))}
                     </div>
                 )}
+
+                {selectedCodes.size > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs animate-fade-in">
+                        <div className="flex items-center gap-2 font-bold text-sky-900">
+                            <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[11px] tabular-nums">
+                                {selectedCodes.size}
+                            </span>
+                            <span>employee{selectedCodes.size > 1 ? 's' : ''} selected</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {canUpdate && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowBulkTransfer(true)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold shadow-2xs cursor-pointer"
+                                >
+                                    <ArrowRightLeft size={13} />
+                                    <span>Transfer Site / Shift</span>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setSelectedCodes(new Set())}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold cursor-pointer"
+                            >
+                                <X size={13} /> Clear
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Pending Registration Review Alert for Super Admin */}
@@ -1180,6 +1246,17 @@ const Employees = () => {
                             <WorkTable name="Employees-1"><table className="w-full text-left text-xs text-slate-600">
                                 <thead>
                                     <tr className="border-b border-slate-200/80 bg-slate-50/90 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                                        {canUpdate && (
+                                            <th className="pl-3.5 pr-1 py-3.5 w-8">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectableFiltered.length > 0 && selectableFiltered.every((e) => selectedCodes.has(e.employee_code))}
+                                                    onChange={toggleSelectAllFiltered}
+                                                    title="Select all active employees in view"
+                                                    className="w-3.5 h-3.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                                                />
+                                            </th>
+                                        )}
                                         {[
                                             { key: 'employee_code', label: 'Code', cls: 'px-3 lg:px-3.5 py-3.5 whitespace-nowrap' },
                                             { key: 'name', label: 'Employee', cls: 'px-3 lg:px-3.5 py-3.5' },
@@ -1215,8 +1292,20 @@ const Employees = () => {
                                             <tr
                                                 key={emp.employee_id}
                                                 style={{ '--row-index': idx }}
-                                                className="table-row-luxury row-enter group hover:bg-sky-50/40"
+                                                className={`table-row-luxury row-enter group hover:bg-sky-50/40 ${selectedCodes.has(emp.employee_code) ? 'bg-sky-50/60' : ''}`}
                                             >
+                                                {canUpdate && (
+                                                    <td className="pl-3.5 pr-1 py-3.5 w-8">
+                                                        <input
+                                                            type="checkbox"
+                                                            disabled={!isActive}
+                                                            checked={selectedCodes.has(emp.employee_code)}
+                                                            onChange={() => toggleSelectCode(emp.employee_code)}
+                                                            title={isActive ? `Select ${emp.employee_code}` : 'Only active employees can be bulk-transferred'}
+                                                            className="w-3.5 h-3.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer disabled:opacity-40"
+                                                        />
+                                                    </td>
+                                                )}
                                                 <td className="px-3 lg:px-3.5 py-3.5 whitespace-nowrap">
                                                     <span className={`font-mono font-bold text-xs px-2.5 py-1 rounded-lg border transition-colors ${
                                                         isTempCode
@@ -1318,6 +1407,17 @@ const Employees = () => {
                 employee={terminatingEmployee}
                 onClose={() => setTerminatingEmployee(null)}
                 onSuccess={fetchEmployees}
+            />
+
+            <BulkTransferModal
+                isOpen={showBulkTransfer}
+                selectedEmployees={selectedEmployees}
+                sites={sites}
+                onClose={() => setShowBulkTransfer(false)}
+                onSuccess={async () => {
+                    setSelectedCodes(new Set());
+                    await fetchEmployees();
+                }}
             />
         </div>
     );

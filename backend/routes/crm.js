@@ -898,6 +898,13 @@ router.post('/employees', requirePermission('EMPLOYEES', 'can_create'), async (r
     try { return sendData(res, await employeeService.createEmployee(req.body), 201); } catch (error) { return sendError(next, error); }
 });
 
+router.post('/employees/bulk-transfer', requirePermission('EMPLOYEES', 'can_update'), async (req, res, next) => {
+    try {
+        const { employeeCodes, site_id, shift_id, reason } = req.body || {};
+        return sendData(res, await employeeService.bulkTransferEmployees(employeeCodes, { site_id, shift_id, reason }, req.user, req));
+    } catch (error) { return sendError(next, error); }
+});
+
 router.put('/employees/:employeeCode', requirePermission('EMPLOYEES', 'can_update'), async (req, res, next) => {
     try {
         let code = req.params.employeeCode;

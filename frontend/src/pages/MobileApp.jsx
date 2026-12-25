@@ -5,7 +5,7 @@ import {
     MapPin, Clock, CheckCircle,
     Download, Shield, Calendar, Check, X,
     ChevronRight, Smartphone, RefreshCw, UserCheck,
-    Navigation, ExternalLink, Loader, Receipt, Plus, Wallet, Send
+    Navigation, ExternalLink, Loader, Receipt, Plus, Wallet, Send, Wifi, WifiOff
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -61,6 +61,26 @@ const MobileApp = () => {
 
     // PWA Install prompt
     const [deferredPrompt, setDeferredPrompt] = useState(null);
+    const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+    const [syncingQueue, setSyncingQueue] = useState(false);
+    const [offlineQueue, setOfflineQueue] = useState(() => {
+        try {
+            const raw = localStorage.getItem('nkd_offline_punch_queue');
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    });
+
+    const saveOfflineQueue = useCallback((nextQueue) => {
+        setOfflineQueue(nextQueue);
+        try {
+            localStorage.setItem('nkd_offline_punch_queue', JSON.stringify(nextQueue));
+        } catch {
+            // Storage quota fallback
+        }
+    }, []);
 
     useEffect(() => {
         const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -188,6 +208,58 @@ const MobileApp = () => {
         }
     }, [canSiteExpenses]);
 
+    const syncOfflineQueue = useCallback(async ({ silent = false } = {}) => {
+        if (syncingQueue || !navigator.onLine) return;
+        let current = [];
+        try {
+            const raw = localStorage.getItem('nkd_offline_punch_queue');
+            current = raw ? JSON.parse(raw) : [];
+        } catch {
+            current = [];
+        }
+        if (!Array.isArray(current) || current.length === 0) return;
+
+        setSyncingQueue(true);
+        const remaining = [];
+        let syncedCount = 0;
+
+        for (const item of current) {
+            try {
+                const endpoint = item.punchType === 'IN' ? '/attendance/tracker/check-in' : '/attendance/tracker/check-out';
+                await api.post(endpoint, item.payload);
+                syncedCount += 1;
+            } catch (err) {
+                if (!err?.response) {
+                    remaining.push(item);
+                }
+            }
+        }
+
+        saveOfflineQueue(remaining);
+        setSyncingQueue(false);
+        if (syncedCount > 0) {
+            toast.success(`Synced ${syncedCount} offline punch record(s)!`);
+            fetchTodayAttendance();
+        } else if (!silent && remaining.length > 0) {
+            toast.error('Still unable to reach server; punches kept safely in offline queue');
+        }
+    }, [syncingQueue, saveOfflineQueue, fetchTodayAttendance]);
+
+    useEffect(() => {
+        const handleOnline = () => {
+            setIsOnline(true);
+            syncOfflineQueue({ silent: true });
+        };
+        const handleOffline = () => setIsOnline(false);
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        if (navigator.onLine) syncOfflineQueue({ silent: true });
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+        };
+    }, [syncOfflineQueue]);
+
     useEffect(() => {
         detectGps();
         fetchTodayAttendance();
@@ -198,6 +270,7 @@ const MobileApp = () => {
 
     const handlePunch = async (punchType) => {
         setLoadingPunch(true);
+        let capturedPayload = null;
         try {
             const payload = await fence.punchLocation(async () => {
             let lat, lon, acc;
@@ -223,6 +296,19 @@ const MobileApp = () => {
                 location_accuracy: acc
             };
             });
+            capturedPayload = payload;
+
+            if (!navigator.onLine) {
+                const queued = [...offlineQueue, {
+                    id: `${Date.now()}-${punchType}`,
+                    punchType,
+                    payload,
+                    capturedAt: new Date().toISOString()
+                }];
+                saveOfflineQueue(queued);
+                toast.success(`Offline Mode: Punch ${punchType} saved locally (${queued.length} queued). Will auto-sync when online!`);
+                return;
+            }
 
             const endpoint = punchType === 'IN' ? '/attendance/tracker/check-in' : '/attendance/tracker/check-out';
             await api.post(endpoint, payload);
@@ -230,7 +316,18 @@ const MobileApp = () => {
             triggerMicroCelebration();
             fetchTodayAttendance();
         } catch (err) {
-            toast.error(extractApiError(err, `Punch ${punchType} failed`));
+            if (!err?.response && capturedPayload) {
+                const queued = [...offlineQueue, {
+                    id: `${Date.now()}-${punchType}`,
+                    punchType,
+                    payload: capturedPayload,
+                    capturedAt: new Date().toISOString()
+                }];
+                saveOfflineQueue(queued);
+                toast.success(`Weak network: Punch ${punchType} queued offline (${queued.length} waiting sync).`);
+            } else {
+                toast.error(extractApiError(err, `Punch ${punchType} failed`));
+            }
         } finally {
             setLoadingPunch(false);
         }
@@ -289,10 +386,20 @@ const MobileApp = () => {
                             {initial}
                         </div>
                         <div className="min-w-0">
-                            <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-bold uppercase tracking-wider">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
-                                <Smartphone size={12} />
-                                Field Companion Hub
+                            <div className="flex flex-wrap items-center gap-2">
+                                <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-bold uppercase tracking-wider">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot-pulse" />
+                                    <Smartphone size={12} />
+                                    Field Companion Hub
+                                </div>
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    isOnline
+                                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
+                                        : 'bg-amber-500/25 text-amber-200 border-amber-400/40'
+                                }`}>
+                                    {isOnline ? <Wifi size={10} /> : <WifiOff size={10} />}
+                                    <span>{isOnline ? 'Online' : 'Offline Queue Active'}</span>
+                                </span>
                             </div>
                             <h1 className="text-xl sm:text-2xl font-black mt-0.5 tracking-tight truncate">
                                 Namaste, {displayName}!
@@ -359,6 +466,27 @@ const MobileApp = () => {
                     </button>
                 </div>
             </div>
+
+            {offlineQueue.length > 0 && (
+                <div className="enterprise-card p-3.5 bg-amber-50 border-amber-200 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <WifiOff size={16} className="text-amber-700 shrink-0" />
+                        <div className="text-xs text-amber-950">
+                            <span className="font-bold">{offlineQueue.length} Offline Punch{offlineQueue.length > 1 ? 'es' : ''} Queued</span>
+                            <span className="block text-[11px] text-amber-800">Saved safely on this device — syncs automatically when signal returns.</span>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => syncOfflineQueue({ silent: false })}
+                        disabled={!isOnline || syncingQueue}
+                        className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                        <RefreshCw size={12} className={syncingQueue ? 'animate-spin' : ''} />
+                        <span>{syncingQueue ? 'Syncing...' : isOnline ? 'Sync Now' : 'Waiting Network'}</span>
+                    </button>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <div className="lg:col-span-7 space-y-5">

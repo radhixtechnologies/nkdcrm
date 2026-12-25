@@ -5,10 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import AttendanceWidget from '../components/AttendanceWidget';
 import leaveService from '../services/leaveService';
 import payrollService from '../services/payrollService';
+import employeeService from '../services/employeeService';
+import api from '../services/api';
+import EmployeeIdCardModal from '../components/employees/EmployeeIdCardModal';
 import { AnimatedNumber } from '../components/ui/SaaSPrimitives';
 import {
     Calendar, DollarSign, Briefcase,
-    ChevronRight, Bell, User, Sparkles, Clock
+    ChevronRight, Bell, User, Sparkles, Clock, BadgeCheck, Package, FileText
 } from 'lucide-react';
 
 const HOLIDAY_CALENDAR = [
@@ -44,6 +47,9 @@ const EmployeeDashboard = () => {
     const canBenefits = hasPermission('BENEFITS', 'can_view');
     const [leaveBalance, setLeaveBalance] = useState({ remaining: 0, total: 0 });
     const [latestPayslip, setLatestPayslip] = useState(null);
+    const [myProfile, setMyProfile] = useState(null);
+    const [issuedAssetCount, setIssuedAssetCount] = useState(0);
+    const [showIdCardModal, setShowIdCardModal] = useState(false);
     const [loading, setLoading] = useState(true);
     const [notifOpen, setNotifOpen] = useState(false);
     const notifRef = useRef(null);
@@ -72,14 +78,19 @@ const EmployeeDashboard = () => {
             }
 
             try {
-                const [balRes, payRes] = await Promise.all([
+                const [balRes, payRes, profRes, assetRes] = await Promise.all([
                     canLeaves
                         ? leaveService.getEmployeeBalances(user.employeeCode).catch(() => ({ data: { data: [] } }))
                         : Promise.resolve({ data: { data: [] } }),
                     canPayroll
                         ? payrollService.getMyPayrollHistory(new Date().getFullYear()).catch(() => ({ data: { data: [] } }))
-                        : Promise.resolve({ data: { data: [] } })
+                        : Promise.resolve({ data: { data: [] } }),
+                    api.get('/employees/profile/me').catch(() => ({ data: { data: null } })),
+                    employeeService.getEmployeeAssets(user.employeeCode).catch(() => ({ data: { data: { issued_count: 0 } } }))
                 ]);
+
+                setMyProfile(profRes.data?.data || profRes.data || null);
+                setIssuedAssetCount(Number(assetRes.data?.data?.issued_count) || 0);
 
                 const balances = balRes.data?.data || balRes.data || [];
                 if (Array.isArray(balances)) {
@@ -212,6 +223,16 @@ const EmployeeDashboard = () => {
                                 )}
                             </AnimatePresence>
                         </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowIdCardModal(true)}
+                            disabled={!myProfile}
+                            className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 backdrop-blur-xs border border-sky-400/40 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                            title="View & Print Digital NKD ID Card"
+                        >
+                            <BadgeCheck size={16} className="text-sky-300" />
+                            <span>ID Card</span>
+                        </button>
                         <Link
                             to="/profile"
                             className="action-btn-pop inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-xs border border-white/15 text-xs font-bold text-white"
@@ -334,8 +355,33 @@ const EmployeeDashboard = () => {
                 {/* Quick Actions */}
                 <div className="enterprise-card p-5 sm:p-6 flex flex-col justify-between">
                     <div>
-                        <h3 className="font-bold text-slate-800 mb-4 text-sm sm:text-base">Quick Actions</h3>
+                        <h3 className="font-bold text-slate-800 mb-4 text-sm sm:text-base">Self-Service &amp; Quick Vault</h3>
                         <div className="space-y-2.5">
+                            <button
+                                type="button"
+                                onClick={() => setShowIdCardModal(true)}
+                                disabled={!myProfile}
+                                className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group cursor-pointer disabled:opacity-50"
+                            >
+                                <span className="flex items-center gap-2"><BadgeCheck size={14} className="text-sky-600" /> Digital Employee ID Card</span>
+                                <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+                            </button>
+                            <div className="w-full p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between">
+                                <span className="flex items-center gap-2"><Package size={14} className="text-indigo-600" /> Issued PPE / Assets</span>
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums">
+                                    {issuedAssetCount} Active
+                                </span>
+                            </div>
+                            {myProfile && (
+                                <button
+                                    type="button"
+                                    onClick={() => employeeService.downloadSalaryStructure(myProfile.employee_id || myProfile.employee_code, myProfile.employee_code)}
+                                    className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group cursor-pointer"
+                                >
+                                    <span className="flex items-center gap-2"><FileText size={14} className="text-violet-600" /> Download Salary Structure PDF</span>
+                                    <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
+                                </button>
+                            )}
                             <Link to="/profile" className="w-full p-3 text-left rounded-xl bg-slate-50 hover:bg-primary-50/70 border border-slate-100 hover:border-primary-200/70 transition-all text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between group">
                                 <span className="flex items-center gap-2"><User size={14} className="text-primary-600" /> Update Profile</span>
                                 <ChevronRight size={16} className="text-slate-400 group-hover:text-primary-600 group-hover:translate-x-0.5 transition-all" />
@@ -367,6 +413,12 @@ const EmployeeDashboard = () => {
                     </div>
                 </div>
             </div>
+
+            <EmployeeIdCardModal
+                isOpen={showIdCardModal}
+                employee={myProfile}
+                onClose={() => setShowIdCardModal(false)}
+            />
         </div>
     );
 };

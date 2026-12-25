@@ -33,6 +33,12 @@ const CATEGORY_META = {
         icon: MapPin,
         badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
         iconBg: 'bg-rose-100/80 text-rose-700'
+    },
+    COMPLIANCE: {
+        label: 'Compliance',
+        icon: ShieldAlert,
+        badgeClass: 'bg-violet-50 text-violet-700 border-violet-200/80',
+        iconBg: 'bg-violet-100/80 text-violet-700'
     }
 };
 
@@ -246,7 +252,8 @@ const NotificationBell = () => {
                                 { id: 'LEAVES', label: 'Leaves', count: feed.counts.LEAVES },
                                 { id: 'EXPENSES', label: 'Expenses', count: feed.counts.EXPENSES },
                                 { id: 'DPR', label: 'DPR', count: feed.counts.DPR },
-                                { id: 'GEOFENCE', label: 'Geofence', count: feed.counts.GEOFENCE }
+                                { id: 'GEOFENCE', label: 'Geofence', count: feed.counts.GEOFENCE },
+                                { id: 'COMPLIANCE', label: 'Compliance', count: feed.counts.COMPLIANCE || 0 }
                             ].map((tab) => {
                                 const active = activeCategory === tab.id;
                                 return (
