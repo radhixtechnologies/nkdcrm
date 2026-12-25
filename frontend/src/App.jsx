@@ -32,6 +32,7 @@ import AuditSecurityHub from './pages/AuditSecurityHub';
 import Letters from './pages/Letters';
 import SiteExpenses from './pages/SiteExpenses';
 import BankStatements from './pages/BankStatements';
+import AppDownloadPrompt from './components/ui/AppDownloadPrompt';
 
 function App() {
   return (
@@ -173,6 +174,7 @@ function App() {
         {/* Catch all - redirect to dashboard */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
+      <AppDownloadPrompt />
       </ConfirmProvider>
     </AuthProvider>
   );
