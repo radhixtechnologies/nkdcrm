@@ -7,6 +7,8 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import SetPasswordInvite from './pages/SetPasswordInvite';
 import Unauthorized from './pages/Unauthorized';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import DeleteAccount from './pages/DeleteAccount';
 import Dashboard from './pages/Dashboard';
 import Employees from './pages/Employees';
 import EmployeeDetails from './pages/EmployeeDetails';
@@ -44,6 +46,8 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/set-password" element={<SetPasswordInvite />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
 
         {/* Protected Routes */}
         <Route
