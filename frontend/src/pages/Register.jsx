@@ -156,7 +156,7 @@ const Register = () => {
     };
 
     return (
-        <div className="min-h-[100dvh] enterprise-mesh-bg flex items-center justify-center p-3 sm:p-5 lg:p-6">
+        <div className="h-full overflow-y-auto enterprise-mesh-bg flex items-start sm:items-center justify-center p-3 sm:p-5 lg:p-6">
             <Motion.div
                 initial={{ opacity: 0, scale: 0.98, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
