@@ -3,7 +3,7 @@ import { ShieldCheck, ArrowLeft } from 'lucide-react';
 
 export default function PrivacyPolicy() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 py-10 px-4 sm:px-6 lg:px-8">
+    <div className="h-full overflow-y-auto bg-slate-50 text-slate-800 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-10">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-6 mb-6">
           <div className="flex items-center gap-3">
